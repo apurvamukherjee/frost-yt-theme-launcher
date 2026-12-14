@@ -1,0 +1,975 @@
+/*
+ * Frost for YouTube Music.
+ * Everything is scoped under html.frost-on, which the content script adds once
+ * settings load, so turning Frost off restores the stock look without a reload.
+ * Palette variables (--frost-bg, --frost-accent, ...) are written to <html> by script.
+ */
+
+@font-face {
+  font-family: 'Frost Fraunces';
+  src: url('chrome-extension://__MSG_@@extension_id__/fonts/fraunces-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Frost Fraunces';
+  src: url('chrome-extension://__MSG_@@extension_id__/fonts/fraunces-latin-wght-italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Frost Figtree';
+  src: url('chrome-extension://__MSG_@@extension_id__/fonts/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- Tokens ---------- */
+
+html.frost-on {
+  --frost-ui: Roboto, 'Noto Naskh Arabic UI', Arial, sans-serif;
+  --frost-display: Roboto, Arial, sans-serif;
+  --frost-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --frost-radius: 14px;
+  --frost-gap: 12px;
+  --frost-bar-h: 72px;
+  --frost-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Glass "off": solid surfaces. */
+  --frost-mat: var(--frost-surface);
+  --frost-mat-side: var(--frost-bg);
+  --frost-mat-raised: var(--frost-raised);
+  --frost-filter: none;
+  --frost-edge: inset 0 0 0 0.5px var(--frost-sep);
+}
+html.frost-glass-regular {
+  --frost-mat: color-mix(in srgb, var(--frost-surface) 66%, transparent);
+  --frost-mat-side: color-mix(in srgb, var(--frost-bg) 55%, transparent);
+  --frost-mat-raised: color-mix(in srgb, var(--frost-raised) 78%, transparent);
+  --frost-filter: blur(30px) saturate(180%);
+  --frost-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px var(--frost-sep);
+}
+html.frost-glass-clear {
+  --frost-mat: color-mix(in srgb, var(--frost-surface) 34%, transparent);
+  --frost-mat-side: color-mix(in srgb, var(--frost-bg) 30%, transparent);
+  --frost-mat-raised: color-mix(in srgb, var(--frost-raised) 55%, transparent);
+  --frost-filter: blur(18px) saturate(160%) brightness(0.85);
+  --frost-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+
+html.frost-type-system {
+  --frost-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
+  --frost-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+}
+html.frost-type-editorial {
+  --frost-ui: 'Frost Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --frost-display: 'Frost Fraunces', Georgia, serif;
+}
+
+/* ---------- Map YouTube Music's own variables onto the palette ---------- */
+
+html.frost-on,
+html.frost-on body,
+html.frost-on ytmusic-app {
+  --ytmusic-general-background-a: transparent !important;
+  --ytmusic-general-background-c: transparent !important;
+  --ytmusic-brand-background-solid: var(--frost-surface) !important;
+  --ytmusic-player-page-background: transparent !important;
+  --ytmusic-player-bar-background: transparent !important;
+  --ytmusic-nav-bar: var(--frost-mat-side) !important;
+  --ytmusic-search-background: var(--frost-mat-raised) !important;
+  --ytmusic-search-border: var(--frost-sep) !important;
+  --ytmusic-text-primary: var(--frost-text) !important;
+  --ytmusic-text-secondary: var(--frost-text2) !important;
+  --ytmusic-text-disabled: var(--frost-text3) !important;
+  --ytmusic-divider: var(--frost-sep) !important;
+  --ytmusic-call-to-action: var(--frost-accent) !important;
+  --ytmusic-themed-blue: var(--frost-accent) !important;
+  --ytmusic-brand-link-text: var(--frost-accent) !important;
+  --ytmusic-setting-item-toggle-active: var(--frost-accent) !important;
+  --ytmusic-detail-header: transparent !important;
+  --ytmusic-menu-item-focus-background-color: var(--frost-sep) !important;
+  scrollbar-color: color-mix(in srgb, var(--frost-text) 22%, transparent) transparent;
+}
+
+html.frost-on body {
+  background: var(--frost-bg) !important;
+  isolation: isolate;
+}
+
+html.frost-type-system ytmusic-app,
+html.frost-type-system ytmusic-app *,
+html.frost-type-editorial ytmusic-app,
+html.frost-type-editorial ytmusic-app * {
+  font-family: var(--frost-ui) !important;
+}
+html.frost-type-system ytmusic-app {
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+}
+
+/* ---------- Album backdrop (Frost's own layers) ---------- */
+
+#frost-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  display: none;
+}
+html.frost-on.frost-backdrop #frost-backdrop {
+  display: block;
+}
+#frost-backdrop .frost-bd-layer {
+  position: absolute;
+  inset: -12%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(90px) saturate(1.5);
+  opacity: 0;
+  transition: opacity 1.4s var(--frost-ease, ease);
+}
+#frost-backdrop .frost-bd-layer.is-shown {
+  opacity: var(--frost-bd-strength, 0.55);
+}
+#frost-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 70% 0%, transparent, color-mix(in srgb, var(--frost-bg) 55%, transparent)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 35%, transparent), color-mix(in srgb, var(--frost-bg) 82%, transparent));
+}
+html.frost-page-open #frost-backdrop .frost-bd-layer.is-shown {
+  opacity: calc(var(--frost-bd-strength, 0.55) + 0.25);
+}
+html.frost-page-open #frost-backdrop::after {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 20%, transparent), color-mix(in srgb, var(--frost-bg) 62%, transparent));
+}
+
+/* ---------- App chrome: toolbar and sidebar ---------- */
+
+html.frost-on ytmusic-app-layout,
+html.frost-on #layout,
+html.frost-on ytmusic-browse-response,
+html.frost-on ytmusic-section-list-renderer,
+html.frost-on ytmusic-search-page,
+html.frost-on ytmusic-tabbed-search-results-renderer {
+  background: transparent !important;
+}
+html.frost-on #background.immersive-background {
+  opacity: 0.4;
+}
+
+html.frost-on #nav-bar-background {
+  background: var(--frost-mat-side) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  opacity: 1 !important;
+}
+html.frost-on #nav-bar-divider {
+  border-color: var(--frost-sep) !important;
+  opacity: 1 !important;
+}
+html.frost-on #guide-wrapper,
+html.frost-on #mini-guide-background,
+html.frost-on #guide-content {
+  background: var(--frost-mat-side) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  border-color: var(--frost-sep) !important;
+}
+html.frost-on ytmusic-guide-entry-renderer #endpoint,
+html.frost-on ytmusic-guide-entry-renderer tp-yt-paper-item {
+  border-radius: 10px !important;
+}
+html.frost-on ytmusic-guide-entry-renderer[active] tp-yt-paper-item,
+html.frost-on ytmusic-guide-entry-renderer[active] #endpoint {
+  background: color-mix(in srgb, var(--frost-accent) 16%, transparent) !important;
+}
+html.frost-on ytmusic-search-box #input-box,
+html.frost-on ytmusic-search-box .search-box {
+  border-radius: 12px !important;
+}
+
+/* Menus, dialogs and dropdowns become glass sheets. */
+html.frost-on ytmusic-menu-popup-renderer,
+html.frost-on ytmusic-multi-page-menu-renderer,
+html.frost-on tp-yt-paper-dialog,
+html.frost-on ytmusic-search-suggestions-section {
+  background: var(--frost-mat-raised) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  border-radius: var(--frost-radius) !important;
+  box-shadow: var(--frost-edge), 0 24px 60px -12px rgba(0, 0, 0, 0.6) !important;
+  overflow: hidden;
+}
+html.frost-on tp-yt-paper-listbox {
+  background: transparent !important;
+}
+html.frost-on ytmusic-menu-navigation-item-renderer,
+html.frost-on ytmusic-menu-service-item-renderer,
+html.frost-on ytmusic-toggle-menu-service-item-renderer {
+  border-radius: 8px;
+  margin: 0 6px;
+}
+
+/* Accent on sliders, tabs and chips. */
+html.frost-on tp-yt-paper-slider {
+  --paper-slider-active-color: var(--frost-accent) !important;
+  --paper-slider-knob-color: var(--frost-accent) !important;
+  --paper-slider-knob-start-color: var(--frost-accent) !important;
+  --paper-slider-knob-start-border-color: var(--frost-accent) !important;
+  --paper-slider-pin-color: var(--frost-accent) !important;
+  --paper-slider-secondary-color: color-mix(in srgb, var(--frost-text) 26%, transparent) !important;
+  --paper-slider-container-color: color-mix(in srgb, var(--frost-text) 12%, transparent) !important;
+  --paper-progress-active-color: var(--frost-accent) !important;
+}
+html.frost-on tp-yt-paper-slider #primaryProgress {
+  background: var(--frost-accent) !important;
+}
+html.frost-on tp-yt-paper-slider .slider-knob-inner {
+  background: var(--frost-text) !important;
+  border-color: var(--frost-text) !important;
+}
+html.frost-on ytmusic-chip-cloud-chip-renderer a,
+html.frost-on ytmusic-chip-cloud-chip-renderer .gradient-box {
+  border-radius: 10px !important;
+}
+
+/* ---------- Cards and covers ---------- */
+
+html.frost-on ytmusic-two-row-item-renderer .image-wrapper,
+html.frost-on ytmusic-responsive-list-item-renderer ytmusic-thumbnail-renderer,
+html.frost-on ytmusic-player-queue-item .thumbnail,
+html.frost-on ytmusic-player-queue-item yt-img-shadow {
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+html.frost-on ytmusic-two-row-item-renderer .image-wrapper {
+  position: relative;
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.8);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* Set by the tilt script on the hovered cover. */
+html.frost-on .frost-tilt {
+  transition: transform 140ms ease-out, box-shadow 200ms ease-out !important;
+  box-shadow: 0 22px 44px -18px var(--frost-glow), 0 8px 24px -12px rgba(0, 0, 0, 0.7) !important;
+}
+html.frost-on .frost-tilt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--frost-gx, 50%) var(--frost-gy, 0%), rgba(255, 255, 255, 0.28), transparent 55%);
+  mix-blend-mode: soft-light;
+}
+html.frost-on .frost-untilt {
+  transition: transform 520ms var(--frost-ease), box-shadow 520ms var(--frost-ease) !important;
+}
+
+/* ---------- Bottom player bar: a floating glass dock ---------- */
+
+html.frost-on #player-bar-background {
+  background: transparent !important;
+  display: none !important;
+}
+html.frost-on ytmusic-player-bar {
+  left: var(--frost-gap) !important;
+  right: var(--frost-gap) !important;
+  bottom: var(--frost-gap) !important;
+  width: auto !important;
+  border-radius: 20px !important;
+  background: var(--frost-mat) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 18px 50px -12px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+  transition: background 400ms ease, box-shadow 400ms ease;
+}
+/* Room for the floating dock under scrolling pages. */
+html.frost-on ytmusic-browse-response,
+html.frost-on ytmusic-search-page,
+html.frost-on ytmusic-library-landing-page {
+  padding-bottom: calc(var(--frost-gap) * 2) !important;
+}
+
+/* Progress: a hairline inset along the top edge that thickens on hover. */
+html.frost-on ytmusic-player-bar #progress-bar {
+  left: 22px !important;
+  right: 22px !important;
+  width: auto !important;
+  --paper-slider-height: 3px;
+}
+html.frost-on ytmusic-player-bar #progress-bar #sliderContainer,
+html.frost-on ytmusic-player-bar #progress-bar .bar-container {
+  border-radius: 3px;
+}
+html.frost-on ytmusic-player-bar #progress-bar #progressContainer {
+  border-radius: 3px;
+  overflow: hidden;
+  transition: transform 200ms var(--frost-ease);
+}
+html.frost-on ytmusic-player-bar:hover #progress-bar #progressContainer {
+  transform: scaleY(1.7);
+}
+html.frost-on ytmusic-player-bar #progress-bar #primaryProgress {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--frost-accent) 70%, white), var(--frost-accent)) !important;
+  box-shadow: 0 0 12px var(--frost-glow);
+}
+
+/* Transport: a solid round play button, soft hover discs on the rest. */
+html.frost-on ytmusic-player-bar .left-controls-buttons yt-icon-button,
+html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button,
+html.frost-on ytmusic-player-bar .middle-controls-buttons yt-icon-button,
+html.frost-on ytmusic-player-bar ytmusic-like-button-renderer yt-button-shape button,
+html.frost-on ytmusic-player-bar .middle-controls-buttons button {
+  border-radius: 999px !important;
+  transition: background 160ms ease, transform 160ms var(--frost-ease);
+}
+html.frost-on ytmusic-player-bar .left-controls-buttons yt-icon-button:hover,
+html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button:hover,
+html.frost-on ytmusic-player-bar .middle-controls-buttons yt-icon-button:hover {
+  background: color-mix(in srgb, var(--frost-text) 10%, transparent);
+}
+html.frost-on ytmusic-player-bar #play-pause-button {
+  background: var(--frost-text);
+  border-radius: 50%;
+  color: var(--frost-bg) !important;
+  --iron-icon-fill-color: var(--frost-bg);
+  width: 46px !important;
+  height: 46px !important;
+  padding: 9px !important;
+  margin: 0 6px;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
+}
+html.frost-on ytmusic-player-bar #play-pause-button yt-icon,
+html.frost-on ytmusic-player-bar #play-pause-button svg,
+html.frost-on ytmusic-player-bar #play-pause-button path {
+  color: var(--frost-bg) !important;
+  fill: var(--frost-bg) !important;
+}
+html.frost-on ytmusic-player-bar #play-pause-button:hover {
+  background: var(--frost-text) !important;
+  transform: scale(1.06);
+}
+html.frost-on ytmusic-player-bar #play-pause-button:active {
+  transform: scale(0.95);
+}
+html.frost-on ytmusic-player-bar .time-info {
+  font-family: var(--frost-ui) !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--frost-text2) !important;
+  font-size: 12px !important;
+}
+html.frost-on ytmusic-player-bar .thumbnail-image-wrapper,
+html.frost-on ytmusic-player-bar .thumbnail-image-wrapper img {
+  border-radius: 8px !important;
+}
+html.frost-on ytmusic-player-bar .thumbnail-image-wrapper {
+  overflow: hidden;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.7), 0 0 0 0.5px var(--frost-sep);
+}
+html.frost-on ytmusic-player-bar .title {
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+html.frost-on ytmusic-player-bar .byline {
+  color: var(--frost-text2) !important;
+}
+html.frost-on ytmusic-player-bar yt-icon,
+html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button {
+  color: var(--frost-text2);
+}
+html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button:hover yt-icon {
+  color: var(--frost-text);
+}
+
+/* Frost's own button in the bar that opens the Listening Room. */
+.frost-room-btn {
+  all: unset;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--frost-text2, #bbb);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+.frost-room-btn:hover {
+  background: color-mix(in srgb, var(--frost-text, #fff) 10%, transparent);
+  color: var(--frost-text, #fff);
+}
+.frost-room-btn:focus-visible {
+  outline: 2px solid var(--frost-accent, #9db4ff);
+  outline-offset: 2px;
+}
+.frost-room-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- Full-screen player page ---------- */
+
+html.frost-on ytmusic-player-page {
+  background: transparent !important;
+  bottom: 0 !important;
+  padding-bottom: calc(var(--frost-bar-h) + var(--frost-gap) * 2) !important;
+  box-sizing: border-box !important;
+}
+html.frost-on ytmusic-player-page #main-panel {
+  perspective: 1400px;
+}
+
+/* The cover: rounded, lit by its own colour, with a floor reflection. */
+html.frost-on ytmusic-player-page ytmusic-player#player {
+  border-radius: 22px !important;
+  background: color-mix(in srgb, var(--frost-surface) 70%, transparent) !important;
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 40px 90px -30px var(--frost-glow),
+    0 30px 60px -20px rgba(0, 0, 0, 0.75) !important;
+  -webkit-box-reflect: below 14px linear-gradient(transparent 78%, rgba(255, 255, 255, 0.16));
+  transform-style: preserve-3d;
+  transition: box-shadow 600ms ease;
+}
+html.frost-on ytmusic-player-page[player-page-ui-state*='VIDEO'] ytmusic-player#player,
+html.frost-on ytmusic-player-page[video-mode] ytmusic-player#player {
+  -webkit-box-reflect: unset;
+}
+html.frost-on ytmusic-player-page #song-image img {
+  border-radius: 22px;
+}
+html.frost-on ytmusic-player-page ytmusic-player#player.frost-pulse {
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 40px calc(90px + var(--frost-level, 0) * 70px) calc(-30px + var(--frost-level, 0) * 18px) var(--frost-glow),
+    0 30px 60px -20px rgba(0, 0, 0, 0.75) !important;
+  transition: none;
+}
+
+/* Song / Video switch: a glass segmented control. */
+html.frost-on ytmusic-av-toggle .av-toggle {
+  background: var(--frost-mat-raised) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge);
+  border-radius: 12px !important;
+  padding: 3px !important;
+}
+html.frost-on ytmusic-av-toggle button {
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  transition: background 220ms var(--frost-ease), color 220ms ease;
+}
+
+/* Right column: one glass card holding the tabs and their content. */
+html.frost-on ytmusic-player-page #side-panel {
+  background: var(--frost-mat) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  border-radius: 24px !important;
+  box-shadow: var(--frost-edge), 0 30px 70px -30px rgba(0, 0, 0, 0.7) !important;
+  padding: 10px 10px 0 !important;
+  margin-bottom: 8px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+html.frost-on ytmusic-player-page tp-yt-paper-tabs {
+  height: 36px !important;
+  margin: 2px 4px 10px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--frost-text) 7%, transparent) !important;
+  --paper-tabs-selection-bar-color: transparent;
+}
+html.frost-on ytmusic-player-page tp-yt-paper-tabs #selectionBar {
+  display: none !important;
+}
+html.frost-on ytmusic-player-page tp-yt-paper-tab {
+  border-radius: 9px;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  color: var(--frost-text2) !important;
+  transition: background 240ms var(--frost-ease), color 240ms ease, box-shadow 240ms ease;
+}
+html.frost-on ytmusic-player-page tp-yt-paper-tab .tab-content {
+  text-transform: none !important;
+}
+html.frost-on ytmusic-player-page tp-yt-paper-tab.iron-selected {
+  color: var(--frost-text) !important;
+  background: color-mix(in srgb, var(--frost-raised) 85%, white 6%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+}
+html.frost-on ytmusic-player-page #tab-renderer {
+  padding: 0 4px;
+}
+
+/* Queue rows. */
+html.frost-on ytmusic-player-queue-item {
+  border-radius: 12px;
+  transition: background 160ms ease;
+}
+html.frost-on ytmusic-player-queue-item:hover {
+  background: color-mix(in srgb, var(--frost-text) 7%, transparent) !important;
+}
+html.frost-on ytmusic-player-queue-item[selected] {
+  background: color-mix(in srgb, var(--frost-accent) 18%, transparent) !important;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-accent) 40%, transparent);
+}
+html.frost-on ytmusic-player-queue-item .song-title {
+  font-weight: 600 !important;
+}
+html.frost-on ytmusic-player-queue-item .duration {
+  font-variant-numeric: tabular-nums;
+  color: var(--frost-text3) !important;
+}
+html.frost-on ytmusic-player-queue #automix-contents,
+html.frost-on ytmusic-player-queue .autoplay {
+  border-color: var(--frost-sep) !important;
+}
+
+/* Lyrics in the display face, large and airy. */
+html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer .description,
+html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer yt-formatted-string.non-expandable {
+  font-family: var(--frost-display) !important;
+  font-size: clamp(18px, 1.5vw, 24px) !important;
+  line-height: 1.6 !important;
+  font-weight: 500;
+  color: var(--frost-text) !important;
+  letter-spacing: -0.01em;
+}
+html.frost-type-editorial ytmusic-player-page ytmusic-description-shelf-renderer .description {
+  font-style: italic;
+  font-weight: 400;
+}
+html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer .footer {
+  color: var(--frost-text3) !important;
+}
+
+/* ---------- Optional tidy-ups ---------- */
+
+html.frost-hide-upsell ytmusic-guide-entry-renderer:has(a[href*='music_premium']),
+html.frost-hide-upsell ytmusic-guide-entry-renderer:has(a[href*='SPunlimited']),
+html.frost-hide-upsell ytmusic-pivot-bar-item-renderer[tab-id='SPunlimited'],
+html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
+  display: none !important;
+}
+
+/* ---------- Motion ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  html.frost-motion ytmusic-browse-response #contents > *,
+  html.frost-motion ytmusic-carousel-shelf-renderer {
+    animation: frost-rise 520ms var(--frost-ease) both;
+  }
+  html.frost-motion ytmusic-player-page #side-panel {
+    animation: frost-rise 600ms var(--frost-ease) both;
+  }
+  html.frost-motion ytmusic-player-page ytmusic-player#player {
+    animation: frost-settle 700ms var(--frost-ease) both;
+  }
+  html.frost-motion.frost-covers-flat ytmusic-two-row-item-renderer .image-wrapper {
+    transition: transform 260ms var(--frost-ease), box-shadow 260ms ease;
+  }
+  html.frost-motion.frost-covers-flat ytmusic-two-row-item-renderer:hover .image-wrapper {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px -16px var(--frost-glow);
+  }
+}
+@keyframes frost-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes frost-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Bar visualizer ---------- */
+
+#frost-viz {
+  position: fixed;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+#frost-viz.is-live {
+  opacity: 1;
+}
+
+/* ---------- Listening Room ---------- */
+
+#frost-room {
+  --frost-cover: min(calc(100vh - 380px), 38vw, 560px);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  color: var(--frost-text, #fff);
+  font-family: var(--frost-ui, -apple-system, sans-serif);
+  background: var(--frost-bg, #111);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 380ms var(--frost-ease, ease);
+  -webkit-font-smoothing: antialiased;
+}
+#frost-room[hidden] {
+  display: none;
+}
+#frost-room.is-open {
+  opacity: 1;
+}
+#frost-room button {
+  font: inherit;
+  color: inherit;
+}
+#frost-room :focus-visible {
+  outline: 2px solid var(--frost-accent);
+  outline-offset: 3px;
+}
+.frost-room-bg {
+  position: absolute;
+  inset: -20%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(110px) saturate(1.7);
+  opacity: 0.85;
+  transition: background-image 1s ease;
+}
+.frost-room-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 60% at 50% 38%, transparent, color-mix(in srgb, var(--frost-bg) 70%, transparent)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 20%, transparent), color-mix(in srgb, var(--frost-bg) 75%, transparent));
+}
+.frost-room-top {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 3;
+}
+.frost-room-close {
+  all: unset;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+  background: var(--frost-mat-raised);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge);
+}
+.frost-room-close svg {
+  width: 18px;
+  height: 18px;
+}
+.frost-room-label {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.frost-room-keys {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--frost-text3);
+}
+.frost-stage {
+  position: absolute;
+  top: 70px;
+  left: 0;
+  right: 0;
+  bottom: 250px;
+  display: grid;
+  place-items: center;
+  perspective: 1600px;
+  z-index: 2;
+}
+.frost-stage > * {
+  grid-area: 1 / 1;
+}
+.frost-ring {
+  pointer-events: none;
+  opacity: 0.9;
+}
+#frost-room[data-covers='vinyl'] .frost-ring {
+  opacity: 0;
+}
+.frost-flow {
+  position: relative;
+  width: var(--frost-cover);
+  height: var(--frost-cover);
+  transform-style: preserve-3d;
+  transform: scale(0.94);
+  transition: transform 700ms var(--frost-ease);
+}
+#frost-room.is-open .frost-flow {
+  transform: none;
+}
+#frost-room[data-covers='vinyl'] .frost-flow {
+  margin-right: calc(var(--frost-cover) * 0.32);
+}
+.frost-cover {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 700ms var(--frost-ease), filter 700ms ease;
+  filter: brightness(calc(1 - var(--frost-dim, 0)));
+}
+.frost-sleeve {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--frost-raised);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 30px 60px -24px rgba(0, 0, 0, 0.8);
+  -webkit-box-reflect: below 14px linear-gradient(transparent 76%, rgba(255, 255, 255, 0.2));
+  transition: transform 220ms ease-out, box-shadow 600ms ease;
+  z-index: 1;
+}
+.frost-cover.is-current .frost-sleeve {
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 50px 110px -30px var(--frost-glow), 0 40px 70px -30px rgba(0, 0, 0, 0.85);
+}
+.frost-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--frost-gx, 30%) var(--frost-gy, 0%), rgba(255, 255, 255, 0.24), transparent 55%);
+  mix-blend-mode: soft-light;
+}
+.frost-sleeve img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frost-disc {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  z-index: 0;
+  transform: translateX(0);
+  transition: transform 1100ms var(--frost-ease) 200ms;
+}
+#frost-room.is-open .frost-disc {
+  transform: translateX(34%);
+}
+.frost-disc-spin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 18%, rgba(0, 0, 0, 0) 18.5%),
+    repeating-radial-gradient(circle, #121214 0 1.2px, #1d1d21 1.6px 2.6px),
+    #111;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.frost-disc-spin::before {
+  /* Label: the cover art, so the turning shows. */
+  content: '';
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: var(--frost-label, var(--frost-accent)) center / cover;
+  box-shadow: 0 0 0 3px #0c0c0e;
+}
+.frost-disc-spin::after {
+  /* Spindle hole and a fixed sheen. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0c0c0e 0 1.6%, transparent 1.8%),
+    conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, 0.08) 12%, transparent 18% 58%, rgba(255, 255, 255, 0.06) 62%, transparent 68%);
+}
+.frost-room-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 16px);
+  width: min(720px, calc(100vw - 48px));
+  box-sizing: border-box;
+  padding: 20px 26px 16px;
+  border-radius: 28px;
+  background: var(--frost-mat);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  display: grid;
+  gap: 14px;
+  z-index: 3;
+  opacity: 0;
+  transition: transform 700ms var(--frost-ease) 80ms, opacity 500ms ease 80ms;
+}
+#frost-room.is-open .frost-room-dock {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+.frost-room-meta {
+  min-width: 0;
+  text-align: center;
+}
+.frost-room-title {
+  margin: 0;
+  font-family: var(--frost-display);
+  font-size: clamp(22px, 2.3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.frost-type-editorial .frost-room-title {
+  font-style: italic;
+  font-weight: 500;
+}
+.frost-room-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--frost-text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.frost-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.frost-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--frost-text2);
+  min-width: 38px;
+}
+.frost-time:last-child {
+  text-align: right;
+}
+.frost-track-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--frost-text) 14%, transparent);
+  overflow: hidden;
+}
+.frost-track-fill {
+  height: 100%;
+  background: var(--frost-accent);
+  box-shadow: 0 0 10px var(--frost-glow);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 250ms linear;
+}
+.frost-ctls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+.frost-ctl {
+  all: unset;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms var(--frost-ease);
+}
+.frost-ctl:hover {
+  background: color-mix(in srgb, var(--frost-text) 10%, transparent);
+}
+.frost-ctl:active {
+  transform: scale(0.94);
+}
+.frost-ctl svg {
+  width: 24px;
+  height: 24px;
+}
+.frost-ctl-play {
+  width: 58px;
+  height: 58px;
+  background: var(--frost-text);
+  color: var(--frost-bg) !important;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
+}
+.frost-ctl-play:hover {
+  background: var(--frost-text);
+  transform: scale(1.05);
+}
+.frost-ctl-play svg {
+  width: 28px;
+  height: 28px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #frost-room.is-playing .frost-disc-spin {
+    animation: frost-spin 1.8s linear infinite;
+  }
+  html.frost-motion .frost-room-bg {
+    animation: frost-drift 40s ease-in-out infinite alternate;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #frost-room,
+  #frost-room * {
+    transition: none !important;
+  }
+}
+@keyframes frost-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes frost-drift {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.12) translate(-3%, 2%);
+  }
+}
+@media (max-width: 760px) {
+  .frost-room-keys {
+    display: none;
+  }
+}

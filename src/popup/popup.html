@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Frost</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-top">
+        <span class="wordmark">Frost</span>
+        <label class="switch" title="Turn Frost on or off">
+          <span class="sr">Frost on</span>
+          <input id="enabled" type="checkbox" role="switch" />
+          <span class="knob" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="np">
+        <div class="np-art" aria-hidden="true"><img id="np-img" alt="" /></div>
+        <div class="np-text">
+          <p id="np-title" class="np-title">Nothing playing</p>
+          <p id="np-artist" class="np-artist">Play a song on YouTube Music and Frost picks up its colours.</p>
+        </div>
+      </div>
+    </header>
+
+    <main id="controls">
+      <section aria-labelledby="h-theme">
+        <h2 id="h-theme">Theme</h2>
+        <div id="themes" class="themes" role="radiogroup" aria-labelledby="h-theme"></div>
+        <p id="theme-blurb" class="hint"></p>
+      </section>
+
+      <section aria-labelledby="h-accent">
+        <h2 id="h-accent">Accent</h2>
+        <div id="accents" class="accents" role="radiogroup" aria-labelledby="h-accent"></div>
+      </section>
+
+      <section aria-labelledby="h-look">
+        <h2 id="h-look">Look</h2>
+        <div class="group">
+          <div class="row"><span class="row-label" id="l-glass">Glass</span><div class="seg" data-key="glass" role="radiogroup" aria-labelledby="l-glass"></div></div>
+          <div class="row"><span class="row-label" id="l-covers">Covers</span><div class="seg" data-key="covers" role="radiogroup" aria-labelledby="l-covers"></div></div>
+          <div class="row"><span class="row-label" id="l-type">Type</span><div class="seg" data-key="type" role="radiogroup" aria-labelledby="l-type"></div></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-extras">
+        <h2 id="h-extras">Extras</h2>
+        <div class="group">
+          <label class="row">
+            <span class="row-label">Album backdrop<small>Blurred cover behind the app</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="backdrop" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <div class="row row-slider" id="strength-row">
+            <label for="strength" class="row-label">Backdrop strength</label>
+            <input id="strength" type="range" min="0" max="100" step="5" />
+          </div>
+          <label class="row">
+            <span class="row-label">Visualizer<small>Moves with the music over the player</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="visualizer" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="row-label">Smooth motion<small>Gentle fades as pages load</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="motion" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="row-label">Hide upgrade prompts</span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="hideUpsell" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <button id="room" class="room" type="button">Open Listening Room<kbd>⌥⇧L</kbd></button>
+      <p id="room-note" class="hint center" role="status"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
