@@ -22,6 +22,8 @@ export class Room {
   };
   private covers: Covers = 'tilt';
   private lastFocus: Element | null = null;
+  /** True from open() until close(). The is-open class trails it by a frame for the fade-in. */
+  private shown = false;
 
   constructor() {
     document.addEventListener('keydown', (e) => this.onKey(e), true);
@@ -31,7 +33,7 @@ export class Room {
   }
 
   get isOpen(): boolean {
-    return !!this.root?.classList.contains('is-open');
+    return this.shown;
   }
 
   setCovers(c: Covers): void {
@@ -51,8 +53,9 @@ export class Room {
     this.build();
     const root = this.root!;
     this.lastFocus = document.activeElement;
-    this.update(readTrack());
+    this.shown = true;
     root.hidden = false;
+    this.update(readTrack());
     document.documentElement.classList.add('frost-room-open');
     requestAnimationFrame(() => root.classList.add('is-open'));
     root.querySelector<HTMLElement>('.frost-room-close')?.focus({ preventScroll: true });
@@ -61,10 +64,11 @@ export class Room {
   close(): void {
     if (!this.root || !this.isOpen) return;
     const root = this.root;
+    this.shown = false;
     root.classList.remove('is-open');
     document.documentElement.classList.remove('frost-room-open');
     window.setTimeout(() => {
-      if (!root.classList.contains('is-open')) root.hidden = true;
+      if (!this.shown) root.hidden = true;
     }, 420);
     if (this.lastFocus instanceof HTMLElement) this.lastFocus.focus({ preventScroll: true });
   }
