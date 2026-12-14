@@ -6,12 +6,10 @@ import { cssUrl, h, icon, ICONS } from './dom.ts';
 import { Room } from './room.ts';
 import { Tilt } from './tilt.ts';
 import { watchTrack, type Track } from './track.ts';
-import { Visualizer } from './viz.ts';
 
 const root = document.documentElement;
-const viz = new Visualizer();
 const tilt = new Tilt();
-const room = new Room(viz);
+const room = new Room();
 
 let settings: Settings = { ...DEFAULTS };
 let track: Track | null = null;
@@ -33,7 +31,6 @@ function applyClasses(): void {
   }
   root.style.setProperty('--frost-bd-strength', (0.15 + (s.backdropStrength / 100) * 0.7).toFixed(2));
   tilt.setEnabled(s.enabled && s.covers !== 'flat');
-  viz.setEnabled(s.enabled && s.visualizer);
   room.setCovers(s.covers);
 }
 
@@ -41,7 +38,6 @@ function applyPalette(): void {
   const theme = themeById(settings.theme);
   palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent) : staticPalette(theme, settings.accent);
   for (const [k, v] of Object.entries(paletteToCss(palette))) root.style.setProperty(k, v);
-  viz.setAccent(palette.accent);
   publishNow();
 }
 
@@ -112,7 +108,7 @@ function ensureRoomButton(): void {
     e.stopPropagation();
     room.toggle();
   });
-  host.prepend(b);
+  host.append(b);
 }
 
 /* ---- Player page open/closed ---- */
@@ -152,7 +148,6 @@ async function boot(): Promise<void> {
 
   const start = () => {
     document.body.prepend(backdrop);
-    viz.mount();
     watchPage();
     watchTrack((t) => {
       track = t;

@@ -14,7 +14,6 @@ export interface Settings {
   backdrop: boolean;
   /** 0-100. How strongly the blurred cover shows through. */
   backdropStrength: number;
-  visualizer: boolean;
   motion: boolean;
   hideUpsell: boolean;
 }
@@ -28,7 +27,6 @@ export const DEFAULTS: Readonly<Settings> = {
   type: 'system',
   backdrop: true,
   backdropStrength: 60,
-  visualizer: true,
   motion: true,
   hideUpsell: false,
 };
@@ -61,7 +59,6 @@ export function sanitize(raw: unknown): Settings {
     type: oneOf(r.type, ['system', 'editorial', 'youtube'] as const, DEFAULTS.type),
     backdrop: bool(r.backdrop, DEFAULTS.backdrop),
     backdropStrength: Math.round(Math.min(100, Math.max(0, strength))),
-    visualizer: bool(r.visualizer, DEFAULTS.visualizer),
     motion: bool(r.motion, DEFAULTS.motion),
     hideUpsell: bool(r.hideUpsell, DEFAULTS.hideUpsell),
   };

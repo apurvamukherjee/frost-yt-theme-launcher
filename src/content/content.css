@@ -44,6 +44,8 @@ html.frost-on {
   --frost-mat-raised: var(--frost-raised);
   --frost-filter: none;
   --frost-edge: inset 0 0 0 0.5px var(--frost-sep);
+  --frost-dock: var(--frost-surface);
+  --frost-bar-fill: var(--frost-bg);
 }
 html.frost-glass-regular {
   --frost-mat: color-mix(in srgb, var(--frost-surface) 66%, transparent);
@@ -51,13 +53,17 @@ html.frost-glass-regular {
   --frost-mat-raised: color-mix(in srgb, var(--frost-raised) 78%, transparent);
   --frost-filter: blur(30px) saturate(180%);
   --frost-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px var(--frost-sep);
+  --frost-dock: color-mix(in srgb, var(--frost-surface) 84%, transparent);
+  --frost-bar-fill: color-mix(in srgb, var(--frost-bg) 86%, transparent);
 }
 html.frost-glass-clear {
   --frost-mat: color-mix(in srgb, var(--frost-surface) 34%, transparent);
   --frost-mat-side: color-mix(in srgb, var(--frost-bg) 30%, transparent);
   --frost-mat-raised: color-mix(in srgb, var(--frost-raised) 55%, transparent);
-  --frost-filter: blur(18px) saturate(160%) brightness(0.85);
+  --frost-filter: blur(24px) saturate(160%) brightness(0.85);
   --frost-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --frost-dock: color-mix(in srgb, var(--frost-surface) 66%, transparent);
+  --frost-bar-fill: color-mix(in srgb, var(--frost-bg) 72%, transparent);
 }
 
 html.frost-type-system {
@@ -134,21 +140,22 @@ html.frost-on.frost-backdrop #frost-backdrop {
   transition: opacity 1.4s var(--frost-ease, ease);
 }
 #frost-backdrop .frost-bd-layer.is-shown {
-  opacity: var(--frost-bd-strength, 0.55);
+  opacity: calc(var(--frost-bd-strength, 0.55) * 0.55);
 }
 #frost-backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(120% 80% at 70% 0%, transparent, color-mix(in srgb, var(--frost-bg) 55%, transparent)),
-    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 35%, transparent), color-mix(in srgb, var(--frost-bg) 82%, transparent));
+    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 55%, transparent), color-mix(in srgb, var(--frost-bg) 92%, transparent) 70%);
 }
 html.frost-page-open #frost-backdrop .frost-bd-layer.is-shown {
-  opacity: calc(var(--frost-bd-strength, 0.55) + 0.25);
+  opacity: calc(var(--frost-bd-strength, 0.55) + 0.2);
 }
 html.frost-page-open #frost-backdrop::after {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 20%, transparent), color-mix(in srgb, var(--frost-bg) 62%, transparent));
+  background:
+    radial-gradient(90% 70% at 30% 45%, transparent, color-mix(in srgb, var(--frost-bg) 40%, transparent)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 30%, transparent), color-mix(in srgb, var(--frost-bg) 70%, transparent));
 }
 
 /* ---------- App chrome: toolbar and sidebar ---------- */
@@ -165,11 +172,20 @@ html.frost-on #background.immersive-background {
   opacity: 0.4;
 }
 
-html.frost-on #nav-bar-background {
-  background: var(--frost-mat-side) !important;
+html.frost-on #nav-bar-background,
+html.frost-on ytmusic-tabs.stuck {
+  background: var(--frost-bar-fill) !important;
   -webkit-backdrop-filter: var(--frost-filter);
   backdrop-filter: var(--frost-filter);
   opacity: 1 !important;
+}
+html.frost-on ytmusic-tabs.stuck {
+  box-shadow: 0 0.5px 0 var(--frost-sep);
+}
+html.frost-on ytmusic-tabs .tab {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
 }
 html.frost-on #nav-bar-divider {
   border-color: var(--frost-sep) !important;
@@ -275,120 +291,146 @@ html.frost-on .frost-untilt {
   transition: transform 520ms var(--frost-ease), box-shadow 520ms var(--frost-ease) !important;
 }
 
-/* ---------- Bottom player bar: a floating glass dock ---------- */
+/* ---------- Bottom player bar: a floating glass dock ----------
+ * Only YouTube Music's own elements are restyled; nothing is replaced, so every
+ * control keeps its native behaviour. */
 
 html.frost-on #player-bar-background {
-  background: transparent !important;
   display: none !important;
 }
 html.frost-on ytmusic-player-bar {
-  left: var(--frost-gap) !important;
-  right: var(--frost-gap) !important;
-  bottom: var(--frost-gap) !important;
+  left: 10px !important;
+  right: 10px !important;
+  bottom: 10px !important;
   width: auto !important;
-  border-radius: 20px !important;
-  background: var(--frost-mat) !important;
-  -webkit-backdrop-filter: var(--frost-filter);
-  backdrop-filter: var(--frost-filter);
-  box-shadow: var(--frost-edge), 0 18px 50px -12px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.25) !important;
-  transition: background 400ms ease, box-shadow 400ms ease;
+  border-radius: 18px !important;
+  background: var(--frost-dock) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(40px) saturate(180%);
+  box-shadow: var(--frost-edge), 0 16px 40px -14px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
-/* Room for the floating dock under scrolling pages. */
+html.frost-on.frost-glass-off ytmusic-player-bar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Keep the last row of every page clear of the floating dock. */
 html.frost-on ytmusic-browse-response,
 html.frost-on ytmusic-search-page,
 html.frost-on ytmusic-library-landing-page {
-  padding-bottom: calc(var(--frost-gap) * 2) !important;
+  padding-bottom: 24px !important;
 }
 
-/* Progress: a hairline inset along the top edge that thickens on hover. */
+/* Progress: a thin line inside the dock's top edge, clear of the rounded corners.
+ * The slider draws its line 17px in from its own box, hence the uneven insets. */
 html.frost-on ytmusic-player-bar #progress-bar {
-  left: 22px !important;
-  right: 22px !important;
+  left: 1px !important;
+  right: 35px !important;
   width: auto !important;
+  /* Native offset is -16.5px; this puts the line 6px inside the dock's top edge. */
+  transform: translateY(-10.5px) !important;
+  --paper-progress-height: 3px;
   --paper-slider-height: 3px;
-}
-html.frost-on ytmusic-player-bar #progress-bar #sliderContainer,
-html.frost-on ytmusic-player-bar #progress-bar .bar-container {
-  border-radius: 3px;
+  --paper-progress-container-color: color-mix(in srgb, var(--frost-text) 14%, transparent) !important;
+  --paper-progress-secondary-color: color-mix(in srgb, var(--frost-text) 22%, transparent) !important;
+  --paper-slider-container-color: color-mix(in srgb, var(--frost-text) 14%, transparent) !important;
+  --paper-slider-secondary-color: color-mix(in srgb, var(--frost-text) 22%, transparent) !important;
 }
 html.frost-on ytmusic-player-bar #progress-bar #progressContainer {
   border-radius: 3px;
-  overflow: hidden;
-  transition: transform 200ms var(--frost-ease);
+  background: color-mix(in srgb, var(--frost-text) 14%, transparent) !important;
 }
-html.frost-on ytmusic-player-bar:hover #progress-bar #progressContainer {
-  transform: scaleY(1.7);
+html.frost-on ytmusic-player-bar #progress-bar #secondaryProgress {
+  background: color-mix(in srgb, var(--frost-text) 14%, transparent) !important;
 }
 html.frost-on ytmusic-player-bar #progress-bar #primaryProgress {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--frost-accent) 70%, white), var(--frost-accent)) !important;
-  box-shadow: 0 0 12px var(--frost-glow);
+  background: var(--frost-accent) !important;
+}
+html.frost-on ytmusic-player-bar #progress-bar .slider-knob-inner {
+  background: var(--frost-text) !important;
+  border-color: var(--frost-text) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+html.frost-on ytmusic-player-bar:hover #progress-bar .slider-knob-inner,
+html.frost-on ytmusic-player-bar #progress-bar.dragging .slider-knob-inner,
+html.frost-on ytmusic-player-bar #progress-bar:focus-within .slider-knob-inner {
+  opacity: 1;
 }
 
-/* Transport: a solid round play button, soft hover discs on the rest. */
-html.frost-on ytmusic-player-bar .left-controls-buttons yt-icon-button,
-html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button,
-html.frost-on ytmusic-player-bar .middle-controls-buttons yt-icon-button,
-html.frost-on ytmusic-player-bar ytmusic-like-button-renderer yt-button-shape button,
-html.frost-on ytmusic-player-bar .middle-controls-buttons button {
+/* Transport and actions: quiet icons with a soft hover disc. */
+html.frost-on ytmusic-player-bar yt-icon-button:not(#play-pause-button) {
   border-radius: 999px !important;
-  transition: background 160ms ease, transform 160ms var(--frost-ease);
+  transition: background 160ms ease;
 }
-html.frost-on ytmusic-player-bar .left-controls-buttons yt-icon-button:hover,
-html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button:hover,
-html.frost-on ytmusic-player-bar .middle-controls-buttons yt-icon-button:hover {
+html.frost-on ytmusic-player-bar yt-icon-button:not(#play-pause-button):hover {
   background: color-mix(in srgb, var(--frost-text) 10%, transparent);
 }
+html.frost-on ytmusic-player-bar yt-icon-button:not(#play-pause-button) yt-icon {
+  color: var(--frost-text2);
+}
+html.frost-on ytmusic-player-bar yt-icon-button:not(#play-pause-button):hover yt-icon {
+  color: var(--frost-text);
+}
+
+/* Play / pause: a solid round button with the glyph at its natural size. */
 html.frost-on ytmusic-player-bar #play-pause-button {
-  background: var(--frost-text);
-  border-radius: 50%;
-  color: var(--frost-bg) !important;
-  --iron-icon-fill-color: var(--frost-bg);
-  width: 46px !important;
-  height: 46px !important;
-  padding: 9px !important;
-  margin: 0 6px;
-  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
+  width: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  margin: 0 8px !important;
+  border-radius: 50% !important;
+  background: var(--frost-text) !important;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.6);
+  transition: transform 160ms var(--frost-ease);
+}
+html.frost-on ytmusic-player-bar #play-pause-button #button {
+  width: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
 }
 html.frost-on ytmusic-player-bar #play-pause-button yt-icon,
-html.frost-on ytmusic-player-bar #play-pause-button svg,
-html.frost-on ytmusic-player-bar #play-pause-button path {
+html.frost-on ytmusic-player-bar #play-pause-button yt-icon span,
+html.frost-on ytmusic-player-bar #play-pause-button yt-icon div,
+html.frost-on ytmusic-player-bar #play-pause-button yt-icon svg {
+  width: 26px !important;
+  height: 26px !important;
+}
+html.frost-on ytmusic-player-bar #play-pause-button yt-icon {
   color: var(--frost-bg) !important;
   fill: var(--frost-bg) !important;
 }
+html.frost-on ytmusic-player-bar #play-pause-button svg,
+html.frost-on ytmusic-player-bar #play-pause-button path {
+  fill: var(--frost-bg) !important;
+}
 html.frost-on ytmusic-player-bar #play-pause-button:hover {
-  background: var(--frost-text) !important;
-  transform: scale(1.06);
+  transform: scale(1.05);
 }
 html.frost-on ytmusic-player-bar #play-pause-button:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
+
 html.frost-on ytmusic-player-bar .time-info {
-  font-family: var(--frost-ui) !important;
   font-variant-numeric: tabular-nums;
   color: var(--frost-text2) !important;
   font-size: 12px !important;
 }
-html.frost-on ytmusic-player-bar .thumbnail-image-wrapper,
+html.frost-on ytmusic-player-bar .thumbnail-image-wrapper {
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 0 0 0.5px var(--frost-sep);
+}
 html.frost-on ytmusic-player-bar .thumbnail-image-wrapper img {
   border-radius: 8px !important;
 }
-html.frost-on ytmusic-player-bar .thumbnail-image-wrapper {
-  overflow: hidden;
-  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.7), 0 0 0 0.5px var(--frost-sep);
-}
 html.frost-on ytmusic-player-bar .title {
   font-weight: 600 !important;
-  letter-spacing: -0.01em;
 }
 html.frost-on ytmusic-player-bar .byline {
   color: var(--frost-text2) !important;
-}
-html.frost-on ytmusic-player-bar yt-icon,
-html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button {
-  color: var(--frost-text2);
-}
-html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button:hover yt-icon {
-  color: var(--frost-text);
 }
 
 /* Frost's own button in the bar that opens the Listening Room. */
@@ -421,54 +463,42 @@ html.frost-on ytmusic-player-bar .right-controls-buttons yt-icon-button:hover yt
 
 html.frost-on ytmusic-player-page {
   background: transparent !important;
-  bottom: 0 !important;
-  padding-bottom: calc(var(--frost-bar-h) + var(--frost-gap) * 2) !important;
-  box-sizing: border-box !important;
-}
-html.frost-on ytmusic-player-page #main-panel {
-  perspective: 1400px;
+  /* Clear the floating dock (72px + 10px gap + 10px air). */
+  bottom: 92px !important;
 }
 
-/* The cover: rounded, lit by its own colour, with a floor reflection. */
+/* The cover: rounded and softly lit by its own colour. No reflection. */
 html.frost-on ytmusic-player-page ytmusic-player#player {
-  border-radius: 22px !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
   background: color-mix(in srgb, var(--frost-surface) 70%, transparent) !important;
   box-shadow:
     0 0 0 0.5px rgba(255, 255, 255, 0.08),
-    0 40px 90px -30px var(--frost-glow),
-    0 30px 60px -20px rgba(0, 0, 0, 0.75) !important;
-  -webkit-box-reflect: below 14px linear-gradient(transparent 78%, rgba(255, 255, 255, 0.16));
-  transform-style: preserve-3d;
+    0 30px 80px -36px var(--frost-glow),
+    0 24px 50px -24px rgba(0, 0, 0, 0.7) !important;
   transition: box-shadow 600ms ease;
 }
-html.frost-on ytmusic-player-page[player-page-ui-state*='VIDEO'] ytmusic-player#player,
-html.frost-on ytmusic-player-page[video-mode] ytmusic-player#player {
-  -webkit-box-reflect: unset;
-}
 html.frost-on ytmusic-player-page #song-image img {
-  border-radius: 22px;
-}
-html.frost-on ytmusic-player-page ytmusic-player#player.frost-pulse {
-  box-shadow:
-    0 0 0 0.5px rgba(255, 255, 255, 0.08),
-    0 40px calc(90px + var(--frost-level, 0) * 70px) calc(-30px + var(--frost-level, 0) * 18px) var(--frost-glow),
-    0 30px 60px -20px rgba(0, 0, 0, 0.75) !important;
-  transition: none;
+  border-radius: 18px;
 }
 
 /* Song / Video switch: a glass segmented control. */
 html.frost-on ytmusic-av-toggle .av-toggle {
-  background: var(--frost-mat-raised) !important;
-  -webkit-backdrop-filter: var(--frost-filter);
-  backdrop-filter: var(--frost-filter);
+  background: color-mix(in srgb, var(--frost-text) 8%, transparent) !important;
   box-shadow: var(--frost-edge);
-  border-radius: 12px !important;
-  padding: 3px !important;
+  border-radius: 10px !important;
+  padding: 2px !important;
 }
 html.frost-on ytmusic-av-toggle button {
-  border-radius: 9px !important;
+  border-radius: 8px !important;
   font-weight: 600 !important;
-  transition: background 220ms var(--frost-ease), color 220ms ease;
+  background: transparent !important;
+  color: var(--frost-text2) !important;
+}
+html.frost-on ytmusic-av-toggle button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--frost-text) 16%, transparent) !important;
+  color: var(--frost-text) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 /* Right column: one glass card holding the tabs and their content. */
@@ -476,56 +506,52 @@ html.frost-on ytmusic-player-page #side-panel {
   background: var(--frost-mat) !important;
   -webkit-backdrop-filter: var(--frost-filter);
   backdrop-filter: var(--frost-filter);
-  border-radius: 24px !important;
-  box-shadow: var(--frost-edge), 0 30px 70px -30px rgba(0, 0, 0, 0.7) !important;
-  padding: 10px 10px 0 !important;
-  margin-bottom: 8px;
+  border-radius: 20px !important;
+  box-shadow: var(--frost-edge), 0 24px 60px -30px rgba(0, 0, 0, 0.7) !important;
   overflow: hidden;
+  padding: 0 8px 8px !important;
   box-sizing: border-box;
+  margin-bottom: 12px !important;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tabs {
-  height: 36px !important;
-  margin: 2px 4px 10px;
-  padding: 3px;
-  border-radius: 12px;
+  margin: 10px 4px 6px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--frost-text) 7%, transparent) !important;
-  --paper-tabs-selection-bar-color: transparent;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tabs #selectionBar {
   display: none !important;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tab {
-  border-radius: 9px;
+  margin: 3px;
+  border-radius: 8px;
   text-transform: none !important;
   letter-spacing: 0 !important;
   font-weight: 600 !important;
-  font-size: 13px !important;
   color: var(--frost-text2) !important;
-  transition: background 240ms var(--frost-ease), color 240ms ease, box-shadow 240ms ease;
+  transition: background 200ms ease, color 200ms ease;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tab .tab-content {
   text-transform: none !important;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tab.iron-selected {
   color: var(--frost-text) !important;
-  background: color-mix(in srgb, var(--frost-raised) 85%, white 6%);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--frost-text) 14%, transparent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
-html.frost-on ytmusic-player-page #tab-renderer {
-  padding: 0 4px;
+html.frost-on ytmusic-player-page tp-yt-paper-tab[disabled] {
+  opacity: 0.4;
 }
 
 /* Queue rows. */
 html.frost-on ytmusic-player-queue-item {
-  border-radius: 12px;
+  border-radius: 10px;
   transition: background 160ms ease;
 }
 html.frost-on ytmusic-player-queue-item:hover {
   background: color-mix(in srgb, var(--frost-text) 7%, transparent) !important;
 }
 html.frost-on ytmusic-player-queue-item[selected] {
-  background: color-mix(in srgb, var(--frost-accent) 18%, transparent) !important;
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--frost-accent) 16%, transparent) !important;
 }
 html.frost-on ytmusic-player-queue-item .song-title {
   font-weight: 600 !important;
@@ -534,27 +560,27 @@ html.frost-on ytmusic-player-queue-item .duration {
   font-variant-numeric: tabular-nums;
   color: var(--frost-text3) !important;
 }
-html.frost-on ytmusic-player-queue #automix-contents,
-html.frost-on ytmusic-player-queue .autoplay {
-  border-color: var(--frost-sep) !important;
-}
 
-/* Lyrics in the display face, large and airy. */
-html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer .description,
-html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer yt-formatted-string.non-expandable {
-  font-family: var(--frost-display) !important;
-  font-size: clamp(18px, 1.5vw, 24px) !important;
-  line-height: 1.6 !important;
-  font-weight: 500;
-  color: var(--frost-text) !important;
-  letter-spacing: -0.01em;
+/* Lyrics: readable lines with room to breathe, fading out at the panel edges. */
+html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer {
+  padding: 8px 20px 40px !important;
+  box-sizing: border-box;
 }
-html.frost-type-editorial ytmusic-player-page ytmusic-description-shelf-renderer .description {
-  font-style: italic;
-  font-weight: 400;
+html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer .description {
+  font-size: 19px !important;
+  line-height: 1.75 !important;
+  font-weight: 600 !important;
+  color: var(--frost-text) !important;
+  letter-spacing: -0.005em;
+  white-space: pre-wrap;
 }
 html.frost-on ytmusic-player-page ytmusic-description-shelf-renderer .footer {
   color: var(--frost-text3) !important;
+  font-size: 12px !important;
+}
+html.frost-on ytmusic-player-page #tab-renderer {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);
 }
 
 /* ---------- Optional tidy-ups ---------- */
@@ -569,56 +595,27 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
 /* ---------- Motion ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  html.frost-motion ytmusic-browse-response #contents > *,
-  html.frost-motion ytmusic-carousel-shelf-renderer {
-    animation: frost-rise 520ms var(--frost-ease) both;
+  html.frost-motion ytmusic-browse-response #contents > ytmusic-section-list-renderer {
+    animation: frost-fade 360ms ease both;
   }
   html.frost-motion ytmusic-player-page #side-panel {
-    animation: frost-rise 600ms var(--frost-ease) both;
-  }
-  html.frost-motion ytmusic-player-page ytmusic-player#player {
-    animation: frost-settle 700ms var(--frost-ease) both;
+    animation: frost-fade 420ms ease both;
   }
   html.frost-motion.frost-covers-flat ytmusic-two-row-item-renderer .image-wrapper {
     transition: transform 260ms var(--frost-ease), box-shadow 260ms ease;
   }
   html.frost-motion.frost-covers-flat ytmusic-two-row-item-renderer:hover .image-wrapper {
-    transform: translateY(-4px);
-    box-shadow: 0 18px 36px -16px var(--frost-glow);
+    transform: translateY(-3px);
+    box-shadow: 0 16px 32px -16px var(--frost-glow);
   }
 }
-@keyframes frost-rise {
+@keyframes frost-fade {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
-}
-@keyframes frost-settle {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* ---------- Bar visualizer ---------- */
-
-#frost-viz {
-  position: fixed;
-  pointer-events: none;
-  z-index: 5;
-  opacity: 0;
-  transition: opacity 500ms ease;
-}
-#frost-viz.is-live {
-  opacity: 1;
 }
 
 /* ---------- Listening Room ---------- */
@@ -717,13 +714,6 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
 }
 .frost-stage > * {
   grid-area: 1 / 1;
-}
-.frost-ring {
-  pointer-events: none;
-  opacity: 0.9;
-}
-#frost-room[data-covers='vinyl'] .frost-ring {
-  opacity: 0;
 }
 .frost-flow {
   position: relative;

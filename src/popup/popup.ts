@@ -107,7 +107,7 @@ function build(): void {
   }
 
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const key = input.dataset.key as 'backdrop' | 'visualizer' | 'motion' | 'hideUpsell';
+    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell';
     input.addEventListener('change', () => void update({ [key]: input.checked }));
   }
   $<HTMLInputElement>('enabled').addEventListener('change', (e) => void update({ enabled: (e.target as HTMLInputElement).checked }));
