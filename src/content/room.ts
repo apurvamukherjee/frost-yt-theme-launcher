@@ -2,19 +2,17 @@ import { artAtSize, formatTime } from '../shared/art.ts';
 import type { Covers } from '../shared/settings.ts';
 import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
 import { media, press, readQueue, readTrack, type Track } from './track.ts';
-import type { Visualizer } from './viz.ts';
 
 /**
  * The Listening Room: a full-window now-playing view Frost draws itself.
- * Covers from the queue stand in a 3D row around the current one, a ring
- * around the cover moves with the music, and the controls drive YouTube Music's own.
+ * Covers from the queue stand in a 3D row around the current one, and the
+ * controls drive YouTube Music's own buttons.
  */
 export class Room {
   private root: HTMLElement | null = null;
   private els!: {
     bg: HTMLElement;
     flow: HTMLElement;
-    ring: HTMLCanvasElement;
     title: HTMLElement;
     sub: HTMLElement;
     now: HTMLElement;
@@ -23,11 +21,9 @@ export class Room {
     play: HTMLButtonElement;
   };
   private covers: Covers = 'tilt';
-  private offViz: (() => void) | null = null;
   private lastFocus: Element | null = null;
-  private ringPhase = 0;
 
-  constructor(private viz: Visualizer) {
+  constructor() {
     document.addEventListener('keydown', (e) => this.onKey(e), true);
     document.addEventListener('timeupdate', () => this.progress(), true);
     document.addEventListener('play', () => this.playState(), true);
@@ -59,8 +55,6 @@ export class Room {
     root.hidden = false;
     document.documentElement.classList.add('frost-room-open');
     requestAnimationFrame(() => root.classList.add('is-open'));
-    this.offViz = this.viz.add((data, level) => this.drawRing(data, level));
-    this.drawRing(null, 0);
     root.querySelector<HTMLElement>('.frost-room-close')?.focus({ preventScroll: true });
   }
 
@@ -69,8 +63,6 @@ export class Room {
     const root = this.root;
     root.classList.remove('is-open');
     document.documentElement.classList.remove('frost-room-open');
-    this.offViz?.();
-    this.offViz = null;
     window.setTimeout(() => {
       if (!root.classList.contains('is-open')) root.hidden = true;
     }, 420);
@@ -102,7 +94,6 @@ export class Room {
     };
     const bg = h('div', { class: 'frost-room-bg' });
     const flow = h('div', { class: 'frost-flow' });
-    const ring = h('canvas', { class: 'frost-ring', 'aria-hidden': 'true' });
     const title = h('h2', { class: 'frost-room-title' });
     const sub = h('p', { class: 'frost-room-sub' });
     const now = h('span', { class: 'frost-time' }, '0:00');
@@ -122,7 +113,7 @@ export class Room {
         h('span', { class: 'frost-room-label' }, 'Listening Room'),
         h('span', { class: 'frost-room-keys' }, 'Space play · ← → skip · Esc close'),
       ),
-      h('div', { class: 'frost-stage' }, ring, flow),
+      h('div', { class: 'frost-stage' }, flow),
       h(
         'footer',
         { class: 'frost-room-dock' },
@@ -142,7 +133,7 @@ export class Room {
     flow.addEventListener('pointerleave', () => this.leanCover(null));
     document.body.append(root);
     this.root = root;
-    this.els = { bg, flow, ring, title, sub, now, total, fill, play };
+    this.els = { bg, flow, title, sub, now, total, fill, play };
   }
 
   private renderFlow(): void {
@@ -233,43 +224,6 @@ export class Room {
     b.replaceChildren(icon(playing ? ICONS.pause : ICONS.play));
     b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     b.title = playing ? 'Pause' : 'Play';
-  }
-
-  private drawRing(data: Uint8Array | null, level: number): void {
-    if (!this.root || !this.isOpen) return;
-    const cv = this.els.ring;
-    const g = cv.getContext('2d');
-    const cur = this.els.flow.querySelector<HTMLElement>('.frost-cover.is-current');
-    if (!g || !cur) return;
-    const size = cur.offsetWidth * 1.34;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(size * dpr)) {
-      cv.width = cv.height = Math.round(size * dpr);
-      cv.style.width = cv.style.height = `${size}px`;
-    }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, size, size);
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--frost-accent').trim() || '#9db4ff';
-    const c = size / 2;
-    const inner = cur.offsetWidth * 0.5 * 1.08;
-    const spokes = 120;
-    this.ringPhase += 0.002 + level * 0.01;
-    g.strokeStyle = accent;
-    g.lineCap = 'round';
-    for (let i = 0; i < spokes; i++) {
-      const a = (i / spokes) * Math.PI * 2 + this.ringPhase - Math.PI / 2;
-      // Mirror the spectrum so the ring is symmetric left/right.
-      const k = i < spokes / 2 ? i : spokes - i;
-      const v = data ? data[Math.floor((k / (spokes / 2)) * data.length * 0.55)] / 255 : 0.04;
-      const len = 3 + Math.pow(v, 1.5) * size * 0.11;
-      g.globalAlpha = 0.25 + v * 0.65;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(c + Math.cos(a) * inner, c + Math.sin(a) * inner);
-      g.lineTo(c + Math.cos(a) * (inner + len), c + Math.sin(a) * (inner + len));
-      g.stroke();
-    }
-    g.globalAlpha = 1;
   }
 
   private onKey(e: KeyboardEvent): void {

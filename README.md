@@ -7,10 +7,10 @@ A Chrome extension that restyles music.youtube.com to feel like a native macOS m
 - **Themes:** Cover (colours taken from the song that is playing), macOS Dark, Nocturne, Ember, Tidepool and Aurora, each with an optional macOS accent colour.
 - **Glass:** Off, Regular (blurred and tinted for legibility) or Clear (lighter, for when you want the art to show through).
 - **Player dock:** the bottom bar floats as a rounded glass dock with a solid round play button, a thin progress line that thickens on hover, and tabular time.
-- **Full-screen player:** the page sits on a blurred copy of the album art, the cover gets rounded corners, a glow in the accent colour and a soft reflection, and the Up next / Lyrics / Related panel becomes a glass card with segmented tabs.
+- **Full-screen player:** the page sits on a blurred copy of the album art, the cover gets rounded corners and a glow in the accent colour, and the Up next / Lyrics / Related panel becomes a glass card with segmented tabs and large, easy-to-read lyrics.
 - **Covers:** Flat, 3D (cards tilt toward the pointer with a light glare) or Vinyl.
-- **Listening Room:** a full-screen view with a cover flow of the queue, an optional spinning record and a ring visualizer. Open it with the button in the player bar or ⌥⇧L (Alt+Shift+L). Space plays or pauses, ← and → change track, Esc closes.
-- **Extras:** album backdrop with adjustable strength, a small visualizer above the dock, smooth motion, and an option to hide upgrade prompts.
+- **Listening Room:** a full-screen view with a cover flow of the queue and an optional spinning record. Open it with the button in the player bar or ⌥⇧L (Alt+Shift+L). Space plays or pauses, ← and → change track, Esc closes.
+- **Extras:** album backdrop with adjustable strength, gentle fades, and an option to hide upgrade prompts.
 
 Everything is set from the toolbar popup and saved with Chrome sync.
 
