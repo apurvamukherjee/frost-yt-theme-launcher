@@ -1,0 +1,21 @@
+{
+  "name": "frost",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frost: glass themes, album-art colour and 3D covers for YouTube Music in Chrome.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
