@@ -1,9 +1,13 @@
-import { artAtSize } from '../shared/art.ts';
+import { icon, ICONS } from '../content/dom.ts';
+import { artAtSize, formatTime } from '../shared/art.ts';
+import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
+import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
 import { ACCENTS, paletteToCss, staticPalette, THEMES, themeById, type AccentId, type Palette } from '../shared/themes.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const YTM = 'https://music.youtube.com/';
+const isMac = /Mac/i.test(navigator.platform);
+const keys = (mac: string, other: string) => (isMac ? mac : other);
 
 let settings: Settings = { ...DEFAULTS };
 let now: NowPlaying | null = null;
@@ -100,20 +104,24 @@ function build(): void {
   }
   arrowKeys(accents);
 
-  for (const seg of document.querySelectorAll<HTMLElement>('.seg')) {
+  for (const seg of document.querySelectorAll<HTMLElement>('.seg[data-key]')) {
     const key = seg.dataset.key as keyof typeof SEGMENTS;
     for (const [value, label] of SEGMENTS[key]) radio(seg, value, false, label, () => void update({ [key]: value } as Partial<Settings>), document.createTextNode(label));
     arrowKeys(seg);
   }
 
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell';
+    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell' | 'lyrics';
     input.addEventListener('change', () => void update({ [key]: input.checked }));
   }
   $<HTMLInputElement>('enabled').addEventListener('change', (e) => void update({ enabled: (e.target as HTMLInputElement).checked }));
   const strength = $<HTMLInputElement>('strength');
   strength.addEventListener('input', () => void update({ backdropStrength: Number(strength.value) }));
   $('room').addEventListener('click', () => void openRoom());
+  $('room-key').textContent = keys('⌥⇧L', 'Alt+Shift+L');
+  $('mini-note').textContent = `Mini player: press ${keys('⌥⇧M', 'Alt+Shift+M')} on YouTube Music, or use its button in the dock.`;
+  $('keys-edit').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+  buildPlayer();
 }
 
 function render(): void {
@@ -157,16 +165,9 @@ function renderNow(): void {
   }
 }
 
-async function ytmTab(): Promise<chrome.tabs.Tab | undefined> {
-  const [active] = await chrome.tabs.query({ active: true, currentWindow: true, url: `${YTM}*` });
-  if (active) return active;
-  const [any] = await chrome.tabs.query({ url: `${YTM}*` });
-  return any;
-}
-
 async function openRoom(): Promise<void> {
   const note = $('room-note');
-  const tab = await ytmTab();
+  const tab = await findPlayerTab();
   if (!tab?.id) {
     note.textContent = 'Opening YouTube Music. Start a song, then open the room again.';
     await chrome.tabs.create({ url: YTM });
@@ -182,6 +183,159 @@ async function openRoom(): Promise<void> {
   }
 }
 
+/* ---- Remote control for the YouTube Music tab ---- */
+
+const SLEEP_LABELS: Record<string, string> = { off: 'Off', 15: '15m', 30: '30m', 45: '45m', 60: '1h', track: 'Song' };
+let tabId: number | undefined;
+let scrubbing = false;
+let lastArt: string | null = null;
+
+function buildPlayer(): void {
+  $('prev').append(icon(ICONS.prev));
+  $('next').append(icon(ICONS.next));
+  $('play').append(icon(ICONS.play));
+  $('like').append(icon(ICONS.like));
+  $('sleep-icon').append(icon(ICONS.moon));
+  $('prev').addEventListener('click', () => void send({ do: 'prev' }));
+  $('next').addEventListener('click', () => void send({ do: 'next' }));
+  $('play').addEventListener('click', () => void send({ do: 'toggle' }));
+  $('like').addEventListener('click', () => void send({ do: 'like' }));
+
+  const bar = $<HTMLInputElement>('seek');
+  bar.addEventListener('input', () => {
+    scrubbing = true;
+    $('t-now').textContent = formatTime((Number(bar.value) / 1000) * Number(bar.dataset.duration ?? 0));
+  });
+  bar.addEventListener('change', () => {
+    scrubbing = false;
+    void send({ do: 'seek', to: (Number(bar.value) / 1000) * Number(bar.dataset.duration ?? 0) });
+  });
+
+  const group = $('sleep');
+  for (const choice of SLEEP_CHOICES) {
+    const label = choice === 'track' ? 'Pause when this song ends' : choice === 'off' ? 'No sleep timer' : `Pause in ${choice} minutes`;
+    const b = radio(group, String(choice), choice === 'off', label, () => void send({ do: 'sleep', choice }), document.createTextNode(SLEEP_LABELS[String(choice)]));
+    b.title = label;
+  }
+  arrowKeys(group);
+}
+
+async function send(control: Control): Promise<void> {
+  if (tabId === undefined) return;
+  try {
+    const res: unknown = await chrome.tabs.sendMessage(tabId, { type: MSG.control, control });
+    const state = res && typeof res === 'object' ? (res as { state?: PlayerState }).state : undefined;
+    if (state) renderPlayer(state);
+  } catch (err: unknown) {
+    console.warn('Frost: the YouTube Music tab did not answer', err);
+    noPlayer('reload');
+  }
+}
+
+/** Ask the tab what's playing, now and twice a second while the popup is open. */
+async function poll(): Promise<void> {
+  const tab = await findPlayerTab();
+  tabId = tab?.id;
+  if (tabId === undefined) return noPlayer('open');
+  try {
+    const state = (await chrome.tabs.sendMessage(tabId, { type: MSG.state })) as PlayerState | undefined;
+    if (state && typeof state === 'object' && typeof state.title === 'string') renderPlayer(state);
+    else noPlayer('reload');
+  } catch {
+    // The tab was opened before Frost was installed or updated, so no content script is listening.
+    noPlayer('reload');
+  }
+}
+
+function noPlayer(why: 'open' | 'reload'): void {
+  $('player').hidden = true;
+  $('like').hidden = true;
+  $('no-player').hidden = false;
+  $('no-player-text').textContent = why === 'open' ? 'YouTube Music isn’t open.' : 'Reload YouTube Music once so Frost can control it.';
+  const btn = $<HTMLButtonElement>('no-player-btn');
+  btn.textContent = why === 'open' ? 'Open YouTube Music' : 'Reload tab';
+  btn.onclick = () => {
+    if (why === 'open') void chrome.tabs.create({ url: YTM });
+    else if (tabId !== undefined) void chrome.tabs.reload(tabId);
+    window.close();
+  };
+}
+
+function renderPlayer(p: PlayerState): void {
+  $('no-player').hidden = true;
+  $('player').hidden = !p.title;
+  if (p.title) {
+    $('np-title').textContent = p.title;
+    $('np-artist').textContent = p.artist;
+  }
+  if (p.art && p.art !== lastArt) {
+    lastArt = p.art;
+    $<HTMLImageElement>('np-img').src = artAtSize(p.art, 240);
+    document.querySelector<HTMLElement>('.hero-bg')!.style.backgroundImage = `url("${artAtSize(p.art, 120)}")`;
+    document.body.classList.add('has-art');
+  }
+
+  const play = $('play');
+  play.replaceChildren(icon(p.playing ? ICONS.pause : ICONS.play));
+  play.setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
+  play.title = p.playing ? 'Pause' : 'Play';
+
+  const likeBtn = $('like');
+  likeBtn.hidden = p.liked === null;
+  likeBtn.setAttribute('aria-pressed', String(!!p.liked));
+  likeBtn.replaceChildren(icon(p.liked ? ICONS.liked : ICONS.like));
+  likeBtn.title = p.liked ? 'Remove like' : 'Like';
+  likeBtn.setAttribute('aria-label', likeBtn.title);
+
+  const bar = $<HTMLInputElement>('seek');
+  bar.dataset.duration = String(p.duration);
+  bar.disabled = !p.duration;
+  if (!scrubbing) {
+    bar.value = String(p.duration ? Math.round((p.time / p.duration) * 1000) : 0);
+    $('t-now').textContent = formatTime(p.time);
+  }
+  bar.style.setProperty('--fill', `${p.duration ? (p.time / p.duration) * 100 : 0}%`);
+  $('t-total').textContent = formatTime(p.duration);
+
+  renderSleep(p.sleep, p.sleepLeft);
+}
+
+function renderSleep(s: SleepState, left: number | null): void {
+  const active: SleepChoice | null = s.mode === 'off' ? 'off' : s.mode === 'track' ? 'track' : null;
+  for (const b of $('sleep').querySelectorAll<HTMLElement>('[role="radio"]')) {
+    // A running clock timer lights no preset: 30m chosen ten minutes ago isn't "30m" any more.
+    const on = b.dataset.value === String(active);
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on || (active === null && b.dataset.value === 'off') ? 0 : -1;
+  }
+  const note = $('sleep-note');
+  if (s.mode === 'timer' && left !== null) note.textContent = `Pausing in ${formatLeft(left)}, with a gentle fade.`;
+  else if (s.mode === 'track') note.textContent = 'Pausing when this song ends.';
+  else note.textContent = '';
+}
+
+async function renderShortcuts(): Promise<void> {
+  const list = $('shortcuts');
+  const commands = await chrome.commands.getAll();
+  const order = Object.keys(COMMANDS);
+  const rows = commands
+    .filter((c) => c.name && c.description)
+    .sort((a, b) => order.indexOf(a.name!) - order.indexOf(b.name!))
+    .map((c) =>
+      el(
+        'div',
+        { class: 'row' },
+        el('span', { class: 'row-label' }, c.description!),
+        c.shortcut ? el('kbd', { class: 'key' }, c.shortcut) : el('span', { class: 'unset' }, 'Not set'),
+      ),
+    );
+  list.replaceChildren(
+    ...rows,
+    el('div', { class: 'row' }, el('span', { class: 'row-label' }, 'Listening Room'), el('kbd', { class: 'key' }, keys('⌥⇧L', 'Alt+Shift+L'))),
+    el('div', { class: 'row' }, el('span', { class: 'row-label' }, 'Mini player'), el('kbd', { class: 'key' }, keys('⌥⇧M', 'Alt+Shift+M'))),
+  );
+}
+
 async function main(): Promise<void> {
   const [s, got] = await Promise.all([loadSettings(), chrome.storage.local.get(NOW_KEY)]);
   settings = s;
@@ -190,6 +344,9 @@ async function main(): Promise<void> {
   renderNow();
   render();
   requestAnimationFrame(() => document.body.classList.add('ready'));
+  void renderShortcuts().catch((err: unknown) => console.warn('Frost: could not list shortcuts', err));
+  await poll();
+  window.setInterval(() => void poll(), 500);
 }
 
 void main();

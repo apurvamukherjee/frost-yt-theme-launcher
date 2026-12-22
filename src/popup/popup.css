@@ -136,6 +136,194 @@ body {
   overflow: hidden;
 }
 
+/* ---- Player: remote control for the YouTube Music tab ---- */
+
+.icon-btn {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--frost-text);
+  transition: background 160ms ease, transform 160ms var(--ease);
+}
+.icon-btn[hidden] {
+  display: none;
+}
+.icon-btn:hover {
+  background: color-mix(in srgb, var(--frost-text) 10%, transparent);
+}
+.icon-btn:active {
+  transform: scale(0.92);
+}
+.icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.icon-btn.like {
+  margin-left: auto;
+  color: var(--frost-text2);
+}
+.icon-btn.like svg {
+  width: 18px;
+  height: 18px;
+}
+.icon-btn.like[aria-pressed='true'] {
+  color: var(--frost-accent);
+}
+.np-text {
+  flex: 1;
+}
+
+.player {
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
+}
+.player[hidden] {
+  display: none;
+}
+.scrub {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.time {
+  min-width: 3.2ch;
+  font-size: 11px;
+  color: var(--frost-text2);
+  font-variant-numeric: tabular-nums;
+}
+.time:last-child {
+  text-align: right;
+}
+#seek {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#seek:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+#seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--frost-text) var(--fill, 0%), color-mix(in srgb, var(--frost-text) 18%, transparent) var(--fill, 0%));
+}
+#seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transform: scale(0);
+  transition: transform 160ms var(--ease);
+}
+#seek:hover::-webkit-slider-thumb,
+#seek:focus-visible::-webkit-slider-thumb,
+#seek:active::-webkit-slider-thumb {
+  transform: none;
+}
+.transport {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+}
+.icon-btn.play {
+  width: 46px;
+  height: 46px;
+  background: var(--frost-text);
+  color: var(--frost-bg);
+  box-shadow: 0 10px 22px -10px var(--frost-glow);
+}
+.icon-btn.play:hover {
+  background: var(--frost-text);
+  transform: scale(1.05);
+}
+.icon-btn.play svg {
+  width: 24px;
+  height: 24px;
+}
+
+.sleep {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sleep-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--frost-text2);
+}
+.sleep-label svg {
+  width: 14px;
+  height: 14px;
+}
+.seg-sleep [role='radio'] {
+  padding: 3px 8px;
+}
+.sleep-note {
+  margin-top: 0;
+  text-align: right;
+  color: var(--frost-accent);
+}
+
+.no-player {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--frost-raised) 55%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+}
+.no-player[hidden] {
+  display: none;
+}
+.no-player p {
+  margin: 0;
+  color: var(--frost-text2);
+}
+.pill {
+  all: unset;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--frost-accent);
+  color: var(--frost-on-accent);
+}
+.pill:hover {
+  filter: brightness(1.08);
+}
+.pill:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--frost-text);
+  outline-offset: 2px;
+}
+
 /* ---- Sections ---- */
 
 main {
@@ -361,7 +549,9 @@ label.row {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--frost-text) 18%, transparent);
+  /* Strong enough to read as a track on every theme, not just a knob floating on the row. */
+  background: color-mix(in srgb, var(--frost-text) 28%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-text) 14%, transparent);
   transition: background 200ms ease;
 }
 .knob::after {
@@ -427,6 +617,32 @@ kbd {
   padding: 1px 6px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--frost-on-accent) 16%, transparent);
+}
+
+/* Shortcuts. */
+.key {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--frost-text);
+  background: color-mix(in srgb, var(--frost-text) 10%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--frost-text) 12%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.unset {
+  font-size: 12px;
+  color: var(--frost-text3);
+}
+.link {
+  all: unset;
+  margin: 8px 4px 0;
+  font-size: 12px;
+  color: var(--frost-accent);
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
 }
 
 @media (prefers-reduced-motion: reduce) {

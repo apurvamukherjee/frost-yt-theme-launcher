@@ -24,6 +24,8 @@ await build({
   target: 'chrome116',
   minify: true,
   legalComments: 'none',
+  // The mini player's stylesheet is imported as a string and written into its own window.
+  loader: { '.css': 'text' },
   logLevel: 'info',
 });
 

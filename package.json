@@ -1,8 +1,8 @@
 {
   "name": "frost",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Frost: glass themes, album-art colour and 3D covers for YouTube Music in Chrome.",
+  "description": "Frost: glass themes, album-art colour, synced lyrics and a mini player for YouTube Music in Chrome.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

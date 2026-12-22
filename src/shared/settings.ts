@@ -16,6 +16,8 @@ export interface Settings {
   backdropStrength: number;
   motion: boolean;
   hideUpsell: boolean;
+  /** Time-synced lyrics from LRCLIB. Sends the song's title and artist to lrclib.net. */
+  lyrics: boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
@@ -29,6 +31,7 @@ export const DEFAULTS: Readonly<Settings> = {
   backdropStrength: 60,
   motion: true,
   hideUpsell: false,
+  lyrics: true,
 };
 
 export const SETTINGS_KEY = 'frost:settings';
@@ -61,6 +64,7 @@ export function sanitize(raw: unknown): Settings {
     backdropStrength: Math.round(Math.min(100, Math.max(0, strength))),
     motion: bool(r.motion, DEFAULTS.motion),
     hideUpsell: bool(r.hideUpsell, DEFAULTS.hideUpsell),
+    lyrics: bool(r.lyrics, DEFAULTS.lyrics),
   };
 }
 

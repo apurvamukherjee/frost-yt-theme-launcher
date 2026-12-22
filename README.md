@@ -4,7 +4,7 @@
 
 # Frost for YouTube Music
 
-**Frosted glass, album-art colour and a floating dock for music.youtube.com.**
+**Frosted glass, album-art colour, synced lyrics and a floating mini player for music.youtube.com.**
 A Chrome extension that makes YouTube Music feel like a native macOS music app.
 
 [Download the latest release](https://github.com/apurvamukherjee/frost-yt-theme-launcher/releases/latest) · [Install](#install) · [Features](#features) · [Privacy](#privacy)
@@ -64,7 +64,33 @@ A distraction-free view of what's playing, with the queue laid out as a cover fl
 | --- | --- |
 | <kbd>Space</kbd> | Play or pause |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous or next track |
+| <kbd>L</kbd> | Lyrics mode: the cover beside synced lyrics |
 | <kbd>Esc</kbd> | Close |
+
+### Synced lyrics
+
+Lyrics follow the song line by line, in the manner of Apple Music: the line being sung is bright, the rest soften and blur with distance, and clicking a line jumps there. They come from [LRCLIB](https://lrclib.net), a free, open lyrics library, so they work without Premium. They appear in YouTube Music's Lyrics tab when Frost finds them (your own lyrics stay when it doesn't), and in the Listening Room's lyrics mode: press <kbd>L</kbd> there, or use the lyrics button in the dock.
+
+### Mini player
+
+A small window that stays on top of everything else, with the cover, the current lyric line, a seek bar and the controls. Make it tall for a big cover, or short and wide for a strip. Open it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>M</kbd>). Chrome only opens it from a click or key press on the YouTube Music page.
+
+### Control it from anywhere
+
+- **The toolbar popup** has play, pause, skip, like and a seek bar for the song playing, without switching tabs.
+- **Keyboard shortcuts** that work even while Chrome is in the background:
+
+| Shortcut (Mac) | Shortcut (Windows, Linux) | Action |
+| --- | --- | --- |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>8</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> | Play or pause |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>7</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>7</kbd> | Previous track |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>9</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> | Next track |
+
+Like has no key until you give it one. Change any of them at `chrome://extensions/shortcuts` (the popup links there).
+
+### Sleep timer
+
+From the popup, pause the music in 15, 30, 45 or 60 minutes, or when the song playing ends. It fades out over the last few seconds instead of cutting off, and a moon in the dock shows the time left. Click it to cancel.
 
 ### Settings
 
@@ -77,25 +103,27 @@ Everything is set from the Frost button in Chrome's toolbar and saved with Chrom
 - **Album backdrop:** on or off, with a strength slider.
 - **Motion:** gentle fades between pages, or none.
 - **Hide upgrade prompts:** removes the Premium banners and links.
+- **Synced lyrics:** on or off.
 - **Turn Frost off** at any time without removing it.
 
 ## Install
 
 Frost isn't on the Chrome Web Store yet, so you load it yourself. It takes about a minute.
 
-1. Download `frost-1.1.0.zip` from the [latest release](https://github.com/apurvamukherjee/frost-yt-theme-launcher/releases/latest) and unzip it.
+1. Download the `frost-*.zip` file from the [latest release](https://github.com/apurvamukherjee/frost-yt-theme-launcher/releases/latest) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose the unzipped `frost` folder.
+3. Click **Load unpacked** and choose the unzipped folder (the one with `manifest.json` in it).
 4. Reload any open YouTube Music tab.
 
 To update, remove the old Frost from `chrome://extensions` and load the new folder the same way. Frost needs Chrome 116 or later.
 
 ## Privacy
 
-Frost runs only on music.youtube.com and doesn't collect, send or store anything about you.
+Frost runs only on music.youtube.com and doesn't collect or store anything about you. The one thing it sends anywhere is the title, artist and length of the song playing, to LRCLIB to find its lyrics, and only while Synced lyrics is on.
 
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
 - **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
+- **Lyrics** are looked up on `lrclib.net` with the song's title, artist and length. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent.
 - **No analytics, no tracking, no remote code.** The only other permission is `storage`.
 
 ## Build it yourself
@@ -111,10 +139,10 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 
 | Folder | What's in it |
 | --- | --- |
-| `src/content` | The page styling, the Listening Room and the 3D tilt |
-| `src/popup` | The settings popup |
-| `src/background` | Reads album art colours for the Cover theme |
-| `src/shared` | Themes, colour maths and settings |
+| `src/content` | The page styling, the Listening Room, synced lyrics, the mini player, the sleep timer and the 3D tilt |
+| `src/popup` | The settings popup and its player controls |
+| `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
+| `src/shared` | Themes, colour maths, settings, lyrics parsing and the messages between the parts |
 
 ## Credits
 
