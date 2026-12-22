@@ -2,7 +2,7 @@ import { artAtSize, formatTime } from '../shared/art.ts';
 import { cssUrl, h, icon, ICONS } from './dom.ts';
 import { currentLines, type LyricsStore } from './lyrics.ts';
 import miniCss from './mini.css';
-import { isPlaying, like, likeState, media, press, readTrack, seek, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, press, readTrack, seek, songLength, type Track } from './track.ts';
 
 interface DocumentPip {
   requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
@@ -61,7 +61,7 @@ export class MiniPlayer {
     const win = await pip.requestWindow({ width: 320, height: 400 });
     this.win = win;
     const doc = win.document;
-    doc.title = 'Frost mini player';
+    doc.title = 'Frost by Apurva';
     const style = doc.createElement('style');
     style.textContent = miniCss;
     doc.head.append(style);
@@ -99,7 +99,7 @@ export class MiniPlayer {
       e.img.removeAttribute('src');
       e.bg.style.backgroundImage = 'none';
     }
-    if (this.win) this.win.document.title = t?.title ? `${t.title} · Frost` : 'Frost mini player';
+    if (this.win) this.win.document.title = t?.title ? `${t.title} · Frost by Apurva` : 'Frost by Apurva';
     this.progress();
     this.playState();
   }
@@ -130,11 +130,11 @@ export class MiniPlayer {
     const bar = h('input', { class: 'bar', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Seek' });
     bar.addEventListener('input', () => {
       this.scrubbing = true;
-      const d = media()?.duration ?? 0;
+      const d = songLength();
       now.textContent = formatTime((Number(bar.value) / 1000) * d);
     });
     bar.addEventListener('change', () => {
-      const d = media()?.duration ?? 0;
+      const d = songLength();
       seek((Number(bar.value) / 1000) * d);
       this.scrubbing = false;
     });
@@ -168,7 +168,7 @@ export class MiniPlayer {
     if (!e) return;
     const m = media();
     const t = m?.currentTime ?? 0;
-    const d = m && Number.isFinite(m.duration) ? m.duration : 0;
+    const d = songLength();
     if (!this.scrubbing) {
       e.now.textContent = formatTime(t);
       e.bar.value = String(d ? Math.round((t / d) * 1000) : 0);

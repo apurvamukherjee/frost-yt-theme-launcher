@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Frost for YouTube Music",
+  "name": "Frost for YouTube Music by Apurva",
   "short_name": "Frost",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Glass themes, album-art colour, synced lyrics, a floating mini player and 3D covers for YouTube Music.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "action": {
-    "default_title": "Frost",
+    "default_title": "Frost by Apurva",
     "default_popup": "popup.html",
     "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
   },

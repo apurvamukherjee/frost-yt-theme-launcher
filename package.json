@@ -1,7 +1,8 @@
 {
   "name": "frost",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
+  "author": "Apurva Mukherjee",
   "description": "Frost: glass themes, album-art colour, synced lyrics and a mini player for YouTube Music in Chrome.",
   "type": "module",
   "scripts": {
