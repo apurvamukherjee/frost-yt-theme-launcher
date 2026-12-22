@@ -1,4 +1,4 @@
-import { artAtSize } from '../shared/art.ts';
+import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 import { pickSeeds, type Seeds } from '../shared/color.ts';
 import { cleanTitle, parseQuery, parseRecords, pickLyrics, primaryArtist, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
 import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../shared/player.ts';
@@ -10,7 +10,6 @@ import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../share
  * passes keyboard shortcuts on to the YouTube Music tab.
  */
 
-const ART_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|ggpht\.com|ytimg\.com)\//i;
 const cache = new Map<string, Seeds>();
 
 function remember<V>(map: Map<string, V>, key: string, value: V, max: number): void {

@@ -23,6 +23,8 @@ export interface Settings {
   visualizer: boolean;
   /** A system notification for each new song while YouTube Music is in the background. */
   notify: boolean;
+  /** Keep listening history in this browser for Frost Replay. */
+  replay: boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
@@ -40,6 +42,7 @@ export const DEFAULTS: Readonly<Settings> = {
   appearance: 'dark',
   visualizer: false,
   notify: false,
+  replay: true,
 };
 
 export const SETTINGS_KEY = 'frost:settings';
@@ -76,6 +79,7 @@ export function sanitize(raw: unknown): Settings {
     appearance: oneOf(r.appearance, ['dark', 'light', 'auto'] as const, DEFAULTS.appearance),
     visualizer: bool(r.visualizer, DEFAULTS.visualizer),
     notify: bool(r.notify, DEFAULTS.notify),
+    replay: bool(r.replay, DEFAULTS.replay),
   };
 }
 

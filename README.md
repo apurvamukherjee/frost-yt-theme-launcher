@@ -94,6 +94,10 @@ Like has no key until you give it one. Change any of them at `chrome://extension
 
 Turn them on and each new song shows as a system notification with its cover, but only while YouTube Music is in the background. Click it to bring YouTube Music forward, or press Next to skip.
 
+### Frost Replay
+
+Your own listening stats for the last 7 or 30 days: minutes, plays, your day streak, top songs and top artists. Open it from the popup. **Download share image** makes a card in your theme's colours with your top artist and songs, ready to post. A song counts once you've heard half of it or four minutes of it (the rule Last.fm uses), and history older than about 13 months is dropped.
+
 ### Sleep timer
 
 From the popup, pause the music in 15, 30, 45 or 60 minutes, or when the song playing ends. It fades out over the last few seconds instead of cutting off, and a moon in the dock shows the time left. Click it to cancel.
@@ -110,7 +114,7 @@ Everything is set from the Frost button in Chrome's toolbar and saved with Chrom
 - **Album backdrop:** on or off, with a strength slider.
 - **Motion:** gentle fades between pages, or none.
 - **Hide upgrade prompts:** removes the Premium banners and links.
-- **Synced lyrics, Visualizer, Song notifications:** each on or off.
+- **Synced lyrics, Visualizer, Song notifications, Listening history:** each on or off.
 - **Turn Frost off** at any time without removing it.
 
 ## Install
@@ -131,6 +135,7 @@ Frost runs only on music.youtube.com and doesn't collect or store anything about
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
 - **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
 - **Lyrics** are looked up on `lrclib.net` with the song's title, artist and length. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent.
+- **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings.
 - **Notifications** permission is for the optional song notifications; they stay off until you turn them on.
 - **No analytics, no tracking, no remote code.** The only other permission is `storage`.
 
@@ -149,6 +154,7 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 | --- | --- |
 | `src/content` | The page styling, the Listening Room, synced lyrics, the mini player, the sleep timer and the 3D tilt |
 | `src/popup` | The settings popup and its player controls |
+| `src/replay` | The Replay page and its share image |
 | `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
 | `src/shared` | Themes, colour maths, settings, lyrics parsing and the messages between the parts |
 

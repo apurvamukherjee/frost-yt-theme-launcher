@@ -1,3 +1,6 @@
+/** Google's image servers, which the extension may read artwork from. */
+export const ART_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|ggpht\.com|ytimg\.com)\//i;
+
 /**
  * YouTube Music serves Google-hosted artwork with a size suffix such as
  * `=w60-h60-l90-rj`. Ask for a bigger square; leave other URLs alone.

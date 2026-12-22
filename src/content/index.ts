@@ -8,6 +8,7 @@ import { Caption, watchPeek } from './dock-extras.ts';
 import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
 import { LyricsStore, LyricsView } from './lyrics.ts';
 import { MiniPlayer } from './mini.ts';
+import { Recorder } from './replay.ts';
 import { Room } from './room.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
@@ -19,6 +20,7 @@ const lyrics = new LyricsStore();
 const room = new Room(lyrics);
 const mini = new MiniPlayer(lyrics);
 const sleep = new SleepTimer(() => renderSleepChip());
+const recorder = new Recorder();
 const caption = new Caption(lyrics, () => (room.isOpen ? room.setLyricsMode(true) : room.open('lyrics')));
 
 let settings: Settings = { ...DEFAULTS };
@@ -46,6 +48,7 @@ function applyClasses(): void {
   room.setLyricsEnabled(s.enabled && s.lyrics);
   room.setVisualizer(s.enabled && s.visualizer);
   caption.setEnabled(s.enabled && s.lyrics);
+  recorder.setEnabled(s.enabled && s.replay);
   lyrics.setEnabled(s.enabled && s.lyrics);
   if (!s.enabled && mini.isOpen) mini.close();
   syncLyricsTab();
@@ -319,6 +322,7 @@ async function boot(): Promise<void> {
       mini.update(t);
       lyrics.setTrack(t);
       maybeNotify(t);
+      recorder.setTrack(t);
       void loadSeeds(t?.art ?? null);
       publishNow();
     });

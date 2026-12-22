@@ -3,7 +3,7 @@ import { artAtSize, formatTime } from '../shared/art.ts';
 import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
 import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
-import { ACCENTS, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
+import { ACCENTS, isLightPalette, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const isMac = /Mac/i.test(navigator.platform);
@@ -28,14 +28,13 @@ const mode = (): Mode => resolveMode(settings.appearance, systemDark.matches);
 
 function paletteFor(id: Settings['theme'], accent: AccentId): Palette {
   // The tab's last Cover palette was painted in its mode; only reuse it if that still matches.
-  if (id === 'cover' && now?.palette && isLight(now.palette) === (mode() === 'light')) return now.palette;
+  if (id === 'cover' && now?.palette && isLightPalette(now.palette) === (mode() === 'light')) return now.palette;
   return staticPalette(themeById(id), accent, mode());
 }
 
 /** The popup wears the colours YouTube Music is wearing right now. */
 const currentPalette = () => paletteFor(settings.theme, settings.accent);
 
-const isLight = (p: Palette) => parseInt(p.bg.slice(1, 3), 16) > 128;
 
 async function update(patch: Partial<Settings>): Promise<void> {
   settings = { ...settings, ...patch };
@@ -120,7 +119,7 @@ function build(): void {
   }
 
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell' | 'lyrics' | 'visualizer' | 'notify';
+    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell' | 'lyrics' | 'visualizer' | 'notify' | 'replay';
     input.addEventListener('change', () => void update({ [key]: input.checked }));
   }
   $<HTMLInputElement>('enabled').addEventListener('change', (e) => void update({ enabled: (e.target as HTMLInputElement).checked }));
@@ -129,6 +128,7 @@ function build(): void {
   $('room').addEventListener('click', () => void openRoom());
   $('room-key').textContent = keys('⌥⇧L', 'Alt+Shift+L');
   $('mini-note').textContent = `Mini player: press ${keys('⌥⇧M', 'Alt+Shift+M')} on YouTube Music, or use its button in the dock.`;
+  $('replay').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('replay.html') }));
   $('keys-edit').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
   buildPlayer();
 }

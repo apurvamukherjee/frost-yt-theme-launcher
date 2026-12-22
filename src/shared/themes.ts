@@ -170,6 +170,9 @@ export const PALETTE_KEYS: readonly (keyof Palette)[] = [
   'glow',
 ];
 
+/** True for a palette painted in light mode. */
+export const isLightPalette = (p: Palette): boolean => parseInt(p.bg.slice(1, 3), 16) > 128;
+
 export function paletteToCss(p: Palette): Record<string, string> {
   const out: Record<string, string> = {};
   for (const k of PALETTE_KEYS) out[`--frost-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}`] = p[k];

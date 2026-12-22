@@ -610,6 +610,13 @@ label.row {
   outline: 2px solid var(--frost-text);
   outline-offset: 2px;
 }
+.room.quiet-btn {
+  margin-top: 8px;
+  background: color-mix(in srgb, var(--frost-text) 9%, transparent);
+  color: var(--frost-text);
+  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+}
+
 kbd {
   font: inherit;
   font-size: 11px;
