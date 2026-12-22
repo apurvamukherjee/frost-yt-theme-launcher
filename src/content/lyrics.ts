@@ -1,4 +1,4 @@
-import { lineAt, parseLyrics, type LyricLine, type Lyrics } from '../shared/lyrics.ts';
+import { DURATION_TOLERANCE, lineAt, parseLyrics, type LyricLine, type Lyrics } from '../shared/lyrics.ts';
 import { MSG } from '../shared/player.ts';
 import { h } from './dom.ts';
 import { isPlaying, media, seek, songLength, type Track } from './track.ts';
@@ -14,7 +14,23 @@ export class LyricsStore {
   private enabled = false;
   private track: Track | null = null;
   private seq = 0;
+  private queried = 0;
+  private rechecked = false;
   private readonly listeners = new Set<(s: LyricsState) => void>();
+
+  constructor() {
+    // The bar can show the new title while it still shows the old song's length; a lookup made then is redone with the real one.
+    document.addEventListener('timeupdate', () => this.recheck(), true);
+  }
+
+  private recheck(): void {
+    const k = this.state.kind;
+    if (this.rechecked || !this.track?.title || k === 'off' || k === 'loading') return;
+    const d = songLength();
+    if (!d || Math.abs(d - this.queried) <= DURATION_TOLERANCE) return;
+    this.rechecked = true;
+    this.load();
+  }
 
   subscribe(fn: (s: LyricsState) => void): () => void {
     this.listeners.add(fn);
@@ -32,6 +48,7 @@ export class LyricsStore {
     // Not the track key: it includes the art, which the bar fills in a moment after the title.
     if (t?.title === this.track?.title && t?.artist === this.track?.artist) return;
     this.track = t;
+    this.rechecked = false;
     this.load();
   }
 
@@ -54,6 +71,7 @@ export class LyricsStore {
       await new Promise((r) => window.setTimeout(r, 700));
       if (seq !== this.seq) return;
       const query = { title: t.title, artist: t.artist, album: t.album, duration: songLength() };
+      this.queried = query.duration;
       let lyrics: Lyrics;
       try {
         const res: unknown = await chrome.runtime.sendMessage({ type: MSG.lyrics, query });

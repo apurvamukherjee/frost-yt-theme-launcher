@@ -218,6 +218,13 @@ html.frost-on ytmusic-tabbed-search-results-renderer {
 }
 html.frost-on #background.immersive-background {
   opacity: 0.4;
+  /* Its own fade ends in the page colour, which Frost makes transparent, so without this it stops in a hard edge. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+}
+/* Frost's album backdrop already fills this role; two blurred covers on top of each other look torn. */
+html.frost-on.frost-backdrop #background.immersive-background {
+  display: none !important;
 }
 
 html.frost-on #nav-bar-background,
@@ -255,6 +262,16 @@ html.frost-on ytmusic-guide-entry-renderer[active] tp-yt-paper-item,
 html.frost-on ytmusic-guide-entry-renderer[active] #endpoint {
   background: color-mix(in srgb, var(--frost-accent) 16%, transparent) !important;
 }
+/* The play disc on a sidebar playlist: keep its icon visible against the disc in both appearances. */
+html.frost-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer {
+  --ytmusic-play-button-background-color: var(--frost-text) !important;
+  --ytmusic-play-button-active-background-color: var(--frost-text) !important;
+  --ytmusic-play-button-icon-color: var(--frost-bg) !important;
+}
+html.frost-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer :is(yt-icon, .icon, svg) {
+  color: var(--frost-bg) !important;
+  fill: var(--frost-bg) !important;
+}
 html.frost-on ytmusic-search-box #input-box,
 html.frost-on ytmusic-search-box .search-box {
   border-radius: 12px !important;
@@ -274,6 +291,15 @@ html.frost-on ytmusic-search-suggestions-section {
 }
 html.frost-on tp-yt-paper-listbox {
   background: transparent !important;
+}
+/* Except the search box's: it is the suggestion dropdown's own surface, and see-through it lets the page show behind the list. */
+html.frost-on ytmusic-search-box tp-yt-paper-listbox,
+html.frost-on ytmusic-search-box #suggestion-list {
+  background: color-mix(in srgb, var(--frost-raised) 94%, transparent) !important;
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  border-radius: 0 0 12px 12px !important;
+  overflow: hidden;
 }
 html.frost-on ytmusic-menu-navigation-item-renderer,
 html.frost-on ytmusic-menu-service-item-renderer,
@@ -788,7 +814,7 @@ html.frost-on .frost-lyrics-host > :not(.frost-lyrics) {
 html.frost-on .frost-lyrics-host > .frost-lyrics {
   position: absolute;
   inset: 0;
-  --frost-ly-size: 26px;
+  --frost-ly-size: 30px;
   padding-inline: 20px;
 }
 
@@ -796,6 +822,8 @@ html.frost-on .frost-lyrics-host > .frost-lyrics {
 
 .frost-lyrics {
   --frost-ly-size: clamp(24px, 2.6vw, 40px);
+  /* Line offsets are measured from here when scrolling the sung line into place. */
+  position: relative;
   box-sizing: border-box;
   height: 100%;
   overflow-y: auto;
@@ -864,7 +892,7 @@ html.frost-type-editorial .frost-ly-line {
   opacity: 0.92;
   filter: none;
   transform: none;
-  font-size: calc(var(--frost-ly-size) * 0.72);
+  font-size: calc(var(--frost-ly-size) * 0.82);
   font-weight: 600;
   margin-bottom: 0.15em;
 }
@@ -1341,6 +1369,7 @@ html.frost-type-editorial .frost-room-title {
   margin-right: 0;
 }
 #frost-room.is-lyrics .frost-stage > .frost-lyrics {
+  --frost-ly-size: clamp(30px, 3.4vw, 54px);
   display: block;
   grid-area: 1 / 2;
   align-self: stretch;

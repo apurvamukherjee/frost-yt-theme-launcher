@@ -2,7 +2,7 @@ import { artAtSize, formatTime } from '../shared/art.ts';
 import type { Covers } from '../shared/settings.ts';
 import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
 import { LyricsView, type LyricsStore } from './lyrics.ts';
-import { media, press, readQueue, readTrack, type Track } from './track.ts';
+import { media, press, readQueue, readTrack, songLength, type Track } from './track.ts';
 import { Visualizer } from './visualizer.ts';
 
 /**
@@ -87,7 +87,8 @@ export class Room {
 
   open(mode?: 'lyrics'): void {
     this.build();
-    if (mode === 'lyrics') this.setLyricsMode(true);
+    // Also when already in lyrics mode: the view went stale while the room was hidden.
+    this.setLyricsMode(mode === 'lyrics' || this.lyricsMode);
     const root = this.root!;
     this.lastFocus = document.activeElement;
     this.shown = true;
@@ -265,7 +266,7 @@ export class Room {
     if (!this.root || !this.isOpen) return;
     const m = media();
     const t = m?.currentTime ?? 0;
-    const d = m && Number.isFinite(m.duration) ? m.duration : 0;
+    const d = songLength();
     this.els.now.textContent = formatTime(t);
     this.els.total.textContent = formatTime(d);
     this.els.fill.style.transform = `scaleX(${d ? Math.min(1, t / d) : 0})`;

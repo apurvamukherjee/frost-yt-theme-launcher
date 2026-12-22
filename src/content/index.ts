@@ -12,7 +12,7 @@ import { Recorder } from './replay.ts';
 import { Room } from './room.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
-import { isPlaying, like, likeState, media, press, seek, watchTrack, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, press, seek, songLength, watchTrack, type Track } from './track.ts';
 
 const root = document.documentElement;
 const tilt = new Tilt();
@@ -240,7 +240,7 @@ function playerState(): PlayerState {
     art: track?.art ?? null,
     playing: isPlaying(),
     time: m?.currentTime ?? 0,
-    duration: m && Number.isFinite(m.duration) ? m.duration : 0,
+    duration: songLength(),
     liked: track ? likeState() : null,
     sleep: sleep.state,
     sleepLeft: sleep.left(),
