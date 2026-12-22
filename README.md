@@ -71,7 +71,7 @@ Turn on **Visualizer** in the settings for bars that move with the music behind 
 
 ### Synced lyrics
 
-Lyrics follow the song line by line, in the manner of Apple Music: the line being sung is bright, the rest soften and blur with distance, and clicking a line jumps there. They come from [LRCLIB](https://lrclib.net), a free, open lyrics library, so they work without Premium. They appear in YouTube Music's Lyrics tab when Frost finds them (your own lyrics stay when it doesn't), and in the Listening Room's lyrics mode: press <kbd>L</kbd> there, or use the lyrics button in the dock.
+Lyrics follow the song line by line, in the manner of Apple Music: the line being sung is bright, the rest soften and blur with distance, and clicking a line jumps there. They come from [LRCLIB](https://lrclib.net), a free, open lyrics library, so they work without Premium. They appear in YouTube Music's Lyrics tab when Frost finds them (your own lyrics stay when it doesn't), and in the Listening Room's lyrics mode: press <kbd>L</kbd> there, or use the lyrics button in the dock. Frost only shows lyrics it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words.
 
 ### Mini player
 
@@ -135,9 +135,9 @@ Frost runs only on music.youtube.com and doesn't collect or store anything about
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
 - **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
 - **Lyrics** are looked up on `lrclib.net` with the song's title, artist and length. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent.
-- **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings.
+- **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings. Frost asks for `unlimitedStorage` so a year of history doesn't hit Chrome's 10 MB limit; it shows no extra warning when you install.
 - **Notifications** permission is for the optional song notifications; they stay off until you turn them on.
-- **No analytics, no tracking, no remote code.** The only other permission is `storage`.
+- **No analytics, no tracking, no remote code.** The only other permission is `storage`, for settings and history.
 
 ## Build it yourself
 
