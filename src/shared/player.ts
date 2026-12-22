@@ -27,7 +27,26 @@ export const MSG = {
   lyrics: 'frost:lyrics',
   room: 'frost:room',
   seeds: 'frost:seeds',
+  notify: 'frost:notify',
 } as const;
+
+/** A new song, for the system notification. */
+export interface Notice {
+  title: string;
+  artist: string;
+  art: string | null;
+}
+
+export function parseNotice(v: unknown): Notice | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.title !== 'string' || !o.title.trim()) return null;
+  return {
+    title: o.title.trim().slice(0, 200),
+    artist: typeof o.artist === 'string' ? o.artist.trim().slice(0, 200) : '',
+    art: typeof o.art === 'string' && o.art.startsWith('https://') ? o.art : null,
+  };
+}
 
 /** Accept a control from a message, or null if it isn't one. */
 export function parseControl(v: unknown): Control | null {

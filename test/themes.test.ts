@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contrast, fromHex } from '../src/shared/color.ts';
-import { coverPalette, paletteToCss, staticPalette, THEMES, type Palette } from '../src/shared/themes.ts';
+import { coverPalette, paletteToCss, resolveMode, staticPalette, THEMES, type Palette } from '../src/shared/themes.ts';
 
 const readable = (p: Palette) => contrast(fromHex(p.accent), fromHex(p.bg));
 
@@ -33,4 +33,22 @@ test('grey artwork gives a quiet silver accent', () => {
 test('paletteToCss names variables in kebab case', () => {
   const css = paletteToCss(staticPalette(THEMES[1], 'theme'));
   assert.ok('--frost-on-accent' in css && '--frost-text2' in css && '--frost-bg' in css);
+});
+
+test('light mode keeps every theme readable and light', () => {
+  for (const t of THEMES) {
+    const p = staticPalette(t, 'theme', 'light');
+    assert.ok(readable(p) >= 4.5, t.id);
+    assert.ok(Math.min(...fromHex(p.bg)) > 200, `${t.id} background is light`);
+  }
+  const cover = coverPalette({ dominant: [200, 40, 50], vibrant: [40, 200, 230] }, 'theme', 'light');
+  assert.ok(readable(cover) >= 4.5);
+  assert.ok(Math.min(...fromHex(cover.bg)) > 200);
+  assert.ok(readable(staticPalette(THEMES[1], 'yellow', 'light')) >= 4.5, 'bright accents darken on light');
+});
+
+test('auto appearance follows the system', () => {
+  assert.equal(resolveMode('auto', true), 'dark');
+  assert.equal(resolveMode('auto', false), 'light');
+  assert.equal(resolveMode('light', true), 'light');
 });

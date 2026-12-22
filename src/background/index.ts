@@ -1,6 +1,7 @@
+import { artAtSize } from '../shared/art.ts';
 import { pickSeeds, type Seeds } from '../shared/color.ts';
 import { cleanTitle, parseQuery, parseRecords, pickLyrics, primaryArtist, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
-import { COMMANDS, findPlayerTab, MSG } from '../shared/player.ts';
+import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../shared/player.ts';
 
 /**
  * The service worker reads album art pixels for the Cover theme. Content scripts
@@ -88,11 +89,70 @@ async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
   return best;
 }
 
+/* ---- Song notifications ---- */
+
+const NOTE_ID = 'frost-now';
+
+/** Notifications only take extension files or data: URLs, so the cover is fetched and inlined. */
+async function noteIcon(art: string | null): Promise<string> {
+  const fallback = chrome.runtime.getURL('icons/icon-128.png');
+  if (!art || !ART_HOSTS.test(art)) return fallback;
+  const res = await fetch(artAtSize(art, 160), { credentials: 'omit' });
+  if (!res.ok) throw new Error(`Artwork request failed: ${res.status}`);
+  const blob = await res.blob();
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${blob.type || 'image/jpeg'};base64,${btoa(bin)}`;
+}
+
+async function notify(n: Notice): Promise<void> {
+  const iconUrl = await noteIcon(n.art).catch((err: unknown) => {
+    console.warn('Frost: notification cover unavailable', err);
+    return chrome.runtime.getURL('icons/icon-128.png');
+  });
+  // Reusing one id replaces the last song's card instead of stacking them.
+  await chrome.notifications.clear(NOTE_ID);
+  await chrome.notifications.create(NOTE_ID, {
+    type: 'basic',
+    iconUrl,
+    title: n.title,
+    message: n.artist,
+    contextMessage: 'YouTube Music',
+    silent: true,
+    buttons: [{ title: 'Next' }],
+  });
+}
+
+chrome.notifications.onClicked.addListener((id) => {
+  if (id !== NOTE_ID) return;
+  void (async () => {
+    await chrome.notifications.clear(NOTE_ID);
+    const tab = await findPlayerTab();
+    if (tab?.id === undefined) return;
+    await chrome.tabs.update(tab.id, { active: true });
+    if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
+  })().catch((err: unknown) => console.warn('Frost: could not bring YouTube Music forward', err));
+});
+
+chrome.notifications.onButtonClicked.addListener((id) => {
+  if (id !== NOTE_ID) return;
+  void (async () => {
+    const tab = await findPlayerTab();
+    if (tab?.id !== undefined) await chrome.tabs.sendMessage(tab.id, { type: MSG.control, control: { do: 'next' } });
+  })().catch((err: unknown) => console.warn('Frost: could not skip from the notification', err));
+});
+
 /* ---- Messages from the content script ---- */
 
 const fromOurPage = (sender: chrome.runtime.MessageSender) => sender.id === chrome.runtime.id && !!sender.tab?.url?.startsWith('https://music.youtube.com/');
 
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query?: unknown }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query?: unknown; notice?: unknown }, sender, reply) => {
+  if (msg?.type === MSG.notify) {
+    const n = parseNotice(msg.notice);
+    if (fromOurPage(sender) && n) notify(n).catch((err: unknown) => console.warn('Frost: notification failed', err));
+    return;
+  }
   if (msg?.type === MSG.seeds) {
     // Only our own content script on YouTube Music, and only for artwork hosts.
     if (!fromOurPage(sender) || typeof msg.url !== 'string' || !ART_HOSTS.test(msg.url)) {

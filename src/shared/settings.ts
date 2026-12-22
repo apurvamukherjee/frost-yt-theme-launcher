@@ -1,4 +1,4 @@
-import { ACCENTS, THEMES, type AccentId, type Palette, type ThemeId } from './themes.ts';
+import { ACCENTS, THEMES, type AccentId, type Appearance, type Palette, type ThemeId } from './themes.ts';
 
 export type Glass = 'off' | 'regular' | 'clear';
 export type Covers = 'flat' | 'tilt' | 'vinyl';
@@ -18,6 +18,11 @@ export interface Settings {
   hideUpsell: boolean;
   /** Time-synced lyrics from LRCLIB. Sends the song's title and artist to lrclib.net. */
   lyrics: boolean;
+  appearance: Appearance;
+  /** Bars that move with the music in the Listening Room. Routes the audio through Web Audio. */
+  visualizer: boolean;
+  /** A system notification for each new song while YouTube Music is in the background. */
+  notify: boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
@@ -32,6 +37,9 @@ export const DEFAULTS: Readonly<Settings> = {
   motion: true,
   hideUpsell: false,
   lyrics: true,
+  appearance: 'dark',
+  visualizer: false,
+  notify: false,
 };
 
 export const SETTINGS_KEY = 'frost:settings';
@@ -65,6 +73,9 @@ export function sanitize(raw: unknown): Settings {
     motion: bool(r.motion, DEFAULTS.motion),
     hideUpsell: bool(r.hideUpsell, DEFAULTS.hideUpsell),
     lyrics: bool(r.lyrics, DEFAULTS.lyrics),
+    appearance: oneOf(r.appearance, ['dark', 'light', 'auto'] as const, DEFAULTS.appearance),
+    visualizer: bool(r.visualizer, DEFAULTS.visualizer),
+    notify: bool(r.notify, DEFAULTS.notify),
   };
 }
 

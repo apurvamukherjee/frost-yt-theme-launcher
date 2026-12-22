@@ -3,7 +3,8 @@ import type { Seeds } from '../shared/color.ts';
 import { MSG, parseControl, type Control, type PlayerState } from '../shared/player.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, sanitize, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { formatLeft } from '../shared/sleep.ts';
-import { coverPalette, paletteToCss, staticPalette, themeById, type Palette } from '../shared/themes.ts';
+import { coverPalette, paletteToCss, resolveMode, staticPalette, themeById, type Palette } from '../shared/themes.ts';
+import { Caption, watchPeek } from './dock-extras.ts';
 import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
 import { LyricsStore, LyricsView } from './lyrics.ts';
 import { MiniPlayer } from './mini.ts';
@@ -18,6 +19,7 @@ const lyrics = new LyricsStore();
 const room = new Room(lyrics);
 const mini = new MiniPlayer(lyrics);
 const sleep = new SleepTimer(() => renderSleepChip());
+const caption = new Caption(lyrics, () => (room.isOpen ? room.setLyricsMode(true) : room.open('lyrics')));
 
 let settings: Settings = { ...DEFAULTS };
 let track: Track | null = null;
@@ -42,14 +44,21 @@ function applyClasses(): void {
   tilt.setEnabled(s.enabled && s.covers !== 'flat');
   room.setCovers(s.covers);
   room.setLyricsEnabled(s.enabled && s.lyrics);
+  room.setVisualizer(s.enabled && s.visualizer);
+  caption.setEnabled(s.enabled && s.lyrics);
   lyrics.setEnabled(s.enabled && s.lyrics);
   if (!s.enabled && mini.isOpen) mini.close();
   syncLyricsTab();
 }
 
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+systemDark.addEventListener('change', () => settings.appearance === 'auto' && applyPalette());
+
 function applyPalette(): void {
   const theme = themeById(settings.theme);
-  palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent) : staticPalette(theme, settings.accent);
+  const mode = resolveMode(settings.appearance, systemDark.matches);
+  root.classList.toggle('frost-light', settings.enabled && mode === 'light');
+  palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent, mode) : staticPalette(theme, settings.accent, mode);
   const vars = paletteToCss(palette);
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   mini.paint(vars);
@@ -185,6 +194,21 @@ function syncLyricsTab(): void {
 }
 lyrics.subscribe(() => syncLyricsTab());
 
+/* ---- A notification for each new song while you're elsewhere ---- */
+
+let lastNotified = '';
+function maybeNotify(t: Track | null): void {
+  // Wait for the cover: the bar shows the title a moment before its art.
+  if (!settings.enabled || !settings.notify || !t?.title || !t.art) return;
+  const key = `${t.title}\u0000${t.artist}`;
+  if (key === lastNotified) return;
+  lastNotified = key;
+  if (!document.hidden && document.hasFocus()) return;
+  chrome.runtime
+    .sendMessage({ type: MSG.notify, notice: { title: t.title, artist: t.artist, art: artAtSize(t.art, 160) } })
+    .catch((err: unknown) => console.warn('Frost: could not send the song notification', err));
+}
+
 /* ---- Remote control: the popup and keyboard shortcuts ---- */
 
 function run(c: Control): void {
@@ -285,6 +309,8 @@ async function boot(): Promise<void> {
 
   const start = () => {
     document.body.prepend(backdrop);
+    document.body.append(caption.el);
+    watchPeek(() => settings.enabled);
     watchPage();
     watchTrack((t) => {
       track = t;
@@ -292,6 +318,7 @@ async function boot(): Promise<void> {
       room.update(t);
       mini.update(t);
       lyrics.setTrack(t);
+      maybeNotify(t);
       void loadSeeds(t?.art ?? null);
       publishNow();
     });

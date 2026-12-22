@@ -3,7 +3,7 @@ import { artAtSize, formatTime } from '../shared/art.ts';
 import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
 import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
-import { ACCENTS, paletteToCss, staticPalette, THEMES, themeById, type AccentId, type Palette } from '../shared/themes.ts';
+import { ACCENTS, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const isMac = /Mac/i.test(navigator.platform);
@@ -23,11 +23,19 @@ function paint(p: Palette): void {
   for (const [k, v] of Object.entries(paletteToCss(p))) document.documentElement.style.setProperty(k, v);
 }
 
-/** The popup wears the colours YouTube Music is wearing right now. */
-function currentPalette(): Palette {
-  if (settings.theme === 'cover' && now?.palette) return now.palette;
-  return staticPalette(themeById(settings.theme), settings.accent);
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+const mode = (): Mode => resolveMode(settings.appearance, systemDark.matches);
+
+function paletteFor(id: Settings['theme'], accent: AccentId): Palette {
+  // The tab's last Cover palette was painted in its mode; only reuse it if that still matches.
+  if (id === 'cover' && now?.palette && isLight(now.palette) === (mode() === 'light')) return now.palette;
+  return staticPalette(themeById(id), accent, mode());
 }
+
+/** The popup wears the colours YouTube Music is wearing right now. */
+const currentPalette = () => paletteFor(settings.theme, settings.accent);
+
+const isLight = (p: Palette) => parseInt(p.bg.slice(1, 3), 16) > 128;
 
 async function update(patch: Partial<Settings>): Promise<void> {
   settings = { ...settings, ...patch };
@@ -35,7 +43,12 @@ async function update(patch: Partial<Settings>): Promise<void> {
   await saveSettings(settings);
 }
 
-const SEGMENTS: Record<'glass' | 'covers' | 'type', [string, string][]> = {
+const SEGMENTS: Record<'appearance' | 'glass' | 'covers' | 'type', [string, string][]> = {
+  appearance: [
+    ['dark', 'Dark'],
+    ['light', 'Light'],
+    ['auto', 'Auto'],
+  ],
   glass: [
     ['off', 'Off'],
     ['regular', 'Regular'],
@@ -78,7 +91,6 @@ function arrowKeys(group: HTMLElement): void {
 function build(): void {
   const themes = $('themes');
   for (const t of THEMES) {
-    const p = t.id === 'cover' && now?.palette ? now.palette : staticPalette(t, 'theme');
     const preview = el(
       'span',
       { class: 'tile-preview', 'aria-hidden': 'true' },
@@ -86,10 +98,7 @@ function build(): void {
       el('span', { class: 'tile-card' }),
       el('span', { class: 'tile-dock' }, el('span', { class: 'tile-dot' })),
     );
-    preview.style.setProperty('--t-bg', p.bg);
-    preview.style.setProperty('--t-surface', p.surface);
-    preview.style.setProperty('--t-raised', p.raised);
-    preview.style.setProperty('--t-accent', p.accent);
+    preview.dataset.theme = t.id;
     if (t.id === 'cover' && now?.art) preview.style.setProperty('--t-art', `url("${artAtSize(now.art, 120)}")`);
     radio(themes, t.id, false, t.name, () => void update({ theme: t.id }), preview, el('span', { class: 'tile-name' }, t.name));
   }
@@ -111,7 +120,7 @@ function build(): void {
   }
 
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell' | 'lyrics';
+    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell' | 'lyrics' | 'visualizer' | 'notify';
     input.addEventListener('change', () => void update({ [key]: input.checked }));
   }
   $<HTMLInputElement>('enabled').addEventListener('change', (e) => void update({ enabled: (e.target as HTMLInputElement).checked }));
@@ -124,8 +133,21 @@ function build(): void {
   buildPlayer();
 }
 
+/** Theme tiles show each theme in the current mode. */
+function paintTiles(): void {
+  for (const preview of document.querySelectorAll<HTMLElement>('.tile-preview')) {
+    const p = paletteFor(preview.dataset.theme as Settings['theme'], 'theme');
+    preview.style.setProperty('--t-bg', p.bg);
+    preview.style.setProperty('--t-surface', p.surface);
+    preview.style.setProperty('--t-raised', p.raised);
+    preview.style.setProperty('--t-accent', p.accent);
+  }
+}
+
 function render(): void {
   paint(currentPalette());
+  paintTiles();
+  document.documentElement.style.colorScheme = mode();
   document.body.classList.toggle('is-off', !settings.enabled);
   $<HTMLInputElement>('enabled').checked = settings.enabled;
   const pick = (groupSel: string, value: string) => {
@@ -137,6 +159,7 @@ function render(): void {
   };
   pick('#themes', settings.theme);
   pick('#accents', settings.accent);
+  pick('.seg[data-key="appearance"]', settings.appearance);
   pick('.seg[data-key="glass"]', settings.glass);
   pick('.seg[data-key="covers"]', settings.covers);
   pick('.seg[data-key="type"]', settings.type);
@@ -335,6 +358,8 @@ async function renderShortcuts(): Promise<void> {
     el('div', { class: 'row' }, el('span', { class: 'row-label' }, 'Mini player'), el('kbd', { class: 'key' }, keys('⌥⇧M', 'Alt+Shift+M'))),
   );
 }
+
+systemDark.addEventListener('change', () => render());
 
 async function main(): Promise<void> {
   const [s, got] = await Promise.all([loadSettings(), chrome.storage.local.get(NOW_KEY)]);

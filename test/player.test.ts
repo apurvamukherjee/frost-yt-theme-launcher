@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COMMANDS, parseControl } from '../src/shared/player.ts';
+import { COMMANDS, parseControl, parseNotice } from '../src/shared/player.ts';
 import { fadeFactor, FADE_MS, formatLeft, parseSleepChoice, sleepLeft, startSleep } from '../src/shared/sleep.ts';
 
 test('parseControl accepts only well-formed controls', () => {
@@ -41,4 +41,10 @@ test('sleep choices and labels', () => {
   assert.equal(parseSleepChoice('15'), null);
   assert.equal(formatLeft(44_100), '45 s');
   assert.equal(formatLeft(22 * 60_000 + 1), '23 min');
+});
+
+test('parseNotice keeps only safe, bounded fields', () => {
+  assert.equal(parseNotice({ title: ' ' }), null);
+  assert.deepEqual(parseNotice({ title: 'Song', artist: 7, art: 'javascript:alert(1)' }), { title: 'Song', artist: '', art: null });
+  assert.equal(parseNotice({ title: 'x'.repeat(500) })!.title.length, 200);
 });

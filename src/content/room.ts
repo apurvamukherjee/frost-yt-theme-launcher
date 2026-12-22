@@ -3,6 +3,7 @@ import type { Covers } from '../shared/settings.ts';
 import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
 import { LyricsView, type LyricsStore } from './lyrics.ts';
 import { media, press, readQueue, readTrack, type Track } from './track.ts';
+import { Visualizer } from './visualizer.ts';
 
 /**
  * The Listening Room: a full-window now-playing view Frost draws itself.
@@ -27,6 +28,7 @@ export class Room {
   private lyricsView: LyricsView | null = null;
   private lyricsOn = false;
   private lyricsMode = false;
+  private readonly viz = new Visualizer();
   private covers: Covers = 'tilt';
   private lastFocus: Element | null = null;
   /** True from open() until close(). The is-open class trails it by a frame for the fade-in. */
@@ -54,6 +56,10 @@ export class Room {
   toggle(): void {
     if (this.isOpen) this.close();
     else this.open();
+  }
+
+  setVisualizer(on: boolean): void {
+    this.viz.setEnabled(on);
   }
 
   /** Show or hide lyrics mode; it's only offered while lyrics are turned on. */
@@ -89,6 +95,7 @@ export class Room {
     this.update(readTrack());
     document.documentElement.classList.add('frost-room-open');
     requestAnimationFrame(() => root.classList.add('is-open'));
+    this.viz.setVisible(true);
     root.querySelector<HTMLElement>('.frost-room-close')?.focus({ preventScroll: true });
   }
 
@@ -98,6 +105,7 @@ export class Room {
     this.shown = false;
     root.classList.remove('is-open');
     document.documentElement.classList.remove('frost-room-open');
+    this.viz.setVisible(false);
     window.setTimeout(() => {
       if (!this.shown) root.hidden = true;
     }, 420);
@@ -145,6 +153,7 @@ export class Room {
       { id: 'frost-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', hidden: true },
       bg,
       h('div', { class: 'frost-room-shade' }),
+      this.viz.el,
       h(
         'header',
         { class: 'frost-room-top' },

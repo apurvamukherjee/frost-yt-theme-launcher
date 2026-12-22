@@ -1,6 +1,15 @@
-import { clamp, fromHex, hslToRgb, liftToContrast, rgbToHsl, rgba, toHex, type HSL, type RGB, type Seeds } from './color.ts';
+import { clamp, fromHex, hslToRgb, pushToContrast, rgbToHsl, rgba, toHex, type HSL, type RGB, type Seeds } from './color.ts';
 
 export type ThemeId = 'cover' | 'macos' | 'nocturne' | 'ember' | 'tidepool' | 'aurora';
+/** Light or dark, as painted. */
+export type Mode = 'dark' | 'light';
+/** The setting: a fixed mode, or 'auto' to follow the system. */
+export type Appearance = Mode | 'auto';
+
+export function resolveMode(appearance: Appearance, systemDark: boolean): Mode {
+  return appearance === 'auto' ? (systemDark ? 'dark' : 'light') : appearance;
+}
+
 export type AccentId = 'theme' | 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'graphite';
 
 /** The CSS custom properties every theme resolves to. Written to <html> as --frost-*. */
@@ -39,10 +48,10 @@ export const THEMES: readonly ThemeDef[] = [
     ink: { h: 230, s: 0.1 },
   },
   {
-    // macOS dark appearance: windowBackgroundColor, labelColor alphas, systemBlue (dark).
+    // macOS appearance: windowBackgroundColor, labelColor alphas, systemBlue.
     id: 'macos',
-    name: 'macOS Dark',
-    blurb: 'Graphite window, sidebar vibrancy and system blue',
+    name: 'macOS',
+    blurb: 'The system window, sidebar vibrancy and system blue',
     bg: { h: 0, s: 0, l: 0.118 },
     accent: '#0a84ff',
     ink: { h: 0, s: 0 },
@@ -97,35 +106,43 @@ export function themeById(id: ThemeId): ThemeDef {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 
-function build(bg: HSL, accentRgb: RGB, ink: { h: number; s: number }): Palette {
+/** A dark theme's background, carried into the light: same hue, a whisper of its colour. */
+function lightBg(bg: HSL): HSL {
+  return bg.s < 0.02 ? { h: bg.h, s: 0, l: 0.925 } : { h: bg.h, s: Math.min(bg.s, 0.4) * 0.5, l: 0.95 };
+}
+
+function build(dark: HSL, accentRgb: RGB, ink: { h: number; s: number }, mode: Mode): Palette {
+  const light = mode === 'light';
+  const bg = light ? lightBg(dark) : dark;
   const bgRgb = hslToRgb(bg);
-  const accent = hslToRgb(liftToContrast(rgbToHsl(accentRgb), bgRgb, 4.5));
-  const surfaceL = bg.l + 0.045;
-  const raisedL = bg.l + 0.09;
+  const accent = hslToRgb(pushToContrast(rgbToHsl(accentRgb), bgRgb, 4.5));
+  // Raised things get lighter in both modes: towards white on light, like macOS controls.
+  const surfaceL = light ? Math.min(0.985, bg.l + 0.03) : bg.l + 0.045;
+  const raisedL = light ? 1 : bg.l + 0.09;
   const inkRgb = (l: number) => hslToRgb({ h: ink.h, s: ink.s, l });
   const onAccent = (0.2126 * accent[0] + 0.7152 * accent[1] + 0.0722 * accent[2]) / 255 > 0.6 ? '#0b0b10' : '#ffffff';
   return {
     bg: toHex(bgRgb),
     surface: toHex(hslToRgb({ ...bg, l: surfaceL })),
     raised: toHex(hslToRgb({ ...bg, l: raisedL })),
-    text: rgba(inkRgb(0.97), 0.92),
-    text2: rgba(inkRgb(0.9), 0.6),
-    text3: rgba(inkRgb(0.85), 0.32),
-    sep: rgba(inkRgb(0.9), 0.1),
+    text: light ? rgba(inkRgb(0.08), 0.9) : rgba(inkRgb(0.97), 0.92),
+    text2: light ? rgba(inkRgb(0.14), 0.62) : rgba(inkRgb(0.9), 0.6),
+    text3: light ? rgba(inkRgb(0.18), 0.4) : rgba(inkRgb(0.85), 0.32),
+    sep: light ? rgba(inkRgb(0.12), 0.12) : rgba(inkRgb(0.9), 0.1),
     accent: toHex(accent),
     onAccent,
-    glow: rgba(accent, 0.45),
+    glow: rgba(accent, light ? 0.32 : 0.45),
   };
 }
 
 /** Palette for a fixed theme, with an optional macOS accent override. */
-export function staticPalette(theme: ThemeDef, accent: AccentId): Palette {
+export function staticPalette(theme: ThemeDef, accent: AccentId, mode: Mode = 'dark'): Palette {
   const hex = accent === 'theme' ? theme.accent : ACCENTS[accent];
-  return build(theme.bg, fromHex(hex), theme.ink);
+  return build(theme.bg, fromHex(hex), theme.ink, mode);
 }
 
 /** Palette for the Cover theme, derived from the artwork's seed colours. */
-export function coverPalette(seeds: Seeds, accent: AccentId): Palette {
+export function coverPalette(seeds: Seeds, accent: AccentId, mode: Mode = 'dark'): Palette {
   const dom = rgbToHsl(seeds.dominant);
   const grey = dom.s < 0.1 && !seeds.vibrant;
   const bg: HSL = { h: dom.h, s: grey ? 0.04 : clamp(dom.s, 0.12, 0.38) * 0.9, l: 0.075 };
@@ -137,7 +154,7 @@ export function coverPalette(seeds: Seeds, accent: AccentId): Palette {
     accentRgb = hslToRgb({ h: v.h, s: clamp(v.s, 0.5, 0.9), l: clamp(v.l, 0.6, 0.78) });
   } else if (!grey) accentRgb = hslToRgb({ h: dom.h, s: clamp(dom.s + 0.2, 0.35, 0.7), l: 0.72 });
   else accentRgb = hslToRgb({ h: dom.h, s: 0.06, l: 0.84 });
-  return build(bg, accentRgb, ink);
+  return build(bg, accentRgb, ink, mode);
 }
 
 export const PALETTE_KEYS: readonly (keyof Palette)[] = [
