@@ -1,4 +1,5 @@
 import { splitByline } from '../shared/art.ts';
+import { totalFromTimeInfo } from '../shared/lyrics.ts';
 
 export interface Track {
   key: string;
@@ -73,4 +74,38 @@ export function media(): HTMLVideoElement | null {
 export function press(which: 'play' | 'prev' | 'next'): void {
   const sel = { play: '#play-pause-button', prev: '.previous-button', next: '.next-button' }[which];
   document.querySelector<HTMLElement>(`ytmusic-player-bar ${sel}`)?.click();
+}
+
+function likeHost(): Element | null {
+  return document.querySelector('ytmusic-player-bar ytmusic-like-button-renderer');
+}
+
+/** True/false for liked or not, null when the bar has no like button (nothing loaded, or an ad). */
+export function likeState(): boolean | null {
+  const host = likeHost();
+  if (!host) return null;
+  return host.getAttribute('like-status') === 'LIKE';
+}
+
+export function like(): void {
+  likeHost()?.querySelector<HTMLElement>('#button-shape-like button, #button-shape-like, .like')?.click();
+}
+
+export function seek(to: number): void {
+  const m = media();
+  if (!m || !Number.isFinite(m.duration)) return;
+  m.currentTime = Math.min(Math.max(0, to), m.duration);
+}
+
+/** Length of the song playing in seconds. The bar's readout changes with the song; the video element can lag a beat. */
+export function songLength(): number {
+  const fromBar = totalFromTimeInfo(text(document.querySelector('ytmusic-player-bar .time-info')));
+  if (fromBar) return fromBar;
+  const m = media();
+  return m && Number.isFinite(m.duration) ? m.duration : 0;
+}
+
+export function isPlaying(): boolean {
+  const m = media();
+  return !!m && !m.paused && !m.ended;
 }

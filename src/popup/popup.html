@@ -23,6 +23,30 @@
           <p id="np-title" class="np-title">Nothing playing</p>
           <p id="np-artist" class="np-artist">Play a song on YouTube Music and Frost picks up its colours.</p>
         </div>
+        <button id="like" class="icon-btn like" type="button" aria-pressed="false" aria-label="Like" title="Like" hidden></button>
+      </div>
+
+      <div id="player" class="player" hidden>
+        <div class="scrub">
+          <span id="t-now" class="time">0:00</span>
+          <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek" />
+          <span id="t-total" class="time">0:00</span>
+        </div>
+        <div class="transport">
+          <button id="prev" class="icon-btn" type="button" aria-label="Previous" title="Previous"></button>
+          <button id="play" class="icon-btn play" type="button" aria-label="Play" title="Play"></button>
+          <button id="next" class="icon-btn" type="button" aria-label="Next" title="Next"></button>
+        </div>
+        <div class="sleep">
+          <span class="sleep-label" id="l-sleep"><span id="sleep-icon" aria-hidden="true"></span>Sleep</span>
+          <div id="sleep" class="seg seg-sleep" role="radiogroup" aria-labelledby="l-sleep"></div>
+        </div>
+        <p id="sleep-note" class="hint sleep-note" role="status"></p>
+      </div>
+
+      <div id="no-player" class="no-player" hidden>
+        <p id="no-player-text"></p>
+        <button id="no-player-btn" class="pill" type="button"></button>
       </div>
     </header>
 
@@ -41,6 +65,7 @@
       <section aria-labelledby="h-look">
         <h2 id="h-look">Look</h2>
         <div class="group">
+          <div class="row"><span class="row-label" id="l-appearance">Appearance</span><div class="seg" data-key="appearance" role="radiogroup" aria-labelledby="l-appearance"></div></div>
           <div class="row"><span class="row-label" id="l-glass">Glass</span><div class="seg" data-key="glass" role="radiogroup" aria-labelledby="l-glass"></div></div>
           <div class="row"><span class="row-label" id="l-covers">Covers</span><div class="seg" data-key="covers" role="radiogroup" aria-labelledby="l-covers"></div></div>
           <div class="row"><span class="row-label" id="l-type">Type</span><div class="seg" data-key="type" role="radiogroup" aria-labelledby="l-type"></div></div>
@@ -63,14 +88,38 @@
             <span class="switch"><input type="checkbox" role="switch" data-key="motion" /><span class="knob" aria-hidden="true"></span></span>
           </label>
           <label class="row">
+            <span class="row-label">Synced lyrics<small>Looks up each song's title and artist on LRCLIB</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="lyrics" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="row-label">Visualizer<small>Bars in the Listening Room; routes the audio through Frost</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="visualizer" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="row-label">Song notifications<small>When YouTube Music is in the background</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="notify" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="row-label">Listening history<small>Kept only in this browser, for Replay</small></span>
+            <span class="switch"><input type="checkbox" role="switch" data-key="replay" /><span class="knob" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
             <span class="row-label">Hide upgrade prompts</span>
             <span class="switch"><input type="checkbox" role="switch" data-key="hideUpsell" /><span class="knob" aria-hidden="true"></span></span>
           </label>
         </div>
       </section>
 
-      <button id="room" class="room" type="button">Open Listening Room<kbd>⌥⇧L</kbd></button>
+      <button id="room" class="room" type="button">Open Listening Room<kbd id="room-key">⌥⇧L</kbd></button>
       <p id="room-note" class="hint center" role="status"></p>
+      <p id="mini-note" class="hint center"></p>
+      <button id="replay" class="room quiet-btn" type="button">Your Replay: top songs and minutes</button>
+
+      <section aria-labelledby="h-keys">
+        <h2 id="h-keys">Shortcuts</h2>
+        <div id="shortcuts" class="group"></div>
+        <button id="keys-edit" class="link" type="button">Change shortcuts…</button>
+      </section>
     </main>
     <script src="popup.js"></script>
   </body>

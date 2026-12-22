@@ -5,12 +5,14 @@ import { DEFAULTS, sanitize } from '../src/shared/settings.ts';
 
 test('sanitize fills defaults and rejects bad values', () => {
   assert.deepEqual(sanitize(undefined), DEFAULTS);
-  const s = sanitize({ theme: 'nope', glass: 'clear', backdropStrength: 400, motion: 'yes', accent: 'pink' });
+  const s = sanitize({ theme: 'nope', glass: 'clear', backdropStrength: 400, motion: 'yes', accent: 'pink', appearance: 'auto', visualizer: 1 });
   assert.equal(s.theme, DEFAULTS.theme);
   assert.equal(s.glass, 'clear');
   assert.equal(s.backdropStrength, 100);
   assert.equal(s.motion, DEFAULTS.motion);
   assert.equal(s.accent, 'pink');
+  assert.equal(s.appearance, 'auto');
+  assert.equal(s.visualizer, false);
 });
 
 test('artAtSize upsizes Google-hosted artwork only', () => {

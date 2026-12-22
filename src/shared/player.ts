@@ -1,0 +1,86 @@
+import { parseSleepChoice, type SleepChoice, type SleepState } from './sleep.ts';
+
+/** What the popup and shortcuts can ask the YouTube Music tab to do. */
+export type Control =
+  | { do: 'toggle' | 'prev' | 'next' | 'like' }
+  | { do: 'seek'; to: number }
+  | { do: 'sleep'; choice: SleepChoice };
+
+/** The YouTube Music tab's player, as the popup shows it. */
+export interface PlayerState {
+  title: string;
+  artist: string;
+  art: string | null;
+  playing: boolean;
+  time: number;
+  duration: number;
+  /** null when the song can't be liked (nothing loaded, or the button isn't there). */
+  liked: boolean | null;
+  sleep: SleepState;
+  /** Milliseconds until the sleep timer stops the music, or null. */
+  sleepLeft: number | null;
+}
+
+export const MSG = {
+  control: 'frost:control',
+  state: 'frost:state',
+  lyrics: 'frost:lyrics',
+  room: 'frost:room',
+  seeds: 'frost:seeds',
+  notify: 'frost:notify',
+} as const;
+
+/** A new song, for the system notification. */
+export interface Notice {
+  title: string;
+  artist: string;
+  art: string | null;
+}
+
+export function parseNotice(v: unknown): Notice | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.title !== 'string' || !o.title.trim()) return null;
+  return {
+    title: o.title.trim().slice(0, 200),
+    artist: typeof o.artist === 'string' ? o.artist.trim().slice(0, 200) : '',
+    art: typeof o.art === 'string' && o.art.startsWith('https://') ? o.art : null,
+  };
+}
+
+/** Accept a control from a message, or null if it isn't one. */
+export function parseControl(v: unknown): Control | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  switch (o.do) {
+    case 'toggle':
+    case 'prev':
+    case 'next':
+    case 'like':
+      return { do: o.do };
+    case 'seek':
+      return typeof o.to === 'number' && Number.isFinite(o.to) && o.to >= 0 ? { do: 'seek', to: o.to } : null;
+    case 'sleep': {
+      const choice = parseSleepChoice(o.choice);
+      return choice === null ? null : { do: 'sleep', choice };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Keyboard command names from the manifest's "commands". */
+export const COMMANDS: Readonly<Record<string, Control>> = {
+  'play-pause': { do: 'toggle' },
+  'previous-track': { do: 'prev' },
+  'next-track': { do: 'next' },
+  'like-track': { do: 'like' },
+};
+
+export const YTM = 'https://music.youtube.com/';
+
+/** The YouTube Music tab to drive: the one making sound, else the one in view, else any. */
+export async function findPlayerTab(): Promise<chrome.tabs.Tab | undefined> {
+  const tabs = await chrome.tabs.query({ url: `${YTM}*` });
+  return tabs.find((t) => t.audible) ?? tabs.find((t) => t.active && t.highlighted) ?? tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+}

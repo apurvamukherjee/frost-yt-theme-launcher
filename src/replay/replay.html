@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Frost Replay</title>
+    <link rel="stylesheet" href="replay.css" />
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+    <main>
+      <header>
+        <p class="eyebrow"><span class="wordmark">Frost</span> Replay</p>
+        <h1 id="headline">Your listening</h1>
+        <div id="period" class="seg" role="radiogroup" aria-label="Period">
+          <button type="button" role="radio" data-days="7" aria-checked="true">Last 7 days</button>
+          <button type="button" role="radio" data-days="30" aria-checked="false" tabindex="-1">Last 30 days</button>
+        </div>
+      </header>
+
+      <section id="stats" class="stats" aria-label="Totals"></section>
+
+      <p id="empty" class="empty" hidden>
+        Nothing here yet. A song counts once you've heard half of it, or four minutes of it. Play some music on YouTube Music and come back.
+      </p>
+
+      <div id="lists" class="lists">
+        <section aria-labelledby="h-songs">
+          <h2 id="h-songs">Top songs</h2>
+          <ol id="songs" class="ranked"></ol>
+        </section>
+        <section aria-labelledby="h-artists">
+          <h2 id="h-artists">Top artists</h2>
+          <ol id="artists" class="ranked"></ol>
+        </section>
+      </div>
+
+      <footer>
+        <button id="share" class="primary" type="button">Download share image</button>
+        <button id="clear" class="quiet" type="button">Clear history</button>
+        <p id="note" class="note" role="status">Kept only in this browser. Nothing is sent anywhere.</p>
+      </footer>
+    </main>
+    <script src="replay.js"></script>
+  </body>
+</html>

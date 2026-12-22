@@ -17,6 +17,7 @@ await build({
     content: join(root, 'src/content/index.ts'),
     background: join(root, 'src/background/index.ts'),
     popup: join(root, 'src/popup/popup.ts'),
+    replay: join(root, 'src/replay/replay.ts'),
   },
   outdir: out,
   bundle: true,
@@ -24,6 +25,8 @@ await build({
   target: 'chrome116',
   minify: true,
   legalComments: 'none',
+  // The mini player's stylesheet is imported as a string and written into its own window.
+  loader: { '.css': 'text' },
   logLevel: 'info',
 });
 
@@ -31,6 +34,8 @@ cpSync(join(root, 'public'), out, { recursive: true });
 cpSync(join(root, 'src/content/content.css'), join(out, 'content.css'));
 cpSync(join(root, 'src/popup/popup.html'), join(out, 'popup.html'));
 cpSync(join(root, 'src/popup/popup.css'), join(out, 'popup.css'));
+cpSync(join(root, 'src/replay/replay.html'), join(out, 'replay.html'));
+cpSync(join(root, 'src/replay/replay.css'), join(out, 'replay.css'));
 
 const fonts = [
   ['@fontsource-variable/fraunces', ['fraunces-latin-wght-normal.woff2', 'fraunces-latin-wght-italic.woff2']],

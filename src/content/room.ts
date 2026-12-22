@@ -1,12 +1,15 @@
 import { artAtSize, formatTime } from '../shared/art.ts';
 import type { Covers } from '../shared/settings.ts';
 import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
+import { LyricsView, type LyricsStore } from './lyrics.ts';
 import { media, press, readQueue, readTrack, type Track } from './track.ts';
+import { Visualizer } from './visualizer.ts';
 
 /**
  * The Listening Room: a full-window now-playing view Frost draws itself.
  * Covers from the queue stand in a 3D row around the current one, and the
- * controls drive YouTube Music's own buttons.
+ * controls drive YouTube Music's own buttons. Lyrics mode sets the cover
+ * beside synced lyrics.
  */
 export class Room {
   private root: HTMLElement | null = null;
@@ -19,13 +22,19 @@ export class Room {
     total: HTMLElement;
     fill: HTMLElement;
     play: HTMLButtonElement;
+    lyricsBtn: HTMLButtonElement;
+    keys: HTMLElement;
   };
+  private lyricsView: LyricsView | null = null;
+  private lyricsOn = false;
+  private lyricsMode = false;
+  private readonly viz = new Visualizer();
   private covers: Covers = 'tilt';
   private lastFocus: Element | null = null;
   /** True from open() until close(). The is-open class trails it by a frame for the fade-in. */
   private shown = false;
 
-  constructor() {
+  constructor(private readonly lyrics: LyricsStore) {
     document.addEventListener('keydown', (e) => this.onKey(e), true);
     document.addEventListener('timeupdate', () => this.progress(), true);
     document.addEventListener('play', () => this.playState(), true);
@@ -49,8 +58,36 @@ export class Room {
     else this.open();
   }
 
-  open(): void {
+  setVisualizer(on: boolean): void {
+    this.viz.setEnabled(on);
+  }
+
+  /** Show or hide lyrics mode; it's only offered while lyrics are turned on. */
+  setLyricsEnabled(on: boolean): void {
+    this.lyricsOn = on;
+    if (!on) this.setLyricsMode(false);
+    if (this.root) {
+      this.els.lyricsBtn.hidden = !on;
+      this.els.keys.textContent = this.keysHint();
+    }
+  }
+
+  setLyricsMode(on: boolean): void {
+    this.lyricsMode = on && this.lyricsOn;
+    if (!this.root) return;
+    this.root.classList.toggle('is-lyrics', this.lyricsMode);
+    this.els.lyricsBtn.setAttribute('aria-pressed', String(this.lyricsMode));
+    if (this.lyricsMode) {
+      this.lyricsView ??= new LyricsView(this.lyrics);
+      if (!this.lyricsView.el.isConnected) this.root.querySelector('.frost-stage')!.append(this.lyricsView.el);
+      requestAnimationFrame(() => this.lyricsView?.refresh());
+    }
+    if (this.isOpen) this.renderFlow();
+  }
+
+  open(mode?: 'lyrics'): void {
     this.build();
+    if (mode === 'lyrics') this.setLyricsMode(true);
     const root = this.root!;
     this.lastFocus = document.activeElement;
     this.shown = true;
@@ -58,6 +95,7 @@ export class Room {
     this.update(readTrack());
     document.documentElement.classList.add('frost-room-open');
     requestAnimationFrame(() => root.classList.add('is-open'));
+    this.viz.setVisible(true);
     root.querySelector<HTMLElement>('.frost-room-close')?.focus({ preventScroll: true });
   }
 
@@ -67,6 +105,7 @@ export class Room {
     this.shown = false;
     root.classList.remove('is-open');
     document.documentElement.classList.remove('frost-room-open');
+    this.viz.setVisible(false);
     window.setTimeout(() => {
       if (!this.shown) root.hidden = true;
     }, 420);
@@ -104,18 +143,24 @@ export class Room {
     const total = h('span', { class: 'frost-time' }, '0:00');
     const fill = h('div', { class: 'frost-track-fill' });
     const play = btn('frost-ctl frost-ctl-play', 'Play', ICONS.play, () => press('play'));
+    const lyricsBtn = h('button', { class: 'frost-room-lyrics', type: 'button', 'aria-pressed': 'false', title: 'Lyrics (L)' }, icon(ICONS.lyrics), 'Lyrics');
+    lyricsBtn.addEventListener('click', () => this.setLyricsMode(!this.lyricsMode));
+    lyricsBtn.hidden = !this.lyricsOn;
+    const keys = h('span', { class: 'frost-room-keys' }, this.keysHint());
 
     const root = h(
       'div',
       { id: 'frost-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', hidden: true },
       bg,
       h('div', { class: 'frost-room-shade' }),
+      this.viz.el,
       h(
         'header',
         { class: 'frost-room-top' },
         btn('frost-room-close', 'Close Listening Room (Esc)', ICONS.close, () => this.close()),
         h('span', { class: 'frost-room-label' }, 'Listening Room'),
-        h('span', { class: 'frost-room-keys' }, 'Space play · ← → skip · Esc close'),
+        keys,
+        lyricsBtn,
       ),
       h('div', { class: 'frost-stage' }, flow),
       h(
@@ -137,7 +182,12 @@ export class Room {
     flow.addEventListener('pointerleave', () => this.leanCover(null));
     document.body.append(root);
     this.root = root;
-    this.els = { bg, flow, title, sub, now, total, fill, play };
+    this.els = { bg, flow, title, sub, now, total, fill, play, lyricsBtn, keys };
+    this.setLyricsMode(this.lyricsMode);
+  }
+
+  private keysHint(): string {
+    return `Space play · ← → skip${this.lyricsOn ? ' · L lyrics' : ''} · Esc close`;
   }
 
   private renderFlow(): void {
@@ -146,7 +196,8 @@ export class Room {
     const { items, current } = readQueue();
     type Slot = { art: string | null; title: string; d: number; el?: HTMLElement };
     const slots: Slot[] = [];
-    if (current >= 0 && this.covers !== 'flat') {
+    // In lyrics mode the current cover stands alone beside the words.
+    if (current >= 0 && this.covers !== 'flat' && !this.lyricsMode) {
       for (let d = -2; d <= 2; d++) {
         const it = items[current + d];
         if (it) slots.push({ art: d === 0 && track?.art ? track.art : it.art, title: it.title, d, el: it.el });
@@ -244,6 +295,7 @@ export class Room {
       Space: () => press('play'),
       ArrowLeft: () => press('prev'),
       ArrowRight: () => press('next'),
+      KeyL: () => this.setLyricsMode(!this.lyricsMode),
     };
     const fn = keys[e.code];
     if (fn && !e.metaKey && !e.ctrlKey && !e.altKey) {

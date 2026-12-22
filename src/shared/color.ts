@@ -77,10 +77,12 @@ export function contrast(a: RGB, b: RGB): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** Raise lightness until `fg` reads on `bg` at the given WCAG ratio (or lightness tops out). */
-export function liftToContrast(fg: HSL, bg: RGB, min: number): HSL {
+/** Move lightness away from `bg` (up on dark, down on light) until `fg` reads at the given WCAG ratio. */
+export function pushToContrast(fg: HSL, bg: RGB, min: number): HSL {
+  const step = luminance(bg) > 0.4 ? -0.02 : 0.02;
   let c = { ...fg };
-  while (contrast(hslToRgb(c), bg) < min && c.l < 0.95) c = { ...c, l: Math.min(0.95, c.l + 0.02) };
+  const room = () => (step > 0 ? c.l < 0.95 : c.l > 0.05);
+  while (contrast(hslToRgb(c), bg) < min && room()) c = { ...c, l: clamp(c.l + step, 0.05, 0.95) };
   return c;
 }
 

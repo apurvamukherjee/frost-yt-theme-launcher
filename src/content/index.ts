@@ -1,15 +1,27 @@
 import { artAtSize } from '../shared/art.ts';
 import type { Seeds } from '../shared/color.ts';
+import { MSG, parseControl, type Control, type PlayerState } from '../shared/player.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, sanitize, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
-import { coverPalette, paletteToCss, staticPalette, themeById, type Palette } from '../shared/themes.ts';
-import { cssUrl, h, icon, ICONS } from './dom.ts';
+import { formatLeft } from '../shared/sleep.ts';
+import { coverPalette, paletteToCss, resolveMode, staticPalette, themeById, type Palette } from '../shared/themes.ts';
+import { Caption, watchPeek } from './dock-extras.ts';
+import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
+import { LyricsStore, LyricsView } from './lyrics.ts';
+import { MiniPlayer } from './mini.ts';
+import { Recorder } from './replay.ts';
 import { Room } from './room.ts';
+import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
-import { watchTrack, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, press, seek, watchTrack, type Track } from './track.ts';
 
 const root = document.documentElement;
 const tilt = new Tilt();
-const room = new Room();
+const lyrics = new LyricsStore();
+const room = new Room(lyrics);
+const mini = new MiniPlayer(lyrics);
+const sleep = new SleepTimer(() => renderSleepChip());
+const recorder = new Recorder();
+const caption = new Caption(lyrics, () => (room.isOpen ? room.setLyricsMode(true) : room.open('lyrics')));
 
 let settings: Settings = { ...DEFAULTS };
 let track: Track | null = null;
@@ -30,21 +42,36 @@ function applyClasses(): void {
     root.classList.add(`frost-glass-${s.glass}`, `frost-covers-${s.covers}`, `frost-type-${s.type}`, `frost-theme-${s.theme}`);
   }
   root.style.setProperty('--frost-bd-strength', (0.15 + (s.backdropStrength / 100) * 0.7).toFixed(2));
+  root.classList.toggle('frost-lyrics-on', s.enabled && s.lyrics);
   tilt.setEnabled(s.enabled && s.covers !== 'flat');
   room.setCovers(s.covers);
+  room.setLyricsEnabled(s.enabled && s.lyrics);
+  room.setVisualizer(s.enabled && s.visualizer);
+  caption.setEnabled(s.enabled && s.lyrics);
+  recorder.setEnabled(s.enabled && s.replay);
+  lyrics.setEnabled(s.enabled && s.lyrics);
+  if (!s.enabled && mini.isOpen) mini.close();
+  syncLyricsTab();
 }
+
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+systemDark.addEventListener('change', () => settings.appearance === 'auto' && applyPalette());
 
 function applyPalette(): void {
   const theme = themeById(settings.theme);
-  palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent) : staticPalette(theme, settings.accent);
-  for (const [k, v] of Object.entries(paletteToCss(palette))) root.style.setProperty(k, v);
+  const mode = resolveMode(settings.appearance, systemDark.matches);
+  root.classList.toggle('frost-light', settings.enabled && mode === 'light');
+  palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent, mode) : staticPalette(theme, settings.accent, mode);
+  const vars = paletteToCss(palette);
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  mini.paint(vars);
   publishNow();
 }
 
 function publishNow(): void {
   void chrome.storage.local
     .set({ [NOW_KEY]: { title: track?.title ?? '', artist: track?.artist ?? '', art: track?.art ?? null, palette } })
-    .catch(() => undefined);
+    .catch((err: unknown) => console.warn('Frost: could not share what is playing with the popup', err));
 }
 
 /* ---- Backdrop: two layers that cross-fade between covers ---- */
@@ -84,10 +111,10 @@ async function loadSeeds(art: string | null): Promise<void> {
   let s = seedCache.get(url);
   if (!s) {
     try {
-      const res = (await chrome.runtime.sendMessage({ type: 'frost:seeds', url })) as { seeds?: Seeds } | undefined;
+      const res = (await chrome.runtime.sendMessage({ type: MSG.seeds, url })) as { seeds?: Seeds } | undefined;
       s = res?.seeds;
-    } catch {
-      s = undefined;
+    } catch (err: unknown) {
+      console.warn('Frost: could not read the cover colours', err);
     }
     if (!s) return;
     seedCache.set(url, s);
@@ -98,17 +125,126 @@ async function loadSeeds(art: string | null): Promise<void> {
   applyPalette();
 }
 
-/* ---- Listening Room button in the player bar ---- */
+/* ---- Frost's buttons in the player bar ---- */
 
-function ensureRoomButton(): void {
-  const host = document.querySelector('ytmusic-player-bar .right-controls-buttons');
-  if (!host || host.querySelector('.frost-room-btn')) return;
-  const b = h('button', { class: 'frost-room-btn', type: 'button', title: 'Listening Room (⌥⇧L)', 'aria-label': 'Open Listening Room' }, icon(ICONS.room));
+const sleepChip = h('button', { class: 'frost-sleep-chip', type: 'button', hidden: true }, icon(ICONS.moon), h('span'));
+sleepChip.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sleep.set('off');
+});
+
+function renderSleepChip(): void {
+  const left = sleep.left();
+  const on = sleep.state.mode !== 'off';
+  sleepChip.hidden = !on;
+  if (!on) return;
+  const label = sleep.state.mode === 'track' ? 'End of song' : left === null ? '' : formatLeft(left);
+  sleepChip.querySelector('span')!.textContent = label;
+  const what = sleep.state.mode === 'track' ? 'Pausing when this song ends.' : `Pausing in ${label}.`;
+  sleepChip.title = `Sleep timer: ${what} Click to cancel.`;
+  sleepChip.setAttribute('aria-label', `Sleep timer on. ${what} Cancel`);
+}
+window.setInterval(() => sleep.state.mode === 'timer' && renderSleepChip(), 15_000);
+
+function dockButton(cls: string, label: string, path: string, run: () => void): HTMLButtonElement {
+  const b = h('button', { class: `frost-dock-btn ${cls}`, type: 'button', title: label, 'aria-label': label }, icon(path));
   b.addEventListener('click', (e) => {
     e.stopPropagation();
-    room.toggle();
+    run();
   });
-  host.append(b);
+  return b;
+}
+
+function ensureDockButtons(): void {
+  const host = document.querySelector('ytmusic-player-bar .right-controls-buttons');
+  if (!host || host.querySelector('.frost-room-btn')) return;
+  host.append(
+    sleepChip,
+    dockButton('frost-lyrics-btn', 'Lyrics', ICONS.lyrics, () => (room.isOpen ? room.setLyricsMode(true) : room.open('lyrics'))),
+    ...(MiniPlayer.supported ? [dockButton('frost-mini-btn', 'Mini player (⌥⇧M)', ICONS.mini, () => toggleMini())] : []),
+    dockButton('frost-room-btn', 'Listening Room (⌥⇧L)', ICONS.room, () => room.toggle()),
+  );
+}
+
+function toggleMini(): void {
+  if (!settings.enabled) return;
+  mini.toggle().catch((err: unknown) => console.warn('Frost: the mini player could not open', err));
+}
+
+/* ---- Synced lyrics inside YouTube Music's own Lyrics tab ---- */
+
+let tabView: LyricsView | null = null;
+
+/**
+ * Frost's lyrics take over the Lyrics tab only once it has words to show; while
+ * loading, or when LRCLIB has nothing, YouTube Music's own (Premium) lyrics stay.
+ */
+function syncLyricsTab(): void {
+  const tab = document.querySelector<HTMLElement>('ytmusic-player-page #tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]');
+  const kind = lyrics.state.kind;
+  const want = !!tab && settings.enabled && settings.lyrics && (kind === 'synced' || kind === 'plain');
+  for (const el of document.querySelectorAll('.frost-lyrics-host')) if (el !== tab || !want) el.classList.remove('frost-lyrics-host');
+  if (!want) {
+    tabView?.el.remove();
+    return;
+  }
+  tabView ??= new LyricsView(lyrics);
+  tab.classList.add('frost-lyrics-host');
+  if (tabView.el.parentElement !== tab) {
+    tab.prepend(tabView.el);
+    requestAnimationFrame(() => tabView?.refresh());
+  }
+}
+lyrics.subscribe(() => syncLyricsTab());
+
+/* ---- A notification for each new song while you're elsewhere ---- */
+
+let lastNotified = '';
+function maybeNotify(t: Track | null): void {
+  // Wait for the cover: the bar shows the title a moment before its art.
+  if (!settings.enabled || !settings.notify || !t?.title || !t.art) return;
+  const key = `${t.title}\u0000${t.artist}`;
+  if (key === lastNotified) return;
+  lastNotified = key;
+  // The mini player takes focus from the page while YouTube Music is still in front of you.
+  if (mini.isOpen || (!document.hidden && document.hasFocus())) return;
+  chrome.runtime
+    .sendMessage({ type: MSG.notify, notice: { title: t.title, artist: t.artist, art: artAtSize(t.art, 160) } })
+    .catch((err: unknown) => console.warn('Frost: could not send the song notification', err));
+}
+
+/* ---- Remote control: the popup and keyboard shortcuts ---- */
+
+function run(c: Control): void {
+  switch (c.do) {
+    case 'toggle':
+      return press('play');
+    case 'prev':
+      return press('prev');
+    case 'next':
+      return press('next');
+    case 'like':
+      return like();
+    case 'seek':
+      return seek(c.to);
+    case 'sleep':
+      return sleep.set(c.choice);
+  }
+}
+
+function playerState(): PlayerState {
+  const m = media();
+  return {
+    title: track?.title ?? '',
+    artist: track?.artist ?? '',
+    art: track?.art ?? null,
+    playing: isPlaying(),
+    time: m?.currentTime ?? 0,
+    duration: m && Number.isFinite(m.duration) ? m.duration : 0,
+    liked: track ? likeState() : null,
+    sleep: sleep.state,
+    sleepLeft: sleep.left(),
+  };
 }
 
 /* ---- Player page open/closed ---- */
@@ -124,10 +260,20 @@ function watchPage(): void {
   sync();
 }
 
+/** The Lyrics tab swaps in and out as you change tabs; follow it without waiting for the next poll. */
+function watchLyricsTab(): void {
+  const tab = document.querySelector('ytmusic-player-page #tab-renderer');
+  if (!tab) return void window.setTimeout(watchLyricsTab, 1000);
+  new MutationObserver(() => syncLyricsTab()).observe(tab, { attributes: true, attributeFilter: ['page-type'] });
+}
+
 /* ---- Boot ---- */
 
 async function boot(): Promise<void> {
-  settings = await loadSettings().catch(() => ({ ...DEFAULTS }));
+  settings = await loadSettings().catch((err: unknown) => {
+    console.warn('Frost: could not load settings, using defaults', err);
+    return { ...DEFAULTS };
+  });
   applyClasses();
   applyPalette();
 
@@ -139,25 +285,57 @@ async function boot(): Promise<void> {
     if (!settings.enabled && room.isOpen) room.close();
   });
 
-  chrome.runtime.onMessage.addListener((msg: { type?: string }, _sender, reply) => {
-    if (msg?.type === 'frost:room') {
+  chrome.runtime.onMessage.addListener((msg: { type?: string; control?: unknown }, sender, reply) => {
+    if (sender.id !== chrome.runtime.id) return;
+    if (msg?.type === MSG.room) {
       if (settings.enabled) room.toggle();
       reply({ ok: settings.enabled });
+    } else if (msg?.type === MSG.state) {
+      reply(playerState());
+    } else if (msg?.type === MSG.control) {
+      const c = parseControl(msg.control);
+      if (c) run(c);
+      // YouTube Music updates its buttons a beat after the click.
+      window.setTimeout(() => reply({ ok: !!c, state: playerState() }), 150);
+      return true;
     }
   });
 
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!settings.enabled || isTypingTarget(e.target)) return;
+      if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyM' && MiniPlayer.supported) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleMini();
+      }
+    },
+    true,
+  );
+
   const start = () => {
     document.body.prepend(backdrop);
+    document.body.append(caption.el);
+    watchPeek(() => settings.enabled);
     watchPage();
     watchTrack((t) => {
       track = t;
       setBackdrop(t?.art ?? null);
       room.update(t);
+      mini.update(t);
+      lyrics.setTrack(t);
+      maybeNotify(t);
+      recorder.setTrack(t);
       void loadSeeds(t?.art ?? null);
       publishNow();
     });
-    window.setInterval(ensureRoomButton, 1500);
-    ensureRoomButton();
+    window.setInterval(() => {
+      ensureDockButtons();
+      syncLyricsTab();
+    }, 1500);
+    ensureDockButtons();
+    watchLyricsTab();
   };
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start, { once: true });
