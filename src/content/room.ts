@@ -159,7 +159,7 @@ export class Room {
         'header',
         { class: 'frost-room-top' },
         btn('frost-room-close', 'Close Listening Room (Esc)', ICONS.close, () => this.close()),
-        h('span', { class: 'frost-room-label' }, 'Listening Room'),
+        h('span', { class: 'frost-room-label' }, 'Listening Room · Frost by Apurva'),
         keys,
         lyricsBtn,
       ),

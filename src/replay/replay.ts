@@ -151,9 +151,9 @@ async function shareImage(s: Summary): Promise<Blob> {
   g.fillStyle = palette.text;
   g.font = font(800, 44);
   g.fillText(`${fmt(s.minutes)} min · ${fmt(s.plays)} plays`, pad, H - 120);
-  g.fillStyle = palette.text3;
+  g.fillStyle = palette.text2;
   g.font = font(600, 26);
-  g.fillText('Frost Replay', pad, H - 72);
+  g.fillText('Frost Replay by Apurva', pad, H - 72);
 
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the image'))), 'image/png'));
 }

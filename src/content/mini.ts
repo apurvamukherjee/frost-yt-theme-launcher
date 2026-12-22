@@ -61,7 +61,7 @@ export class MiniPlayer {
     const win = await pip.requestWindow({ width: 320, height: 400 });
     this.win = win;
     const doc = win.document;
-    doc.title = 'Frost mini player';
+    doc.title = 'Frost by Apurva';
     const style = doc.createElement('style');
     style.textContent = miniCss;
     doc.head.append(style);
@@ -99,7 +99,7 @@ export class MiniPlayer {
       e.img.removeAttribute('src');
       e.bg.style.backgroundImage = 'none';
     }
-    if (this.win) this.win.document.title = t?.title ? `${t.title} · Frost` : 'Frost mini player';
+    if (this.win) this.win.document.title = t?.title ? `${t.title} · Frost by Apurva` : 'Frost by Apurva';
     this.progress();
     this.playState();
   }

@@ -7,6 +7,8 @@
 **Frosted glass, album-art colour, synced lyrics and a floating mini player for music.youtube.com.**
 A Chrome extension that makes YouTube Music feel like a native macOS music app.
 
+by [Apurva](https://github.com/apurvamukherjee)
+
 [Download the latest release](https://github.com/apurvamukherjee/frost-yt-theme-launcher/releases/latest) · [Install](#install) · [Features](#features) · [Privacy](#privacy)
 
 </div>
@@ -159,5 +161,7 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 | `src/shared` | Themes, colour maths, settings, lyrics parsing and the messages between the parts |
 
 ## Credits
+
+Frost is made by [Apurva Mukherjee](https://github.com/apurvamukherjee).
 
 Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. Frost isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners.
