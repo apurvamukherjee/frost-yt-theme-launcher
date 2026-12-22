@@ -40,22 +40,16 @@ const LRCLIB = 'https://lrclib.net/api/search';
 const CLIENT = `Frost for YouTube Music v${chrome.runtime.getManifest().version}`;
 const lyricsCache = new Map<string, Lyrics>();
 
-class LyricsRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`LRCLIB answered ${status}`);
-  }
-}
-
 /** One LRCLIB search; null when it found nothing at all. */
-async function search(params: Record<string, string>, duration: number): Promise<Lyrics | null> {
+async function search(params: Record<string, string>, q: LyricsQuery): Promise<Lyrics | null> {
   const res = await fetch(`${LRCLIB}?${new URLSearchParams(params)}`, {
     credentials: 'omit',
     headers: { 'Lrclib-Client': CLIENT },
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new LyricsRequestError(res.status);
+  if (!res.ok) throw new Error(`LRCLIB answered ${res.status}`);
   const records = parseRecords(await res.json());
-  return records.length ? pickLyrics(records, duration) : null;
+  return records.length ? pickLyrics(records, q.duration, q.artist) : null;
 }
 
 /** Strict search first, then looser ones, stopping at the first synced match. */
@@ -80,7 +74,7 @@ async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
   const rank: Record<Lyrics['kind'], number> = { synced: 3, plain: 2, instrumental: 1, none: 0, error: 0 };
   let best: Lyrics = { kind: 'none' };
   for (const p of attempts) {
-    const got = await search(p, q.duration);
+    const got = await search(p, q);
     if (got && rank[got.kind] > rank[best.kind]) best = got;
     if (best.kind === 'synced') break;
   }

@@ -1,4 +1,4 @@
-import { icon, ICONS } from '../content/dom.ts';
+import { arrowKeys, cssUrl, h, icon, ICONS } from '../content/dom.ts';
 import { artAtSize, formatTime } from '../shared/art.ts';
 import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
@@ -11,13 +11,6 @@ const keys = (mac: string, other: string) => (isMac ? mac : other);
 
 let settings: Settings = { ...DEFAULTS };
 let now: NowPlaying | null = null;
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  e.append(...kids);
-  return e;
-}
 
 function paint(p: Palette): void {
   for (const [k, v] of Object.entries(paletteToCss(p))) document.documentElement.style.setProperty(k, v);
@@ -66,47 +59,32 @@ const SEGMENTS: Record<'appearance' | 'glass' | 'covers' | 'type', [string, stri
 };
 
 function radio(group: HTMLElement, value: string, checked: boolean, label: string, onPick: () => void, ...kids: Node[]) {
-  const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(checked), 'aria-label': label, 'data-value': value }, ...kids);
+  const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(checked), 'aria-label': label, 'data-value': value }, ...kids);
   b.addEventListener('click', onPick);
   group.append(b);
   return b;
 }
 
-/** Arrow keys move between options in a radio group, as on macOS. */
-function arrowKeys(group: HTMLElement): void {
-  group.addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    const items = [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-    const i = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (i < 0) return;
-    e.preventDefault();
-    const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
-    const next = items[(i + step + items.length) % items.length];
-    next.focus();
-    next.click();
-  });
-}
-
 function build(): void {
   const themes = $('themes');
   for (const t of THEMES) {
-    const preview = el(
+    const preview = h(
       'span',
       { class: 'tile-preview', 'aria-hidden': 'true' },
-      el('span', { class: 'tile-side' }),
-      el('span', { class: 'tile-card' }),
-      el('span', { class: 'tile-dock' }, el('span', { class: 'tile-dot' })),
+      h('span', { class: 'tile-side' }),
+      h('span', { class: 'tile-card' }),
+      h('span', { class: 'tile-dock' }, h('span', { class: 'tile-dot' })),
     );
     preview.dataset.theme = t.id;
-    if (t.id === 'cover' && now?.art) preview.style.setProperty('--t-art', `url("${artAtSize(now.art, 120)}")`);
-    radio(themes, t.id, false, t.name, () => void update({ theme: t.id }), preview, el('span', { class: 'tile-name' }, t.name));
+    if (t.id === 'cover' && now?.art) preview.style.setProperty('--t-art', cssUrl(artAtSize(now.art, 120)));
+    radio(themes, t.id, false, t.name, () => void update({ theme: t.id }), preview, h('span', { class: 'tile-name' }, t.name));
   }
   arrowKeys(themes);
 
   const accents = $('accents');
-  radio(accents, 'theme', false, 'Theme default', () => void update({ accent: 'theme' }), el('span', { class: 'dot dot-theme' }));
+  radio(accents, 'theme', false, 'Theme default', () => void update({ accent: 'theme' }), h('span', { class: 'dot dot-theme' }));
   for (const [id, hex] of Object.entries(ACCENTS)) {
-    const dot = el('span', { class: 'dot' });
+    const dot = h('span', { class: 'dot' });
     dot.style.background = hex;
     radio(accents, id, false, id[0].toUpperCase() + id.slice(1), () => void update({ accent: id as AccentId }), dot);
   }
@@ -183,7 +161,7 @@ function renderNow(): void {
   }
   if (now?.art) {
     img.src = artAtSize(now.art, 240);
-    hero.style.backgroundImage = `url("${artAtSize(now.art, 120)}")`;
+    hero.style.backgroundImage = cssUrl(artAtSize(now.art, 120));
     document.body.classList.add('has-art');
   }
 }
@@ -199,9 +177,10 @@ async function openRoom(): Promise<void> {
   await chrome.tabs.update(tab.id, { active: true });
   if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
   try {
-    await chrome.tabs.sendMessage(tab.id, { type: 'frost:room' });
+    await chrome.tabs.sendMessage(tab.id, { type: MSG.room });
     window.close();
-  } catch {
+  } catch (err: unknown) {
+    console.warn('Frost: the YouTube Music tab did not answer', err);
     note.textContent = 'Reload the YouTube Music tab once so Frost can start there.';
   }
 }
@@ -294,7 +273,7 @@ function renderPlayer(p: PlayerState): void {
   if (p.art && p.art !== lastArt) {
     lastArt = p.art;
     $<HTMLImageElement>('np-img').src = artAtSize(p.art, 240);
-    document.querySelector<HTMLElement>('.hero-bg')!.style.backgroundImage = `url("${artAtSize(p.art, 120)}")`;
+    document.querySelector<HTMLElement>('.hero-bg')!.style.backgroundImage = cssUrl(artAtSize(p.art, 120));
     document.body.classList.add('has-art');
   }
 
@@ -345,17 +324,17 @@ async function renderShortcuts(): Promise<void> {
     .filter((c) => c.name && c.description)
     .sort((a, b) => order.indexOf(a.name!) - order.indexOf(b.name!))
     .map((c) =>
-      el(
+      h(
         'div',
         { class: 'row' },
-        el('span', { class: 'row-label' }, c.description!),
-        c.shortcut ? el('kbd', { class: 'key' }, c.shortcut) : el('span', { class: 'unset' }, 'Not set'),
+        h('span', { class: 'row-label' }, c.description!),
+        c.shortcut ? h('kbd', { class: 'key' }, c.shortcut) : h('span', { class: 'unset' }, 'Not set'),
       ),
     );
   list.replaceChildren(
     ...rows,
-    el('div', { class: 'row' }, el('span', { class: 'row-label' }, 'Listening Room'), el('kbd', { class: 'key' }, keys('⌥⇧L', 'Alt+Shift+L'))),
-    el('div', { class: 'row' }, el('span', { class: 'row-label' }, 'Mini player'), el('kbd', { class: 'key' }, keys('⌥⇧M', 'Alt+Shift+M'))),
+    h('div', { class: 'row' }, h('span', { class: 'row-label' }, 'Listening Room'), h('kbd', { class: 'key' }, keys('⌥⇧L', 'Alt+Shift+L'))),
+    h('div', { class: 'row' }, h('span', { class: 'row-label' }, 'Mini player'), h('kbd', { class: 'key' }, keys('⌥⇧M', 'Alt+Shift+M'))),
   );
 }
 

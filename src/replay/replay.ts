@@ -1,16 +1,10 @@
+import { arrowKeys, h } from '../content/dom.ts';
 import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 import { parsePlays, PLAYS_KEY, summarize, type Summary } from '../shared/replay.ts';
 import { loadSettings, NOW_KEY, type NowPlaying } from '../shared/settings.ts';
 import { isLightPalette, paletteToCss, resolveMode, staticPalette, themeById, type Palette } from '../shared/themes.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  e.append(...kids);
-  return e;
-}
 
 let days = 7;
 let summary: Summary | null = null;
@@ -31,7 +25,7 @@ function render(s: Summary): void {
   $('empty').hidden = !empty;
   $('lists').hidden = empty;
   $<HTMLButtonElement>('share').disabled = empty;
-  const stat = (value: string, label: string) => el('div', 'stat', el('strong', '', value), el('span', '', label));
+  const stat = (value: string, label: string) => h('div', { class: 'stat' }, h('strong', {}, value), h('span', {}, label));
   $('stats').replaceChildren(
     stat(fmt(s.minutes), s.minutes === 1 ? 'minute' : 'minutes'),
     stat(fmt(s.plays), s.plays === 1 ? 'play' : 'plays'),
@@ -39,15 +33,15 @@ function render(s: Summary): void {
   );
   $('songs').replaceChildren(
     ...s.topSongs.map((song) => {
-      const img = el('img');
+      const img = h('img');
       img.alt = '';
       if (song.art) img.src = artAtSize(song.art, 120);
-      return el('li', '', img, el('span', 'what', el('strong', '', song.title), el('span', '', song.artist)), el('span', 'count', `${song.plays}×`));
+      return h('li', {}, img, h('span', { class: 'what' }, h('strong', {}, song.title), h('span', {}, song.artist)), h('span', { class: 'count' }, `${song.plays}×`));
     }),
   );
   $('artists').replaceChildren(
     ...s.topArtists.map((a) =>
-      el('li', '', el('span', 'what', el('strong', '', a.artist), el('span', '', `${fmt(a.minutes)} min`)), el('span', 'count', `${a.plays}×`)),
+      h('li', {}, h('span', { class: 'what' }, h('strong', {}, a.artist), h('span', {}, `${fmt(a.minutes)} min`)), h('span', { class: 'count' }, `${a.plays}×`)),
     ),
   );
 }
@@ -169,7 +163,7 @@ async function download(): Promise<void> {
   const note = $('note');
   note.textContent = 'Making your image…';
   const blob = await shareImage(summary);
-  const a = el('a');
+  const a = h('a');
   a.href = URL.createObjectURL(blob);
   a.download = `frost-replay-${periodName()}.png`;
   a.click();
@@ -201,13 +195,7 @@ async function main(): Promise<void> {
     void load();
   };
   for (const b of buttons) b.addEventListener('click', () => pick(b));
-  period.addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    e.preventDefault();
-    const next = buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + 1) % buttons.length];
-    next.focus();
-    pick(next);
-  });
+  arrowKeys(period);
 
   $('share').addEventListener('click', () =>
     download().catch((err: unknown) => {

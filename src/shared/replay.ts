@@ -14,13 +14,23 @@ export interface Play {
 
 const DAY = 86_400_000;
 /** History older than this is dropped, so storage stays small. */
-export const KEEP_DAYS = 400;
+const KEEP_DAYS = 400;
 
 /** Last.fm's rule, which listeners already know: half the song or four minutes, and nothing under 30 s. */
 export function countsAsPlay(listened: number, duration: number): boolean {
   if (duration > 0 && duration < 30) return false;
   const need = duration > 0 ? Math.min(240, duration / 2) : 240;
   return listened >= need;
+}
+
+/** One timeupdate, from the last position to `now` (seconds): what counts as listening, and whether the song started over. */
+export function listenStep(last: number | null, now: number): { add: number; restart: boolean } {
+  if (last === null) return { add: 0, restart: false };
+  // Back to the start of the same song (repeat one): a new play.
+  if (now < 3 && last - now > 10) return { add: 0, restart: true };
+  const d = now - last;
+  // Only time that passes while playing counts, not seeks.
+  return { add: d > 0 && d < 1.5 ? d : 0, restart: false };
 }
 
 export function prune(plays: readonly Play[], now: number): Play[] {

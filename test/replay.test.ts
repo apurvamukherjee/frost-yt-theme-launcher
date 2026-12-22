@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countsAsPlay, parsePlays, prune, summarize, type Play } from '../src/shared/replay.ts';
+import { countsAsPlay, listenStep, parsePlays, prune, summarize, type Play } from '../src/shared/replay.ts';
 
 const DAY = 86_400_000;
 const NOW = new Date(2026, 11, 22, 18, 0).getTime();
@@ -40,4 +40,13 @@ test('prune and parsePlays keep history small and well-formed', () => {
   assert.equal(prune([play(10, 'A', 'X'), play(500, 'B', 'Y')], NOW).length, 1);
   assert.deepEqual(parsePlays([{ t: 1, title: 'A', artist: 'X', s: 3, art: 5 }, { t: 'x' }, null]), [{ t: 1, title: 'A', artist: 'X', art: null, s: 3 }]);
   assert.deepEqual(parsePlays('nope'), []);
+});
+
+test('listenStep counts steady playback, not seeks, and sees a song start over', () => {
+  assert.deepEqual(listenStep(null, 5), { add: 0, restart: false });
+  assert.deepEqual(listenStep(10, 10.25), { add: 0.25, restart: false });
+  assert.deepEqual(listenStep(10, 200), { add: 0, restart: false });
+  assert.deepEqual(listenStep(100, 50), { add: 0, restart: false });
+  assert.deepEqual(listenStep(180, 0.3), { add: 0, restart: true });
+  assert.deepEqual(listenStep(8, 0.3), { add: 0, restart: false });
 });

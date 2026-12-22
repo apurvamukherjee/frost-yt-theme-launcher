@@ -1,4 +1,4 @@
-import { countsAsPlay, parsePlays, PLAYS_KEY, prune, type Play } from '../shared/replay.ts';
+import { countsAsPlay, listenStep, parsePlays, PLAYS_KEY, prune, type Play } from '../shared/replay.ts';
 import { isPlaying, media, songLength, type Track } from './track.ts';
 
 /** Records what you listen to, for Frost Replay. Everything stays in chrome.storage.local. */
@@ -37,14 +37,9 @@ export class Recorder {
       return;
     }
     const now = m.currentTime;
-    // Back to the start of the same song (repeat one): a new play.
-    if (this.lastT !== null && now < 3 && this.lastT - now > 10) {
-      this.finish();
-      this.id = `${this.track.title}\u0000${this.track.artist}`;
-    }
-    const d = this.lastT === null ? 0 : now - this.lastT;
-    // Only time that passes while playing counts, not seeks.
-    if (d > 0 && d < 1.5) this.listened += d;
+    const step = listenStep(this.lastT, now);
+    if (step.restart) this.finish();
+    this.listened += step.add;
     this.lastT = now;
     if (!this.play && countsAsPlay(this.listened, songLength())) {
       this.play = { t: Date.now(), title: this.track.title, artist: this.track.artist, art: this.track.art, s: Math.round(this.listened) };

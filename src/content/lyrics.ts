@@ -29,7 +29,8 @@ export class LyricsStore {
   }
 
   setTrack(t: Track | null): void {
-    if (t?.key === this.track?.key) return;
+    // Not the track key: it includes the art, which the bar fills in a moment after the title.
+    if (t?.title === this.track?.title && t?.artist === this.track?.artist) return;
     this.track = t;
     this.load();
   }

@@ -51,6 +51,8 @@ test('cleanTitle strips music-video noise but keeps meaningful brackets', () => 
   assert.equal(cleanTitle('Anti-Hero', 'Taylor Swift'), 'Anti-Hero');
   assert.equal(cleanTitle('Love - Hate', 'Someone Else'), 'Love - Hate');
   assert.equal(cleanTitle('Queen – Bohemian Rhapsody (Official Video Remastered)', 'Queen Official'), 'Bohemian Rhapsody');
+  assert.equal(cleanTitle('Princess - Live', 'Prince'), 'Princess - Live');
+  assert.equal(cleanTitle("Drake's Song - Remix", 'Drake'), "Drake's Song - Remix");
 });
 
 test('primaryArtist takes the first credited artist', () => {
@@ -73,20 +75,26 @@ const rec = (o: Partial<LrclibRecord>): LrclibRecord => ({
 test('pickLyrics prefers synced lyrics whose length matches', () => {
   const far = rec({ duration: 260, syncedLyrics: '[00:01.00]wrong' });
   const near = rec({ duration: 201.5, syncedLyrics: '[00:01.00]right' });
-  const got = pickLyrics([far, near], 200);
+  const got = pickLyrics([far, near], 200, 'Artist');
   assert.deepEqual(got, { kind: 'synced', lines: [{ time: 1, text: 'right' }] });
 });
 
 test('pickLyrics falls back to plain words when no timing fits', () => {
-  const got = pickLyrics([rec({ duration: 260, syncedLyrics: '[00:01.00]x', plainLyrics: 'x' })], 200);
+  const got = pickLyrics([rec({ duration: 260, syncedLyrics: '[00:01.00]x', plainLyrics: 'x' })], 200, 'Artist');
   assert.deepEqual(got, { kind: 'plain', text: 'x' });
 });
 
+test('pickLyrics ignores plain words from another artist at another length', () => {
+  const other = rec({ artistName: 'Michael Bublé', duration: 260, plainLyrics: 'wrong song' });
+  assert.deepEqual(pickLyrics([other], 200, 'Artist'), { kind: 'none' });
+  assert.deepEqual(pickLyrics([rec({ artistName: 'Artist & Friend', duration: 260, plainLyrics: 'ok' })], 200, 'Artist'), { kind: 'plain', text: 'ok' });
+});
+
 test('pickLyrics reports instrumentals and misses', () => {
-  assert.deepEqual(pickLyrics([rec({ instrumental: true })], 200), { kind: 'instrumental' });
-  assert.deepEqual(pickLyrics([], 200), { kind: 'none' });
+  assert.deepEqual(pickLyrics([rec({ instrumental: true })], 200, 'Artist'), { kind: 'instrumental' });
+  assert.deepEqual(pickLyrics([], 200, 'Artist'), { kind: 'none' });
   // Unknown duration accepts any length.
-  assert.equal(pickLyrics([rec({ duration: 999, syncedLyrics: '[00:01.00]a' })], 0).kind, 'synced');
+  assert.equal(pickLyrics([rec({ duration: 999, syncedLyrics: '[00:01.00]a' })], 0, 'Artist').kind, 'synced');
 });
 
 test('parseRecords drops junk and keeps known fields', () => {

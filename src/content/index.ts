@@ -71,7 +71,7 @@ function applyPalette(): void {
 function publishNow(): void {
   void chrome.storage.local
     .set({ [NOW_KEY]: { title: track?.title ?? '', artist: track?.artist ?? '', art: track?.art ?? null, palette } })
-    .catch(() => undefined);
+    .catch((err: unknown) => console.warn('Frost: could not share what is playing with the popup', err));
 }
 
 /* ---- Backdrop: two layers that cross-fade between covers ---- */
@@ -111,10 +111,10 @@ async function loadSeeds(art: string | null): Promise<void> {
   let s = seedCache.get(url);
   if (!s) {
     try {
-      const res = (await chrome.runtime.sendMessage({ type: 'frost:seeds', url })) as { seeds?: Seeds } | undefined;
+      const res = (await chrome.runtime.sendMessage({ type: MSG.seeds, url })) as { seeds?: Seeds } | undefined;
       s = res?.seeds;
-    } catch {
-      s = undefined;
+    } catch (err: unknown) {
+      console.warn('Frost: could not read the cover colours', err);
     }
     if (!s) return;
     seedCache.set(url, s);
@@ -206,7 +206,8 @@ function maybeNotify(t: Track | null): void {
   const key = `${t.title}\u0000${t.artist}`;
   if (key === lastNotified) return;
   lastNotified = key;
-  if (!document.hidden && document.hasFocus()) return;
+  // The mini player takes focus from the page while YouTube Music is still in front of you.
+  if (mini.isOpen || (!document.hidden && document.hasFocus())) return;
   chrome.runtime
     .sendMessage({ type: MSG.notify, notice: { title: t.title, artist: t.artist, art: artAtSize(t.art, 160) } })
     .catch((err: unknown) => console.warn('Frost: could not send the song notification', err));
@@ -269,7 +270,10 @@ function watchLyricsTab(): void {
 /* ---- Boot ---- */
 
 async function boot(): Promise<void> {
-  settings = await loadSettings().catch(() => ({ ...DEFAULTS }));
+  settings = await loadSettings().catch((err: unknown) => {
+    console.warn('Frost: could not load settings, using defaults', err);
+    return { ...DEFAULTS };
+  });
   applyClasses();
   applyPalette();
 

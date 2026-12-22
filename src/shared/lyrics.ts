@@ -81,12 +81,16 @@ export function cleanTitle(title: string, artist = ''): string {
   let t = title.replace(NOISE, '').trim();
   const dash = /^(.+?)\s+[-–—]\s+(.+)$/.exec(t);
   if (dash && artist) {
-    const before = dash[1].toLowerCase();
-    const who = primaryArtist(artist).toLowerCase();
-    // Either way round: channels are often "Queen Official" while titles say "Queen - …".
-    if (before.includes(who) || who.includes(before)) t = dash[2];
+    if (sameArtist(dash[1], primaryArtist(artist))) t = dash[2];
   }
   return t.replace(/\s+/g, ' ').trim() || title.trim();
+}
+
+/** Whole-word prefix either way round: channels are often "Queen Official" while titles say "Queen - …", but "Prince" ≠ "Princess". */
+export function sameArtist(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
 }
 
 /** "A, B & C" or "A feat. B" → "A". */
@@ -116,8 +120,8 @@ export function parseRecords(json: unknown): LrclibRecord[] {
   return out;
 }
 
-/** The best lyrics among search results for a song of `duration` seconds (0 = unknown). */
-export function pickLyrics(records: readonly LrclibRecord[], duration: number): Lyrics {
+/** The best lyrics among search results for a song of `duration` seconds (0 = unknown) by `artist`. */
+export function pickLyrics(records: readonly LrclibRecord[], duration: number, artist: string): Lyrics {
   const fits = (r: LrclibRecord) => !duration || !r.duration || Math.abs(r.duration - duration) <= DURATION_TOLERANCE;
   const gap = (r: LrclibRecord) => (duration && r.duration ? Math.abs(r.duration - duration) : 0);
   const near = records.filter(fits).sort((a, b) => gap(a) - gap(b));
@@ -126,8 +130,9 @@ export function pickLyrics(records: readonly LrclibRecord[], duration: number): 
     const lines = parseLrc(synced.syncedLyrics!);
     if (lines.some((l) => l.text)) return { kind: 'synced', lines };
   }
-  // Untimed words are safe to show even when the length doesn't match (a video with an intro, say).
-  const plain = near.find((r) => r.plainLyrics) ?? records.find((r) => r.plainLyrics);
+  // Untimed words are safe to show at another length (a video with an intro, say), but only by the same artist.
+  const lead = primaryArtist(artist);
+  const plain = near.find((r) => r.plainLyrics) ?? records.find((r) => r.plainLyrics && sameArtist(primaryArtist(r.artistName), lead));
   if (plain) return { kind: 'plain', text: plain.plainLyrics! };
   if (near.some((r) => r.instrumental)) return { kind: 'instrumental' };
   return { kind: 'none' };
