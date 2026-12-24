@@ -2752,7 +2752,7 @@ class SungLine {
         const ms = length * 1000;
         const rise = Math.min(0.3, 450 / ms);
         const fall = Math.max(0.6, 1 - 500 / ms);
-        this.time.add(this.el, { opacity: [0, 1, 0.75, 0], offset: [0, rise, fall, 1] }, 0, ms, 'linear', '::before');
+        this.time.add(this.el, [{ opacity: 0 }, { opacity: 1, offset: rise }, { opacity: 0.75, offset: fall }, { opacity: 0 }], 0, ms, 'linear', '::before');
         if (swell > 0.05)
             this.time.add(this.el, { scale: ['1', String(1 + 0.07 * swell), '1'] }, 0, ms, 'cubic-bezier(0.4, 0, 0.3, 1)');
     }
