@@ -55,7 +55,7 @@ export function runSkip(button: Element): void {
   move(c, { transform: [at(15.6, 1), at(23, 0)], opacity: [1, 0] });
 }
 
-/** A heart given: it jumps, a ring runs out of it, and sparks fly in the song's colours. Taken back, it only sighs. */
+/** A heart given: it jumps, a ring runs out of it, and sparks fly. Taken back, it only sighs. */
 export function runHeart(button: HTMLElement, liked: boolean): void {
   if (calm()) return;
   const heart = button.querySelector('.frost-glyph');

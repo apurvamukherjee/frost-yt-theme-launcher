@@ -1145,6 +1145,25 @@ html.frost-type-editorial .frost-ly-line {
 .frost-ly-tool.is-value {
   min-width: 62px;
 }
+/* In the Room they're as flat as the other buttons there, on a plate that keeps them clear of the words. */
+#frost-room :is(.frost-ly-tool, .frost-ly-nudge) {
+  color: var(--frost-key, #fff);
+  background: var(--frost-key-face, #000);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+#frost-room .frost-ly-tool:not(:disabled):hover {
+  background: var(--frost-key-face, #000);
+  box-shadow: inset 0 0 0 1.5px var(--frost-key, #fff);
+}
+#frost-room .frost-ly-tool[aria-pressed='true'] {
+  color: var(--frost-key-face, #000);
+  background: var(--frost-key, #fff);
+}
+#frost-room .frost-ly-tool:focus-visible {
+  outline-color: var(--frost-key, #fff);
+}
 
 /* ---------- Optional tidy-ups ---------- */
 
@@ -1218,7 +1237,7 @@ html.frost-glass-regular #frost-room {
   color: inherit;
 }
 #frost-room :focus-visible {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--frost-key, #fff);
   outline-offset: 3px;
 }
 #frost-room:focus,
@@ -1253,10 +1272,6 @@ html.frost-glass-regular #frost-room {
 .frost-key.is-round {
   width: 36px;
   height: 36px;
-  background: var(--frost-mat-raised);
-  -webkit-backdrop-filter: var(--frost-filter);
-  backdrop-filter: var(--frost-filter);
-  box-shadow: var(--frost-edge);
 }
 .frost-key.is-round > svg {
   width: 18px;
@@ -1401,7 +1416,8 @@ html.frost-glass-regular #frost-room {
   bottom: calc(var(--frost-deck-h) + 40px);
   z-index: 3;
   width: min(1040px, calc(100vw - 64px));
-  height: var(--frost-line-h);
+  /* As --frost-line-h outside lyrics mode, and unchanged in it: the last line is still leaving then. */
+  height: 92px;
   transform: translateX(-50%);
   display: grid;
   align-items: center;
@@ -1450,8 +1466,7 @@ html.frost-type-editorial .frost-room-line {
   align-items: center;
   gap: 6px 30px;
   border-radius: 36px;
-  /* A breath of the song's colour along the top edge, as glass picks up what's above it. */
-  background: radial-gradient(75% 150% at 50% -75%, color-mix(in srgb, var(--frost-accent) 34%, transparent), transparent 72%), var(--frost-deck-mat, var(--frost-mat));
+  background: var(--frost-deck-mat, var(--frost-mat));
   -webkit-backdrop-filter: var(--frost-filter);
   backdrop-filter: var(--frost-filter);
   box-shadow: var(--frost-edge), inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent), 0 44px 90px -40px rgba(0, 0, 0, 0.85), 0 14px 34px -20px rgba(0, 0, 0, 0.55);
@@ -1808,7 +1823,7 @@ html.frost-type-editorial .frost-deck-title {
   background: color-mix(in srgb, var(--frost-text) 9%, transparent);
 }
 #frost-room .frost-room-rows button:focus-visible {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--frost-key, #fff);
   outline-offset: -2px;
 }
 .frost-room-rows img {
@@ -2203,7 +2218,7 @@ html:not(.frost-on) .frost-loop-marks {
   font: 600 12.5px/1 var(--frost-voice, -apple-system, sans-serif);
   color: var(--frost-text, #fff);
   background: color-mix(in srgb, var(--frost-text, #fff) 11%, transparent);
-  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--frost-text, #fff) 12%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--frost-text, #fff) 14%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-text, #fff) 14%, transparent);
 }
 .frost-keys-close,
 .frost-keys-edit {
@@ -2228,14 +2243,16 @@ html:not(.frost-on) .frost-loop-marks {
 .frost-keys-edit {
   margin-top: 10px;
   font-weight: 650;
-  color: var(--frost-accent, #9db4ff);
+  color: var(--frost-key, #fff);
+  text-decoration: underline color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 4px;
 }
 .frost-keys-edit:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 .frost-keys-close:focus-visible,
 .frost-keys-edit:focus-visible {
-  outline: 2px solid var(--frost-accent, #9db4ff);
+  outline: 2px solid var(--frost-key, #fff);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,11 +1,13 @@
 import { artAtSize, formatSpan, formatTime } from '../shared/art.ts';
 import type { Covers } from '../shared/settings.ts';
+import { spring } from '../shared/spring.ts';
 import { Backdrop } from './backdrop.ts';
 import { Deck, type DeckKey } from './deck.ts';
 import { cssUrl, h, holdFocus, icon, ICONS, isTypingTarget } from './dom.ts';
 import { LiveLine } from './live-line.ts';
 import { LyricsView, type LyricsStore, type SaveReadings } from './lyrics.ts';
 import type { Practice } from './practice.ts';
+import { calm } from './sung-line.ts';
 import { isPlaying, like, likeState, media, playEntry, press, readQueue, readTrack, seek, type QueueEntry, type Track } from './track.ts';
 import { Visualizer } from './visualizer.ts';
 
@@ -18,6 +20,8 @@ const QUEUE_ROWS = 40;
 const QUICK_SPEEDS = [1, 1.25, 1.5, 0.75];
 /** A song change this soon after Previous is taken to be going back. */
 const BACK_MS = 2500;
+/** The cover on its way between its place among the others and its place beside the words. */
+const CARRY = spring(120, 19);
 
 interface Slot {
   key: string;
@@ -56,6 +60,7 @@ export class Room {
   private release: (() => void) | null = null;
   private wentBack = -Infinity;
   private idleTimer = 0;
+  private carried: Animation | null = null;
   private wake: WakeLockSentinel | null = null;
   private wakeAsked = false;
   /** True from open() until close(). The is-open class trails it by a frame for the fade-in. */
@@ -137,12 +142,26 @@ export class Room {
     this.deck.setPressed('lyrics', this.lyricsMode);
     this.syncLine();
     if (!this.root) return;
+    const turned = this.root.classList.contains('is-lyrics') !== this.lyricsMode;
+    const from = turned && this.isOpen ? this.els.flow.getBoundingClientRect() : null;
     this.root.classList.toggle('is-lyrics', this.lyricsMode);
     if (this.lyricsMode) {
       this.lyricsView ??= new LyricsView(this.lyrics, this.saveReadings);
       if (!this.lyricsView.el.isConnected) this.els.stage.append(this.lyricsView.el);
     }
     if (this.isOpen) this.renderFlow();
+    if (from) this.carry(from);
+  }
+
+  /** The cover is already in its new place; this draws it travelling there from `from`, with the words coming in beside it. */
+  private carry(from: DOMRect): void {
+    this.carried?.cancel();
+    const to = this.els.flow.getBoundingClientRect();
+    if (calm() || !from.width || !to.width) return;
+    const x = from.left + from.width / 2 - (to.left + to.width / 2);
+    const y = from.top + from.height / 2 - (to.top + to.height / 2);
+    this.carried = this.els.flow.animate({ translate: [`${x}px ${y}px`, '0 0'], scale: [String(from.width / to.width), '1'] }, { duration: CARRY.ms, easing: CARRY.easing });
+    if (this.lyricsMode) this.lyricsView?.el.animate({ opacity: [0, 1], translate: ['48px 0', '0 0'] }, { duration: CARRY.ms, easing: CARRY.easing, delay: 90, fill: 'backwards' });
   }
 
   private setQueueShown(on: boolean): void {

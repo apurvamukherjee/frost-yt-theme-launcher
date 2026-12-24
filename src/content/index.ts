@@ -151,7 +151,9 @@ function applyPalette(): void {
   const mode = resolveMode(settings.appearance, systemDark.matches);
   root.classList.toggle('frost-light', settings.enabled && mode === 'light');
   palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent, mode) : staticPalette(theme, settings.accent, mode);
-  const vars = paletteToCss(palette);
+  // The Listening Room's and mini player's buttons are black and white in every theme.
+  const [key, face] = mode === 'light' ? ['#000', '#fff'] : ['#fff', '#000'];
+  const vars = { ...paletteToCss(palette), '--frost-key': key, '--frost-key-face': face };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   mini.paint(vars);
   publishNow();
