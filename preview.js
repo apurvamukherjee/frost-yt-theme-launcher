@@ -4,6 +4,10 @@
   css.textContent = '#guide-content ytmusic-guide-section-renderer:nth-of-type(n+2), ytmusic-settings-button, #right-content yt-img-shadow, ytmusic-carousel-shelf-basic-header-renderer .strapline { visibility: hidden !important }';
   document.head.append(css);
   window.__errs = [];
+  // The page swaps animate() for a stand-in of its own; the real extension runs apart from the page and keeps Chrome's.
+  const clean0 = document.createElement('iframe'); clean0.hidden = true; document.body.append(clean0);
+  Element.prototype.animate = clean0.contentWindow.Element.prototype.animate;
+  window.__native = /native code/.test(Function.prototype.toString.call(Element.prototype.animate));
   addEventListener('error', (e) => __errs.push(e.message));
   addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason)));
   const t = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}]`;
