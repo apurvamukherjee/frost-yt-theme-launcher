@@ -20,6 +20,7 @@
   addEventListener('error', (e) => __errs.push(e.message));
   addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason)));
 
+  const t = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}]`;
   // Placeholder lines, written for this check: [second, in Hindi script, in English letters]. ~ holds the last word that long.
   const verse = [[0, 'ये बस नमूने के शब्द हैं', 'Ye bas namoone ke shabd hain'], [3.2, 'एक एक करके रोशन होते हैं', 'Ek ek karke roshan hote hain'], [6.4, 'और जब आवाज़ रुके ~2.4', 'Aur jab awaaz ruke'],
     [11.2, 'तो पंक्ति भी थम जाए (थम जाए)', 'To pankti bhi tham jaaye (tham jaaye)'], [15.2, 'यहाँ कोई गीत नहीं है', 'Yahan koi geet nahi hai'], [18.4, 'बस दिखाना है कि शब्द कैसे चलते हैं', 'Bas dikhana hai ki shabd kaise chalte hain'],
