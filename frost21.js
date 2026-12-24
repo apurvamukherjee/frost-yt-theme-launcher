@@ -1087,7 +1087,7 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   function whole(versions) {
     const pure = versions.filter((v) => !versions.some((o) => translates(v, o)));
     const size = pure.map((v) => v.tokens.length).sort((a, b) => a - b)[pure.length >> 1];
-    return pure.filter((v) => v.tokens.length < size * 1.5 && v.tokens.length > size * 0.6);
+    return pure.filter((v) => v.tokens.length < size * 1.5 && v.tokens.length > size * 0.7);
   }
   function bestTimed(whole2) {
     const [closest] = whole2;
