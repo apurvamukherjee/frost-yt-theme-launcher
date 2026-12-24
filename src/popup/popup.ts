@@ -1,9 +1,10 @@
 import { arrowKeys, cssUrl, h, icon, ICONS } from '../content/dom.ts';
 import { artAtSize, formatTime } from '../shared/art.ts';
 import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
+import { formatSpeed, parseSpeed } from '../shared/practice.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
 import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
-import { ACCENTS, isLightPalette, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
+import { ACCENTS, chosenTheme, isLightPalette, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const isMac = /Mac/i.test(navigator.platform);
@@ -22,20 +23,35 @@ const mode = (): Mode => resolveMode(settings.appearance, systemDark.matches);
 function paletteFor(id: Settings['theme'], accent: AccentId): Palette {
   // The tab's last Cover palette was painted in its mode; only reuse it if that still matches.
   if (id === 'cover' && now?.palette && isLightPalette(now.palette) === (mode() === 'light')) return now.palette;
-  return staticPalette(themeById(id), accent, mode());
+  return staticPalette(chosenTheme(id, settings.custom), accent, mode());
 }
 
 /** The popup wears the colours YouTube Music is wearing right now. */
 const currentPalette = () => paletteFor(settings.theme, settings.accent);
 
+/** Chrome sync takes about two writes a second at most, and a slider asks for far more. */
+const SAVE_EVERY_MS = 500;
+let saving = 0;
+let savedAt = 0;
 
-async function update(patch: Partial<Settings>): Promise<void> {
-  settings = { ...settings, ...patch };
-  render();
-  await saveSettings(settings);
+function save(): void {
+  window.clearTimeout(saving);
+  saving = 0;
+  savedAt = performance.now();
+  saveSettings(settings).catch((err: unknown) => console.warn('Frost: could not save the settings', err));
 }
 
-const SEGMENTS: Record<'appearance' | 'glass' | 'covers' | 'type', [string, string][]> = {
+function update(patch: Partial<Settings>): void {
+  settings = { ...settings, ...patch };
+  render();
+  const wait = SAVE_EVERY_MS - (performance.now() - savedAt);
+  if (wait <= 0) save();
+  else saving ||= window.setTimeout(save, wait);
+}
+// Closing the popup mid-wait mustn't lose the last change.
+window.addEventListener('pagehide', () => saving && save());
+
+const SEGMENTS: Record<'appearance' | 'glass' | 'covers' | 'type' | 'lyricsSize', [string, string][]> = {
   appearance: [
     ['dark', 'Dark'],
     ['light', 'Light'],
@@ -56,7 +72,15 @@ const SEGMENTS: Record<'appearance' | 'glass' | 'covers' | 'type', [string, stri
     ['editorial', 'Editorial'],
     ['youtube', 'YouTube'],
   ],
+  lyricsSize: [
+    ['small', 'Small'],
+    ['medium', 'Medium'],
+    ['large', 'Large'],
+  ],
 };
+
+/** Settings that are on or off. */
+type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
 function radio(group: HTMLElement, value: string, checked: boolean, label: string, onPick: () => void, ...kids: Node[]) {
   const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(checked), 'aria-label': label, 'data-value': value }, ...kids);
@@ -77,38 +101,73 @@ function build(): void {
     );
     preview.dataset.theme = t.id;
     if (t.id === 'cover' && now?.art) preview.style.setProperty('--t-art', cssUrl(artAtSize(now.art, 120)));
-    radio(themes, t.id, false, t.name, () => void update({ theme: t.id }), preview, h('span', { class: 'tile-name' }, t.name));
+    radio(themes, t.id, false, t.name, () => update({ theme: t.id }), preview, h('span', { class: 'tile-name' }, t.name));
   }
   arrowKeys(themes);
 
   const accents = $('accents');
-  radio(accents, 'theme', false, 'Theme default', () => void update({ accent: 'theme' }), h('span', { class: 'dot dot-theme' }));
+  radio(accents, 'theme', false, 'Theme default', () => update({ accent: 'theme' }), h('span', { class: 'dot dot-theme' }));
   for (const [id, hex] of Object.entries(ACCENTS)) {
     const dot = h('span', { class: 'dot' });
     dot.style.background = hex;
-    radio(accents, id, false, id[0].toUpperCase() + id.slice(1), () => void update({ accent: id as AccentId }), dot);
+    radio(accents, id, false, id[0].toUpperCase() + id.slice(1), () => update({ accent: id as AccentId }), dot);
   }
   arrowKeys(accents);
 
   for (const seg of document.querySelectorAll<HTMLElement>('.seg[data-key]')) {
     const key = seg.dataset.key as keyof typeof SEGMENTS;
-    for (const [value, label] of SEGMENTS[key]) radio(seg, value, false, label, () => void update({ [key]: value } as Partial<Settings>), document.createTextNode(label));
+    for (const [value, label] of SEGMENTS[key]) radio(seg, value, false, label, () => update({ [key]: value } as Partial<Settings>), document.createTextNode(label));
     arrowKeys(seg);
   }
 
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const key = input.dataset.key as 'backdrop' | 'motion' | 'hideUpsell' | 'lyrics' | 'visualizer' | 'notify' | 'replay';
-    input.addEventListener('change', () => void update({ [key]: input.checked }));
+    const key = input.dataset.key as Switch;
+    input.addEventListener('change', () => update({ [key]: input.checked }));
   }
-  $<HTMLInputElement>('enabled').addEventListener('change', (e) => void update({ enabled: (e.target as HTMLInputElement).checked }));
+  $<HTMLInputElement>('enabled').addEventListener('change', (e) => update({ enabled: (e.target as HTMLInputElement).checked }));
   const strength = $<HTMLInputElement>('strength');
-  strength.addEventListener('input', () => void update({ backdropStrength: Number(strength.value) }));
-  $('room').addEventListener('click', () => void openRoom());
-  $('room-key').textContent = keys('⌥⇧L', 'Alt+Shift+L');
-  $('mini-note').textContent = `Mini player: press ${keys('⌥⇧M', 'Alt+Shift+M')} on YouTube Music, or use its button in the dock.`;
+  strength.addEventListener('input', () => update({ backdropStrength: Number(strength.value) }));
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[data-custom]')) {
+    input.addEventListener('input', () => update({ custom: { ...settings.custom, [input.dataset.custom!]: Number(input.value) } }));
+  }
+  buildTabs();
+  for (const [id, face] of [
+    ['room', ICONS.room],
+    ['replay', ICONS.replay],
+    ['commands', ICONS.search],
+  ] as const)
+    document.querySelector(`#${id} .tile-icon`)!.append(icon(face));
+  $('room').addEventListener('click', () => void openInTab(MSG.room));
+  $('commands').addEventListener('click', () => void openInTab(MSG.commands));
   $('replay').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('replay.html') }));
   $('keys-edit').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
   buildPlayer();
+}
+
+const TABS = ['look', 'listen', 'keys'] as const;
+const TAB_KEY = 'frost:popup-tab';
+
+/** The settings in three short lists instead of one long one. The popup opens where you left it. */
+function buildTabs(): void {
+  const show = (id: (typeof TABS)[number], focus = false) => {
+    for (const t of TABS) {
+      const tab = $(`tab-${t}`);
+      tab.setAttribute('aria-selected', String(t === id));
+      tab.tabIndex = t === id ? 0 : -1;
+      $(`panel-${t}`).hidden = t !== id;
+    }
+    if (focus) $(`tab-${id}`).focus();
+    localStorage.setItem(TAB_KEY, id);
+  };
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  $('tabs').addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const i = TABS.findIndex((t) => $(`tab-${t}`) === document.activeElement);
+    if (!step || i < 0) return;
+    e.preventDefault();
+    show(TABS[(i + step + TABS.length) % TABS.length], true);
+  });
+  show(TABS.find((t) => t === localStorage.getItem(TAB_KEY)) ?? 'look');
 }
 
 /** Theme tiles show each theme in the current mode. */
@@ -137,19 +196,20 @@ function render(): void {
   };
   pick('#themes', settings.theme);
   pick('#accents', settings.accent);
-  pick('.seg[data-key="appearance"]', settings.appearance);
-  pick('.seg[data-key="glass"]', settings.glass);
-  pick('.seg[data-key="covers"]', settings.covers);
-  pick('.seg[data-key="type"]', settings.type);
+  for (const key of Object.keys(SEGMENTS) as (keyof typeof SEGMENTS)[]) pick(`.seg[data-key="${key}"]`, settings[key]);
   $('theme-blurb').textContent = themeById(settings.theme).blurb;
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    input.checked = Boolean(settings[input.dataset.key as keyof Settings]);
+    input.checked = settings[input.dataset.key as Switch];
   }
+  $('custom').hidden = settings.theme !== 'custom';
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[data-custom]')) {
+    input.value = String(settings.custom[input.dataset.custom as keyof Settings['custom']]);
+  }
+  $('c-depth').style.setProperty('--hue', String(settings.custom.hue));
   $<HTMLInputElement>('strength').value = String(settings.backdropStrength);
   $('strength-row').hidden = !settings.backdrop;
   $<HTMLInputElement>('strength').disabled = !settings.enabled;
   $('controls').toggleAttribute('inert', !settings.enabled);
-  $<HTMLButtonElement>('room').disabled = !settings.enabled;
 }
 
 function renderNow(): void {
@@ -166,18 +226,19 @@ function renderNow(): void {
   }
 }
 
-async function openRoom(): Promise<void> {
+/** Bring YouTube Music forward with something of Frost's open in it. */
+async function openInTab(type: string): Promise<void> {
   const note = $('room-note');
   const tab = await findPlayerTab();
   if (!tab?.id) {
-    note.textContent = 'Opening YouTube Music. Start a song, then open the room again.';
+    note.textContent = 'Opening YouTube Music. Start a song, then try again.';
     await chrome.tabs.create({ url: YTM });
     return;
   }
   await chrome.tabs.update(tab.id, { active: true });
   if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
   try {
-    await chrome.tabs.sendMessage(tab.id, { type: MSG.room });
+    await chrome.tabs.sendMessage(tab.id, { type });
     window.close();
   } catch (err: unknown) {
     console.warn('Frost: the YouTube Music tab did not answer', err);
@@ -188,6 +249,7 @@ async function openRoom(): Promise<void> {
 /* ---- Remote control for the YouTube Music tab ---- */
 
 const SLEEP_LABELS: Record<string, string> = { off: 'Off', 15: '15m', 30: '30m', 45: '45m', 60: '1h', track: 'Song' };
+const QUICK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 let tabId: number | undefined;
 let scrubbing = false;
 let lastArt: string | null = null;
@@ -220,6 +282,13 @@ function buildPlayer(): void {
     b.title = label;
   }
   arrowKeys(group);
+
+  $('speed-icon').append(icon(ICONS.speed));
+  const speeds = $('speed');
+  for (const rate of QUICK_SPEEDS) {
+    radio(speeds, String(rate), rate === 1, rate === 1 ? 'Normal speed' : `${formatSpeed(rate)} speed`, () => void send({ do: 'speed', to: rate }), document.createTextNode(formatSpeed(rate)));
+  }
+  arrowKeys(speeds);
 }
 
 async function send(control: Control): Promise<void> {
@@ -300,6 +369,16 @@ function renderPlayer(p: PlayerState): void {
   $('t-total').textContent = formatTime(p.duration);
 
   renderSleep(p.sleep, p.sleepLeft);
+  renderSpeed(parseSpeed(p.speed) ?? 1);
+}
+
+function renderSpeed(rate: number): void {
+  for (const b of $('speed').querySelectorAll<HTMLElement>('[role="radio"]')) {
+    const on = b.dataset.value === String(rate);
+    b.setAttribute('aria-checked', String(on));
+    // The page can be at a speed this row doesn't offer; keep one button reachable by Tab even then.
+    b.tabIndex = on || (!QUICK_SPEEDS.includes(rate) && b.dataset.value === '1') ? 0 : -1;
+  }
 }
 
 function renderSleep(s: SleepState, left: number | null): void {
@@ -331,10 +410,15 @@ async function renderShortcuts(): Promise<void> {
         c.shortcut ? h('kbd', { class: 'key' }, c.shortcut) : h('span', { class: 'unset' }, 'Not set'),
       ),
     );
-  list.replaceChildren(
-    ...rows,
-    h('div', { class: 'row' }, h('span', { class: 'row-label' }, 'Listening Room'), h('kbd', { class: 'key' }, keys('⌥⇧L', 'Alt+Shift+L'))),
-    h('div', { class: 'row' }, h('span', { class: 'row-label' }, 'Mini player'), h('kbd', { class: 'key' }, keys('⌥⇧M', 'Alt+Shift+M'))),
+  list.replaceChildren(...rows);
+  $('page-keys').replaceChildren(
+    ...[
+      ['Command bar', keys('⌘K', 'Ctrl+K')],
+      ['Listening Room', keys('⌥⇧L', 'Alt+Shift+L')],
+      ['Mini player', keys('⌥⇧M', 'Alt+Shift+M')],
+      ['Repeat a section: start, end, stop', keys('⌥⇧R', 'Alt+Shift+R')],
+      ['Slower, faster', keys('⌥⇧, and ⌥⇧.', 'Alt+Shift+, and .')],
+    ].map(([what, key]) => h('div', { class: 'row' }, h('span', { class: 'row-label' }, what), h('kbd', { class: 'key' }, key))),
   );
 }
 
