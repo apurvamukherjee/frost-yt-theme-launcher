@@ -1,4 +1,25 @@
 (() => {
+  document.querySelectorAll('#frost-backdrop,#frost-caption,#frost-peek,#frost-room,.frost-dock-btn,.frost-sleep-chip').forEach((e) => e.remove());
+  const css = document.createElement('style');
+  css.textContent = '#guide-content ytmusic-guide-section-renderer:nth-of-type(n+2), ytmusic-settings-button, #right-content yt-img-shadow, ytmusic-carousel-shelf-basic-header-renderer .strapline { visibility: hidden !important }';
+  document.head.append(css);
+  window.__errs = [];
+  addEventListener('error', (e) => __errs.push(e.message));
+  addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason)));
+  const t = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}]`;
+  const words = [[4, 'Placeholder words, a line made up for testing'], [8, 'Every row here was written by hand'], [12, 'None of them belong to any song'], [16, ''], [25, 'They light up one after another'], [29, 'And the ones around them fade'],
+    [33, 'शाम ढली तो रंग उड़े'], [37, 'छत पर बैठे हम और तुम'], [41, 'चाय की प्याली, ठंडी हवा'], [45, 'बातों में ही रात हो गई'], [49, 'The end of the placeholder words']];
+  const real = window.fetch;
+  window.fetch = function (u, ...a) {
+    const s = typeof u === 'string' ? u : u?.url || String(u);
+    if (!s.startsWith('https://lrclib.net')) return real.call(this, u, ...a);
+    const p = new URL(s).searchParams;
+    return Promise.resolve(new Response(JSON.stringify([{ trackName: p.get('track_name') || '', artistName: p.get('artist_name') || '', duration: 0, instrumental: false, plainLyrics: null, syncedLyrics: words.map(([s, w]) => t(s) + w).join('\n') }])));
+  };
+  const mute = document.querySelector('ytmusic-player-bar .volume');
+  if (mute?.title === 'Mute') mute.click();
+})();
+(() => {
 const listeners = [], stores = { sync: {}, local: {} }, changed = [];
 const area = (n) => ({ async get(k) { const s = stores[n]; const ks = k == null ? Object.keys(s) : [].concat(k); return structuredClone(Object.fromEntries(ks.filter((x) => x in s).map((x) => [x, s[x]]))); },
   async set(o) { const ch = {}; for (const [k, v] of Object.entries(structuredClone(o))) { ch[k] = { oldValue: stores[n][k], newValue: v }; stores[n][k] = v; } setTimeout(() => changed.forEach((f) => f(ch, n))); }, async remove(k) { delete stores[n][k]; } });
