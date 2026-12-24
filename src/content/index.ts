@@ -1,34 +1,110 @@
 import { artAtSize } from '../shared/art.ts';
 import type { Seeds } from '../shared/color.ts';
 import { MSG, parseControl, type Control, type PlayerState } from '../shared/player.ts';
-import { DEFAULTS, loadSettings, NOW_KEY, sanitize, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
+import { formatSpeed, stepSpeed } from '../shared/practice.ts';
+import { DEFAULTS, loadSettings, NOW_KEY, sanitize, saveSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
+import { parseGlobals } from '../shared/shortcuts.ts';
 import { formatLeft } from '../shared/sleep.ts';
-import { coverPalette, paletteToCss, resolveMode, staticPalette, themeById, type Palette } from '../shared/themes.ts';
+import { chosenTheme, coverPalette, paletteToCss, resolveMode, staticPalette, themeById, type Palette } from '../shared/themes.ts';
+import { Backdrop } from './backdrop.ts';
+import { CommandBar } from './command-bar.ts';
+import { altShift, buildCommands, isMac, searchFor } from './commands.ts';
 import { Caption, watchPeek } from './dock-extras.ts';
-import { cssUrl, h, icon, ICONS, isTypingTarget } from './dom.ts';
-import { LyricsStore, LyricsView } from './lyrics.ts';
+import { h, icon, ICONS, isTypingTarget } from './dom.ts';
+import { Hud } from './hud.ts';
+import { LyricsStore, LyricsView, type Readings } from './lyrics.ts';
 import { MiniPlayer } from './mini.ts';
+import { Practice } from './practice.ts';
 import { Recorder } from './replay.ts';
 import { Room } from './room.ts';
+import { ShortcutSheet } from './shortcut-sheet.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
-import { isPlaying, like, likeState, media, press, seek, songLength, watchTrack, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, press, readQueue, readTrack, seek, songLength, watchBar, type Track } from './track.ts';
 
 const root = document.documentElement;
 const tilt = new Tilt();
+const hud = new Hud();
+const backdrop = new Backdrop({ id: 'frost-backdrop' });
 const lyrics = new LyricsStore();
-const room = new Room(lyrics);
+const practice = new Practice(() => room.practiceState());
+const saveReadings = (r: Readings) => change({ ...r });
+const shortcuts = new ShortcutSheet(
+  async () => parseGlobals(((await tell({ type: MSG.keys }, 'list the shortcuts')) as { keys?: unknown } | undefined)?.keys),
+  () => void tell({ type: MSG.editKeys }, 'open the shortcut settings'),
+);
+const room = new Room(lyrics, saveReadings, practice, () => shortcuts.open());
 const mini = new MiniPlayer(lyrics);
 const sleep = new SleepTimer(() => renderSleepChip());
 const recorder = new Recorder();
-const caption = new Caption(lyrics, () => (room.isOpen ? room.setLyricsMode(true) : room.open('lyrics')));
+const openRoom = (mode?: 'lyrics') => (mode && room.isOpen ? room.setLyricsMode(true) : room.open(mode));
+const caption = new Caption(lyrics, () => openRoom('lyrics'));
+const commands = new CommandBar(
+  () =>
+    buildCommands({
+      settings,
+      track,
+      hud,
+      speed: practice.speed,
+      looping: practice.loop.a !== null,
+      sleeping: sleep.state.mode !== 'off',
+      change,
+      openRoom,
+      toggleMini: MiniPlayer.supported ? toggleMini : null,
+      openShortcuts: () => shortcuts.open(),
+      openReplay: () => void tell({ type: MSG.replay }, 'open Replay'),
+      setSpeed,
+      markLoop,
+      setSleep: (c) => {
+        sleep.set(c);
+        hud.show(c === 'off' ? 'Sleep timer off' : c === 'track' ? 'Sleeping when this song ends' : `Sleeping in ${c} minutes`, { icon: ICONS.moon });
+      },
+    }),
+  searchFor,
+);
 
 let settings: Settings = { ...DEFAULTS };
 let track: Track | null = null;
 let seeds: Seeds | null = null;
 let palette: Palette = staticPalette(themeById('nocturne'), 'theme');
 
-const CLASS_PREFIXES = ['frost-glass-', 'frost-covers-', 'frost-type-', 'frost-theme-'];
+const CLASS_PREFIXES = ['frost-glass-', 'frost-covers-', 'frost-type-', 'frost-theme-', 'frost-ly-size-'];
+
+/** Change settings from the page. The popup and other tabs hear about it through storage, as this one does. */
+function change(patch: Partial<Settings>): void {
+  settings = sanitize({ ...settings, ...patch });
+  applySettings();
+  saveSettings(settings).catch((err: unknown) => {
+    if (!retired()) console.warn('Frost: could not save the setting', err);
+  });
+}
+
+/* ---- Talking to the rest of the extension ---- */
+
+let warnedRetired = false;
+/**
+ * True once Chrome has updated or reloaded Frost under this page. The page keeps the old script, which
+ * can still style things but can't save, fetch lyrics or read colours, so ask for a reload, once.
+ */
+function retired(): boolean {
+  if (chrome.runtime?.id) return false;
+  if (!warnedRetired) {
+    warnedRetired = true;
+    hud.show('Frost was updated. Reload to use the new version.', { icon: ICONS.reload, action: { label: 'Reload', run: () => location.reload() } });
+  }
+  return true;
+}
+
+/** Send a message to the worker; undefined, with a note in the console, when it can't answer. */
+async function tell(message: Record<string, unknown>, doing: string): Promise<unknown> {
+  if (retired()) return undefined;
+  try {
+    return (await chrome.runtime.sendMessage(message)) as unknown;
+  } catch (err: unknown) {
+    if (!retired()) console.warn(`Frost: could not ${doing}`, err);
+    return undefined;
+  }
+}
 
 function applyClasses(): void {
   const s = settings;
@@ -39,7 +115,7 @@ function applyClasses(): void {
   root.classList.toggle('frost-motion', s.enabled && s.motion);
   root.classList.toggle('frost-hide-upsell', s.enabled && s.hideUpsell);
   if (s.enabled) {
-    root.classList.add(`frost-glass-${s.glass}`, `frost-covers-${s.covers}`, `frost-type-${s.type}`, `frost-theme-${s.theme}`);
+    root.classList.add(`frost-glass-${s.glass}`, `frost-covers-${s.covers}`, `frost-type-${s.type}`, `frost-theme-${s.theme}`, `frost-ly-size-${s.lyricsSize}`);
   }
   root.style.setProperty('--frost-bd-strength', (0.15 + (s.backdropStrength / 100) * 0.7).toFixed(2));
   root.classList.toggle('frost-lyrics-on', s.enabled && s.lyrics);
@@ -47,59 +123,47 @@ function applyClasses(): void {
   room.setCovers(s.covers);
   room.setLyricsEnabled(s.enabled && s.lyrics);
   room.setVisualizer(s.enabled && s.visualizer);
-  caption.setEnabled(s.enabled && s.lyrics);
+  caption.setEnabled(s.enabled && s.lyrics && s.caption);
   recorder.setEnabled(s.enabled && s.replay);
   lyrics.setEnabled(s.enabled && s.lyrics);
-  if (!s.enabled && mini.isOpen) mini.close();
+  if (s.romanize !== lyrics.readings.romanize || s.translate !== lyrics.readings.translate) lyrics.setReadings({ romanize: s.romanize, translate: s.translate });
+  if (!s.enabled) {
+    if (mini.isOpen) mini.close();
+    if (room.isOpen) room.close();
+    if (commands.isOpen) commands.close();
+    if (shortcuts.isOpen) shortcuts.close();
+    if (practice.speed !== 1) practice.setSpeed(1);
+    if (practice.loop.a !== null) practice.clearLoop();
+  }
   syncLyricsTab();
+}
+
+function applySettings(): void {
+  applyClasses();
+  applyPalette();
 }
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 systemDark.addEventListener('change', () => settings.appearance === 'auto' && applyPalette());
 
 function applyPalette(): void {
-  const theme = themeById(settings.theme);
+  const theme = chosenTheme(settings.theme, settings.custom);
   const mode = resolveMode(settings.appearance, systemDark.matches);
   root.classList.toggle('frost-light', settings.enabled && mode === 'light');
   palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent, mode) : staticPalette(theme, settings.accent, mode);
-  const vars = paletteToCss(palette);
+  // The Listening Room's and mini player's buttons are black and white in every theme.
+  const [key, face] = mode === 'light' ? ['#000', '#fff'] : ['#fff', '#000'];
+  const vars = { ...paletteToCss(palette), '--frost-key': key, '--frost-key-face': face };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   mini.paint(vars);
   publishNow();
 }
 
 function publishNow(): void {
+  if (retired()) return;
   void chrome.storage.local
     .set({ [NOW_KEY]: { title: track?.title ?? '', artist: track?.artist ?? '', art: track?.art ?? null, palette } })
     .catch((err: unknown) => console.warn('Frost: could not share what is playing with the popup', err));
-}
-
-/* ---- Backdrop: two layers that cross-fade between covers ---- */
-
-const backdrop = h('div', { id: 'frost-backdrop', 'aria-hidden': 'true' }, h('div', { class: 'frost-bd-layer' }), h('div', { class: 'frost-bd-layer' }));
-let shownLayer = 0;
-let backdropArt: string | null = null;
-
-function setBackdrop(art: string | null): void {
-  if (art === backdropArt) return;
-  backdropArt = art;
-  const layers = backdrop.querySelectorAll<HTMLElement>('.frost-bd-layer');
-  const next = layers[1 - shownLayer];
-  const prev = layers[shownLayer];
-  if (!art) {
-    prev.classList.remove('is-shown');
-    return;
-  }
-  const url = artAtSize(art, 226);
-  const img = new Image();
-  img.onload = img.onerror = () => {
-    if (backdropArt !== art) return;
-    next.style.backgroundImage = cssUrl(url);
-    next.classList.add('is-shown');
-    prev.classList.remove('is-shown');
-    shownLayer = 1 - shownLayer;
-  };
-  img.src = url;
 }
 
 /* ---- Cover colours, worked out by the service worker (it can read cross-origin pixels) ---- */
@@ -110,12 +174,7 @@ async function loadSeeds(art: string | null): Promise<void> {
   const url = artAtSize(art, 120);
   let s = seedCache.get(url);
   if (!s) {
-    try {
-      const res = (await chrome.runtime.sendMessage({ type: MSG.seeds, url })) as { seeds?: Seeds } | undefined;
-      s = res?.seeds;
-    } catch (err: unknown) {
-      console.warn('Frost: could not read the cover colours', err);
-    }
+    s = ((await tell({ type: MSG.seeds, url }, 'read the cover colours')) as { seeds?: Seeds } | undefined)?.seeds;
     if (!s) return;
     seedCache.set(url, s);
     if (seedCache.size > 60) seedCache.delete(seedCache.keys().next().value!);
@@ -127,7 +186,7 @@ async function loadSeeds(art: string | null): Promise<void> {
 
 /* ---- Frost's buttons in the player bar ---- */
 
-const sleepChip = h('button', { class: 'frost-sleep-chip', type: 'button', hidden: true }, icon(ICONS.moon), h('span'));
+const sleepChip = h('button', { class: 'frost-chip', type: 'button', hidden: true }, icon(ICONS.moon), h('span'));
 sleepChip.addEventListener('click', (e) => {
   e.stopPropagation();
   sleep.set('off');
@@ -159,11 +218,26 @@ function ensureDockButtons(): void {
   const host = document.querySelector('ytmusic-player-bar .right-controls-buttons');
   if (!host || host.querySelector('.frost-room-btn')) return;
   host.append(
+    practice.loopChip,
+    practice.speedChip,
     sleepChip,
-    dockButton('frost-lyrics-btn', 'Lyrics', ICONS.lyrics, () => (room.isOpen ? room.setLyricsMode(true) : room.open('lyrics'))),
-    ...(MiniPlayer.supported ? [dockButton('frost-mini-btn', 'Mini player (⌥⇧M)', ICONS.mini, () => toggleMini())] : []),
-    dockButton('frost-room-btn', 'Listening Room (⌥⇧L)', ICONS.room, () => room.toggle()),
+    dockButton('frost-lyrics-btn', 'Lyrics', ICONS.lyrics, () => openRoom('lyrics')),
+    ...(MiniPlayer.supported ? [dockButton('frost-mini-btn', `Mini player (${altShift('M')})`, ICONS.mini, () => toggleMini())] : []),
+    dockButton('frost-room-btn', `Listening Room (${altShift('L')})`, ICONS.room, () => room.toggle()),
   );
+  document.querySelector('ytmusic-player-bar')?.append(practice.marks);
+}
+
+function setSpeed(rate: number): void {
+  practice.setSpeed(rate);
+  hud.show(rate === 1 ? 'Normal speed' : `Speed ${formatSpeed(rate)}`, { icon: ICONS.speed });
+}
+
+function markLoop(): void {
+  if (!track || track.ad) return;
+  practice.mark();
+  const { a, b } = practice.loop;
+  hud.show(a === null ? 'Section off' : b === null ? `Section starts here. Press ${altShift('R')} at its end.` : 'Repeating this section', { icon: ICONS.loop });
 }
 
 function toggleMini(): void {
@@ -188,12 +262,9 @@ function syncLyricsTab(): void {
     tabView?.el.remove();
     return;
   }
-  tabView ??= new LyricsView(lyrics);
+  tabView ??= new LyricsView(lyrics, saveReadings);
   tab.classList.add('frost-lyrics-host');
-  if (tabView.el.parentElement !== tab) {
-    tab.prepend(tabView.el);
-    requestAnimationFrame(() => tabView?.refresh());
-  }
+  if (tabView.el.parentElement !== tab) tab.prepend(tabView.el);
 }
 lyrics.subscribe(() => syncLyricsTab());
 
@@ -202,15 +273,13 @@ lyrics.subscribe(() => syncLyricsTab());
 let lastNotified = '';
 function maybeNotify(t: Track | null): void {
   // Wait for the cover: the bar shows the title a moment before its art.
-  if (!settings.enabled || !settings.notify || !t?.title || !t.art) return;
+  if (!settings.enabled || !settings.notify || !t?.title || !t.art || t.ad) return;
   const key = `${t.title}\u0000${t.artist}`;
   if (key === lastNotified) return;
   lastNotified = key;
   // The mini player takes focus from the page while YouTube Music is still in front of you.
   if (mini.isOpen || (!document.hidden && document.hasFocus())) return;
-  chrome.runtime
-    .sendMessage({ type: MSG.notify, notice: { title: t.title, artist: t.artist, art: artAtSize(t.art, 160) } })
-    .catch((err: unknown) => console.warn('Frost: could not send the song notification', err));
+  void tell({ type: MSG.notify, notice: { title: t.title, artist: t.artist, art: artAtSize(t.art, 160) } }, 'send the song notification');
 }
 
 /* ---- Remote control: the popup and keyboard shortcuts ---- */
@@ -225,8 +294,12 @@ function run(c: Control): void {
       return press('next');
     case 'like':
       return like();
+    case 'loop':
+      return markLoop();
     case 'seek':
       return seek(c.to);
+    case 'speed':
+      return setSpeed(c.to);
     case 'sleep':
       return sleep.set(c.choice);
   }
@@ -242,6 +315,7 @@ function playerState(): PlayerState {
     time: m?.currentTime ?? 0,
     duration: songLength(),
     liked: track ? likeState() : null,
+    speed: practice.speed,
     sleep: sleep.state,
     sleepLeft: sleep.left(),
   };
@@ -267,6 +341,83 @@ function watchLyricsTab(): void {
   new MutationObserver(() => syncLyricsTab()).observe(tab, { attributes: true, attributeFilter: ['page-type'] });
 }
 
+/* ---- The song changes, and everything that follows ---- */
+
+let shownKey: string | null | undefined;
+function onBar(): void {
+  ensureDockButtons();
+  syncLyricsTab();
+  room.likeState();
+  const t = readTrack();
+  const key = t?.key ?? null;
+  if (key === shownKey) return;
+  shownKey = key;
+  track = t;
+  backdrop.set(t?.art ?? null);
+  practice.setTrack(t ? `${t.title}\u0000${t.artist}` : '');
+  room.update(t);
+  mini.update(t);
+  lyrics.setTrack(t);
+  maybeNotify(t);
+  recorder.setTrack(t);
+  void loadSeeds(t?.art ?? null);
+  publishNow();
+  warmNextCover();
+}
+
+/** Fetch the next song's cover ahead of time, so its picture and colours are ready when it starts. */
+function warmNextCover(): void {
+  window.setTimeout(() => {
+    const { items, current } = readQueue();
+    const art = current >= 0 ? items[current + 1]?.art : null;
+    if (!art) return;
+    new Image().src = artAtSize(art, 226);
+    if (settings.theme === 'cover' && !seedCache.has(artAtSize(art, 120))) void loadSeeds(art);
+  }, 4000);
+}
+
+/* ---- Keys ---- */
+
+function onKey(e: KeyboardEvent): void {
+  lastKey = performance.now();
+  if (!settings.enabled) return;
+  const take = () => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  // ⌘K works from anywhere, the search box included, as it does in other apps.
+  if ((isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') {
+    take();
+    return commands.toggle();
+  }
+  if (isTypingTarget(e.target) || !e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return;
+  const keys: Record<string, () => void> = {
+    KeyR: markLoop,
+    Comma: () => setSpeed(stepSpeed(practice.speed, -1)),
+    Period: () => setSpeed(stepSpeed(practice.speed, 1)),
+    ...(MiniPlayer.supported ? { KeyM: toggleMini } : {}),
+  };
+  if (!keys[e.code]) return;
+  take();
+  keys[e.code]();
+}
+
+let lastKey = -Infinity;
+/** YouTube Music's - and = keys change the volume without showing it; say what it is now. */
+function watchVolume(): void {
+  document.addEventListener(
+    'volumechange',
+    () => {
+      const m = media();
+      // Only when a key did it: the fade of the sleep timer and a song loading change the volume too.
+      if (!m || !settings.enabled || performance.now() - lastKey > 300) return;
+      const level = m.muted ? 0 : m.volume;
+      hud.show(m.muted ? 'Muted' : `Volume ${Math.round(level * 100)}%`, { icon: ICONS.volume, level });
+    },
+    true,
+  );
+}
+
 /* ---- Boot ---- */
 
 async function boot(): Promise<void> {
@@ -274,21 +425,24 @@ async function boot(): Promise<void> {
     console.warn('Frost: could not load settings, using defaults', err);
     return { ...DEFAULTS };
   });
-  applyClasses();
-  applyPalette();
+  applySettings();
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync' || !changes[SETTINGS_KEY]) return;
-    settings = sanitize(changes[SETTINGS_KEY].newValue);
-    applyClasses();
-    applyPalette();
-    if (!settings.enabled && room.isOpen) room.close();
+    const next = sanitize(changes[SETTINGS_KEY].newValue);
+    // A change made on this page comes back here too, already applied.
+    if (JSON.stringify(next) === JSON.stringify(settings)) return;
+    settings = next;
+    applySettings();
   });
 
   chrome.runtime.onMessage.addListener((msg: { type?: string; control?: unknown }, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
     if (msg?.type === MSG.room) {
       if (settings.enabled) room.toggle();
+      reply({ ok: settings.enabled });
+    } else if (msg?.type === MSG.commands) {
+      if (settings.enabled) commands.open();
       reply({ ok: settings.enabled });
     } else if (msg?.type === MSG.state) {
       reply(playerState());
@@ -301,40 +455,17 @@ async function boot(): Promise<void> {
     }
   });
 
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      if (!settings.enabled || isTypingTarget(e.target)) return;
-      if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyM' && MiniPlayer.supported) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleMini();
-      }
-    },
-    true,
-  );
+  document.addEventListener('keydown', onKey, true);
+  watchVolume();
 
   const start = () => {
-    document.body.prepend(backdrop);
+    document.body.prepend(backdrop.el);
     document.body.append(caption.el);
     watchPeek(() => settings.enabled);
     watchPage();
-    watchTrack((t) => {
-      track = t;
-      setBackdrop(t?.art ?? null);
-      room.update(t);
-      mini.update(t);
-      lyrics.setTrack(t);
-      maybeNotify(t);
-      recorder.setTrack(t);
-      void loadSeeds(t?.art ?? null);
-      publishNow();
-    });
-    window.setInterval(() => {
-      ensureDockButtons();
-      syncLyricsTab();
-    }, 1500);
-    ensureDockButtons();
+    watchBar(onBar);
+    for (const e of ['play', 'pause', 'emptied']) document.addEventListener(e, () => root.classList.toggle('frost-playing', isPlaying()), true);
+    root.classList.toggle('frost-playing', isPlaying());
     watchLyricsTab();
   };
   if (document.body) start();

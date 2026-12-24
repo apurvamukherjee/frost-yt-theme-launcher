@@ -32,7 +32,7 @@ export class Recorder {
 
   private tick(): void {
     const m = media();
-    if (!this.enabled || !this.track?.title || !m || !isPlaying()) {
+    if (!this.enabled || !this.track?.title || this.track.ad || !m || !isPlaying()) {
       this.lastT = null;
       return;
     }

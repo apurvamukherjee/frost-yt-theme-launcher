@@ -38,6 +38,10 @@
           <button id="next" class="icon-btn" type="button" aria-label="Next" title="Next"></button>
         </div>
         <div class="sleep">
+          <span class="sleep-label" id="l-speed"><span id="speed-icon" aria-hidden="true"></span>Speed</span>
+          <div id="speed" class="seg seg-sleep" role="radiogroup" aria-labelledby="l-speed"></div>
+        </div>
+        <div class="sleep">
           <span class="sleep-label" id="l-sleep"><span id="sleep-icon" aria-hidden="true"></span>Sleep</span>
           <div id="sleep" class="seg seg-sleep" role="radiogroup" aria-labelledby="l-sleep"></div>
         </div>
@@ -51,75 +55,119 @@
     </header>
 
     <main id="controls">
-      <section aria-labelledby="h-theme">
-        <h2 id="h-theme">Theme</h2>
-        <div id="themes" class="themes" role="radiogroup" aria-labelledby="h-theme"></div>
-        <p id="theme-blurb" class="hint"></p>
-      </section>
+      <div id="tabs" class="tabs" role="tablist" aria-label="Settings">
+        <button type="button" role="tab" id="tab-look" aria-controls="panel-look">Look</button>
+        <button type="button" role="tab" id="tab-listen" aria-controls="panel-listen">Listening</button>
+        <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys">Shortcuts</button>
+      </div>
 
-      <section aria-labelledby="h-accent">
-        <h2 id="h-accent">Accent</h2>
-        <div id="accents" class="accents" role="radiogroup" aria-labelledby="h-accent"></div>
-      </section>
-
-      <section aria-labelledby="h-look">
-        <h2 id="h-look">Look</h2>
-        <div class="group">
-          <div class="row"><span class="row-label" id="l-appearance">Appearance</span><div class="seg" data-key="appearance" role="radiogroup" aria-labelledby="l-appearance"></div></div>
-          <div class="row"><span class="row-label" id="l-glass">Glass</span><div class="seg" data-key="glass" role="radiogroup" aria-labelledby="l-glass"></div></div>
-          <div class="row"><span class="row-label" id="l-covers">Covers</span><div class="seg" data-key="covers" role="radiogroup" aria-labelledby="l-covers"></div></div>
-          <div class="row"><span class="row-label" id="l-type">Type</span><div class="seg" data-key="type" role="radiogroup" aria-labelledby="l-type"></div></div>
-        </div>
-      </section>
-
-      <section aria-labelledby="h-extras">
-        <h2 id="h-extras">Extras</h2>
-        <div class="group">
-          <label class="row">
-            <span class="row-label">Album backdrop<small>Blurred cover behind the app</small></span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="backdrop" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-          <div class="row row-slider" id="strength-row">
-            <label for="strength" class="row-label">Backdrop strength</label>
-            <input id="strength" type="range" min="0" max="100" step="5" />
+      <div id="panel-look" class="panel" role="tabpanel" aria-labelledby="tab-look">
+        <section aria-labelledby="h-theme">
+          <h2 id="h-theme">Theme</h2>
+          <div id="themes" class="themes" role="radiogroup" aria-labelledby="h-theme"></div>
+          <p id="theme-blurb" class="hint"></p>
+          <div id="custom" class="group custom" hidden>
+            <div class="row row-slider"><label for="c-hue" class="row-label">Background</label><input id="c-hue" class="hue" type="range" min="0" max="359" data-custom="hue" /></div>
+            <div class="row row-slider"><label for="c-depth" class="row-label">Depth of colour</label><input id="c-depth" class="depth" type="range" min="0" max="100" data-custom="depth" /></div>
+            <div class="row row-slider"><label for="c-accent" class="row-label">Accent</label><input id="c-accent" class="hue" type="range" min="0" max="359" data-custom="accent" /></div>
           </div>
-          <label class="row">
-            <span class="row-label">Smooth motion<small>Gentle fades as pages load</small></span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="motion" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="row-label">Synced lyrics<small>Looks up each song's title and artist on LRCLIB</small></span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="lyrics" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="row-label">Visualizer<small>Bars in the Listening Room; routes the audio through Frost</small></span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="visualizer" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="row-label">Song notifications<small>When YouTube Music is in the background</small></span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="notify" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="row-label">Listening history<small>Kept only in this browser, for Replay</small></span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="replay" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="row-label">Hide upgrade prompts</span>
-            <span class="switch"><input type="checkbox" role="switch" data-key="hideUpsell" /><span class="knob" aria-hidden="true"></span></span>
-          </label>
-        </div>
-      </section>
+        </section>
 
-      <button id="room" class="room" type="button">Open Listening Room<kbd id="room-key">⌥⇧L</kbd></button>
-      <p id="room-note" class="hint center" role="status"></p>
-      <p id="mini-note" class="hint center"></p>
-      <button id="replay" class="room quiet-btn" type="button">Your Replay: top songs and minutes</button>
+        <section aria-labelledby="h-accent">
+          <h2 id="h-accent">Accent</h2>
+          <div id="accents" class="accents" role="radiogroup" aria-labelledby="h-accent"></div>
+        </section>
 
-      <section aria-labelledby="h-keys">
-        <h2 id="h-keys">Shortcuts</h2>
-        <div id="shortcuts" class="group"></div>
-        <button id="keys-edit" class="link" type="button">Change shortcuts…</button>
-      </section>
+        <section aria-labelledby="h-look">
+          <h2 id="h-look">Finish</h2>
+          <div class="group">
+            <div class="row"><span class="row-label" id="l-appearance">Appearance</span><div class="seg" data-key="appearance" role="radiogroup" aria-labelledby="l-appearance"></div></div>
+            <div class="row"><span class="row-label" id="l-glass">Glass</span><div class="seg" data-key="glass" role="radiogroup" aria-labelledby="l-glass"></div></div>
+            <div class="row"><span class="row-label" id="l-covers">Covers</span><div class="seg" data-key="covers" role="radiogroup" aria-labelledby="l-covers"></div></div>
+            <div class="row"><span class="row-label" id="l-type">Type</span><div class="seg" data-key="type" role="radiogroup" aria-labelledby="l-type"></div></div>
+          </div>
+          <div class="group">
+            <label class="row">
+              <span class="row-label">Album backdrop<small>Blurred cover behind the app</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="backdrop" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <div class="row row-slider" id="strength-row">
+              <label for="strength" class="row-label">Backdrop strength</label>
+              <input id="strength" type="range" min="0" max="100" step="5" />
+            </div>
+            <label class="row">
+              <span class="row-label">Smooth motion<small>Gentle fades, and a backdrop that drifts</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="motion" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <label class="row">
+              <span class="row-label">Hide upgrade prompts</span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="hideUpsell" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <div id="panel-listen" class="panel" role="tabpanel" aria-labelledby="tab-listen" hidden>
+        <section class="launch" aria-label="Open">
+          <button id="room" class="tile" type="button"><span class="tile-icon" aria-hidden="true"></span>Listening Room</button>
+          <button id="replay" class="tile" type="button"><span class="tile-icon" aria-hidden="true"></span>Your Replay</button>
+          <button id="commands" class="tile" type="button"><span class="tile-icon" aria-hidden="true"></span>Command bar</button>
+        </section>
+        <p id="room-note" class="hint center" role="status"></p>
+
+        <section aria-labelledby="h-lyrics">
+          <h2 id="h-lyrics">Lyrics</h2>
+          <div class="group">
+            <label class="row">
+              <span class="row-label">Synced lyrics<small>Looks up each song's title and artist on LRCLIB</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="lyrics" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <div class="row"><span class="row-label" id="l-lyricsSize">Size</span><div class="seg" data-key="lyricsSize" role="radiogroup" aria-labelledby="l-lyricsSize"></div></div>
+            <label class="row">
+              <span class="row-label">Line above the dock</span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="caption" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <label class="row">
+              <span class="row-label">Latin letters<small>For Hindi, Bengali, Tamil, Korean and more</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="romanize" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <label class="row">
+              <span class="row-label">Translation<small>By Chrome, on this computer</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="translate" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-extras">
+          <h2 id="h-extras">Extras</h2>
+          <div class="group">
+            <label class="row">
+              <span class="row-label">Listening history<small>Kept only in this browser, for Replay</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="replay" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <label class="row">
+              <span class="row-label">Song notifications<small>When YouTube Music is in the background</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="notify" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+            <label class="row">
+              <span class="row-label">Visualizer<small>Bars in the Listening Room; routes the audio through Frost</small></span>
+              <span class="switch"><input type="checkbox" role="switch" data-key="visualizer" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <div id="panel-keys" class="panel" role="tabpanel" aria-labelledby="tab-keys" hidden>
+        <section aria-labelledby="h-page-keys">
+          <h2 id="h-page-keys">On the YouTube Music page</h2>
+          <div id="page-keys" class="group"></div>
+        </section>
+        <section aria-labelledby="h-keys">
+          <h2 id="h-keys">From anywhere</h2>
+          <div id="shortcuts" class="group"></div>
+          <button id="keys-edit" class="link" type="button">Change these…</button>
+        </section>
+      </div>
     </main>
     <script src="popup.js"></script>
   </body>

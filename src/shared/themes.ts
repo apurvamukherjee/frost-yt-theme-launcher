@@ -1,6 +1,6 @@
 import { clamp, fromHex, hslToRgb, pushToContrast, rgbToHsl, rgba, toHex, type HSL, type RGB, type Seeds } from './color.ts';
 
-export type ThemeId = 'cover' | 'macos' | 'nocturne' | 'ember' | 'tidepool' | 'aurora';
+export type ThemeId = 'cover' | 'macos' | 'nocturne' | 'ember' | 'tidepool' | 'aurora' | 'onyx' | 'custom';
 /** Light or dark, as painted. */
 export type Mode = 'dark' | 'light';
 /** The setting: a fixed mode, or 'auto' to follow the system. */
@@ -88,7 +88,44 @@ export const THEMES: readonly ThemeDef[] = [
     accent: '#d7a6ff',
     ink: { h: 285, s: 0.14 },
   },
+  {
+    id: 'onyx',
+    name: 'Onyx',
+    blurb: 'True black, easy on an OLED screen, with a silver accent',
+    bg: { h: 0, s: 0, l: 0 },
+    accent: '#d6d8de',
+    ink: { h: 220, s: 0.04 },
+  },
+  {
+    // The colours come from the listener's own; see customTheme().
+    id: 'custom',
+    name: 'Yours',
+    blurb: 'Your own colours. Text stays readable whatever you pick',
+    bg: { h: 262, s: 0.3, l: 0.075 },
+    accent: '#ffb38a',
+    ink: { h: 262, s: 0.12 },
+  },
 ];
+
+/** The colours behind the "Yours" theme. Hues and strength only: lightness is Frost's, so text always reads. */
+export interface CustomColors {
+  /** Background hue, 0-359. */
+  hue: number;
+  /** How coloured the background is, 0 (grey) to 100. */
+  depth: number;
+  /** Accent hue, 0-359. */
+  accent: number;
+}
+
+export const DEFAULT_CUSTOM: Readonly<CustomColors> = { hue: 262, depth: 60, accent: 21 };
+
+function customTheme(c: CustomColors): ThemeDef {
+  const s = (c.depth / 100) * 0.55;
+  return { ...themeById('custom'), bg: { h: c.hue, s, l: 0.08 }, accent: toHex(hslToRgb({ h: c.accent, s: 0.9, l: 0.76 })), ink: { h: c.hue, s: s * 0.4 } };
+}
+
+/** The theme a listener has chosen, with their own colours filled in. */
+export const chosenTheme = (id: ThemeId, custom: CustomColors): ThemeDef => (id === 'custom' ? customTheme(custom) : themeById(id));
 
 /** macOS accent colours, dark-appearance values. */
 export const ACCENTS: Readonly<Record<Exclude<AccentId, 'theme'>, string>> = {
@@ -126,8 +163,8 @@ function build(dark: HSL, accentRgb: RGB, ink: { h: number; s: number }, mode: M
     surface: toHex(hslToRgb({ ...bg, l: surfaceL })),
     raised: toHex(hslToRgb({ ...bg, l: raisedL })),
     text: light ? rgba(inkRgb(0.08), 0.9) : rgba(inkRgb(0.97), 0.92),
-    text2: light ? rgba(inkRgb(0.14), 0.62) : rgba(inkRgb(0.9), 0.6),
-    text3: light ? rgba(inkRgb(0.18), 0.4) : rgba(inkRgb(0.85), 0.32),
+    text2: light ? rgba(inkRgb(0.14), 0.68) : rgba(inkRgb(0.9), 0.66),
+    text3: light ? rgba(inkRgb(0.18), 0.56) : rgba(inkRgb(0.85), 0.47),
     sep: light ? rgba(inkRgb(0.12), 0.12) : rgba(inkRgb(0.9), 0.1),
     accent: toHex(accent),
     onAccent,

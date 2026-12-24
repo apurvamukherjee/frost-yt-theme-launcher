@@ -1,9 +1,11 @@
+import { parseSpeed } from './practice.ts';
 import { parseSleepChoice, type SleepChoice, type SleepState } from './sleep.ts';
 
 /** What the popup and shortcuts can ask the YouTube Music tab to do. */
 export type Control =
-  | { do: 'toggle' | 'prev' | 'next' | 'like' }
+  | { do: 'toggle' | 'prev' | 'next' | 'like' | 'loop' }
   | { do: 'seek'; to: number }
+  | { do: 'speed'; to: number }
   | { do: 'sleep'; choice: SleepChoice };
 
 /** The YouTube Music tab's player, as the popup shows it. */
@@ -16,6 +18,8 @@ export interface PlayerState {
   duration: number;
   /** null when the song can't be liked (nothing loaded, or the button isn't there). */
   liked: boolean | null;
+  /** 1 is normal. */
+  speed: number;
   sleep: SleepState;
   /** Milliseconds until the sleep timer stops the music, or null. */
   sleepLeft: number | null;
@@ -26,8 +30,12 @@ export const MSG = {
   state: 'frost:state',
   lyrics: 'frost:lyrics',
   room: 'frost:room',
+  commands: 'frost:commands',
+  replay: 'frost:replay',
   seeds: 'frost:seeds',
   notify: 'frost:notify',
+  keys: 'frost:keys',
+  editKeys: 'frost:edit-keys',
 } as const;
 
 /** A new song, for the system notification. */
@@ -57,9 +65,14 @@ export function parseControl(v: unknown): Control | null {
     case 'prev':
     case 'next':
     case 'like':
+    case 'loop':
       return { do: o.do };
     case 'seek':
       return typeof o.to === 'number' && Number.isFinite(o.to) && o.to >= 0 ? { do: 'seek', to: o.to } : null;
+    case 'speed': {
+      const to = parseSpeed(o.to);
+      return to === null ? null : { do: 'speed', to };
+    }
     case 'sleep': {
       const choice = parseSleepChoice(o.choice);
       return choice === null ? null : { do: 'sleep', choice };
@@ -75,6 +88,7 @@ export const COMMANDS: Readonly<Record<string, Control>> = {
   'previous-track': { do: 'prev' },
   'next-track': { do: 'next' },
   'like-track': { do: 'like' },
+  'loop-section': { do: 'loop' },
 };
 
 export const YTM = 'https://music.youtube.com/';

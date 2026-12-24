@@ -4,7 +4,7 @@
 
 # Frost for YouTube Music
 
-**Frosted glass, album-art colour, synced lyrics and a floating mini player for music.youtube.com.**
+**Frosted glass, album-art colour, lyrics that move with the voice, a command bar and a Listening Room for music.youtube.com.**
 A Chrome extension that makes YouTube Music feel like a native macOS music app.
 
 by [Apurva](https://github.com/apurvamukherjee)
@@ -15,7 +15,7 @@ by [Apurva](https://github.com/apurvamukherjee)
 
 <br>
 
-![Frost's full-screen player: the cover sits on a blurred copy of itself, with the queue in a glass panel and the floating dock below](docs/screenshots/player.jpg)
+![The Listening Room: a cover flow of the queue, the line being sung under it with its words lighting up, and a glass control panel](docs/screenshots/listening-room.jpg)
 
 ## Why Frost
 
@@ -33,11 +33,13 @@ The player bar lifts off the bottom edge into a rounded glass dock. It has a sol
 
 ### A full-screen player that matches the song
 
+![Frost's full-screen player: the cover sits on a blurred copy of itself, with lyrics in a glass panel and the floating dock below](docs/screenshots/player.jpg)
+
 The now-playing page sits on a blurred copy of the album art. The cover gets soft corners and a glow in its own colour, the Song and Video switch becomes a segmented control, and Up next, Lyrics and Related share one glass card with large, easy-to-read lyrics.
 
-### Six themes, dark or light
+### Eight themes, dark or light
 
-![The six themes side by side: Cover, macOS Dark, Nocturne, Ember, Tidepool and Aurora](docs/screenshots/themes.jpg)
+![Six of the themes side by side: Cover, macOS Dark, Nocturne, Ember, Tidepool and Aurora](docs/screenshots/themes.jpg)
 
 | Theme | What it looks like |
 | --- | --- |
@@ -47,8 +49,12 @@ The now-playing page sits on a blurred copy of the album art. The cover gets sof
 | **Ember** | Oxblood and amber, like a valve amp warming up |
 | **Tidepool** | Deep teal with sea-glass highlights |
 | **Aurora** | Plum dusk with a violet glow |
+| **Onyx** | True black, for OLED screens and dark rooms |
+| **Yours** | Your own background and accent, picked with three sliders. Text stays readable whatever you choose |
 
 Every theme comes in dark and light, or **Auto** to follow your Mac's appearance, and can take one of the eight macOS accent colours instead of its own.
+
+![The Listening Room in light mode beside an album page in Onyx](docs/screenshots/light-and-onyx.jpg)
 
 ### 3D covers
 
@@ -58,22 +64,54 @@ Album and playlist cards tilt toward your pointer with a light glare. Choose Fla
 
 ### The Listening Room
 
-![The Listening Room: a cover flow of the queue with the current song in front and a glass control panel below](docs/screenshots/listening-room.jpg)
+A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song and the line being sung under it. Covers glide along as songs change, and the controls fade away when you stop moving the mouse. Open it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac).
 
-A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song. Open it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac).
+![The Listening Room's controls: a solid white play button, the time and the lyric at a point on the seek bar, repeat a section, speed, lyrics, Up next and full screen](docs/screenshots/room-controls.jpg)
+
+The buttons are flat black and white in every theme, white on dark and black on light, and they answer every press with movement: play melts into pause, the skip arrows run along, a like throws sparks, the speed rolls to its new value, and a tool fills in solid while it's on. Hold the pointer over the seek bar to see the time and the words at that point before you go there.
+
+Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Frost has.
+
+![The shortcut list](docs/screenshots/shortcuts.jpg)
 
 | Key | Action |
 | --- | --- |
 | <kbd>Space</kbd> | Play or pause |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous or next track |
-| <kbd>L</kbd> | Lyrics mode: the cover beside synced lyrics |
-
-Turn on **Visualizer** in the settings for bars that move with the music behind the cover, in the song's accent colour. It routes YouTube Music's audio through the browser's Web Audio, so it stays off until you choose it.
+| <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Back or forward 5 seconds |
+| <kbd>L</kbd> | Lyrics mode: the cover beside the whole song's words |
+| <kbd>Q</kbd> | Up next: the queue with its length, click a song to play it |
+| <kbd>F</kbd> | Full screen. The display stays awake while music plays |
+| <kbd>I</kbd> | Every shortcut |
 | <kbd>Esc</kbd> | Close |
 
-### Synced lyrics
+Turn on **Visualizer** in the settings for bars that move with the music behind the cover, in the song's accent colour. It routes YouTube Music's audio through the browser's Web Audio, so it stays off until you choose it.
 
-Lyrics follow the song line by line, in the manner of Apple Music: the line being sung is bright, the rest soften and blur with distance, and clicking a line jumps there. They come from [LRCLIB](https://lrclib.net), a free, open lyrics library, so they work without Premium. They appear in YouTube Music's Lyrics tab when Frost finds them (your own lyrics stay when it doesn't), and in the Listening Room's lyrics mode: press <kbd>L</kbd> there, or use the lyrics button in the dock. Frost only shows lyrics it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words.
+### Command bar
+
+![The command bar over the Explore page: play, next song, like, the Listening Room, lyrics, the mini player, Replay and the songs up next](docs/screenshots/command-bar.jpg)
+
+Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd>) and type a few letters to do anything: jump to a song in the queue, go to one of your playlists, switch theme, change the speed, set the sleep timer, or hand the words to YouTube Music's own search.
+
+### Lyrics that move with the voice
+
+![Lyrics mode in the Listening Room: the word being sung is lighting up from left to right, with a soft light behind the line](docs/screenshots/room-lyrics.jpg)
+
+Many songs in [LRCLIB](https://lrclib.net), the free, open library Frost reads, now have a time for every word. For those, light runs through each word as it's sung, the word lifts with it, and one that's held swells and glows letter by letter. Songs that only have a time for each line light up in one quick wave as the line starts, so Frost never pretends to know which word is being sung. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
+
+You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Frost's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
+
+They work without Premium. Your own lyrics stay in the Lyrics tab when Frost finds none, and it only shows words it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without moving.
+
+Point at the lyrics for three more tools:
+
+- **Aa** shows the words in Latin letters under each line, for Hindi, Marathi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek. It's worked out on your computer, by sound, so an unusual word can come out slightly off. Chinese characters, Arabic, Hebrew and Thai aren't covered.
+- **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it.
+- **− and +** move the lyrics earlier or later when they don't line up. Frost remembers it for that song.
+
+### Learn a part
+
+Press <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> (<kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>) at the start of a section, again at its end, and it repeats until you press it once more. <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>,</kbd> and <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>.</kbd> slow the song down or speed it up, from 0.5× to 2×, without changing its pitch. A small chip in the dock shows either one while it's on. Click it to stop.
 
 ### Mini player
 
@@ -81,7 +119,9 @@ A small window that stays on top of everything else, with the cover, the current
 
 ### Control it from anywhere
 
-- **The toolbar popup** has play, pause, skip, like and a seek bar for the song playing, without switching tabs.
+![Frost's popup in three colours: themes, your own colours, and the listening settings](docs/screenshots/popup.jpg)
+
+- **The toolbar popup** has play, pause, skip, like, speed, a sleep timer and a seek bar for the song playing, without switching tabs.
 - **Keyboard shortcuts** that work even while Chrome is in the background:
 
 | Shortcut (Mac) | Shortcut (Windows, Linux) | Action |
@@ -90,7 +130,7 @@ A small window that stays on top of everything else, with the cover, the current
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>7</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>7</kbd> | Previous track |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>9</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> | Next track |
 
-Like has no key until you give it one. Change any of them at `chrome://extensions/shortcuts` (the popup links there).
+Like and repeat a section have no key here until you give them one. Change any of them at `chrome://extensions/shortcuts` (the popup links there).
 
 ### Song notifications
 
@@ -98,7 +138,11 @@ Turn them on and each new song shows as a system notification with its cover, bu
 
 ### Frost Replay
 
-Your own listening stats for the last 7 or 30 days: minutes, plays, your day streak, top songs and top artists. Open it from the popup. **Download share image** makes a card in your theme's colours with your top artist and songs, ready to post. A song counts once you've heard half of it or four minutes of it (the rule Last.fm uses), and history older than about 13 months is dropped.
+![Frost Replay: minutes, plays and day streak, with charts of minutes a day and when you listen](docs/screenshots/replay.jpg)
+
+Your own listening stats for the last 7 days, 30 days or all time: minutes, how that compares with the week or month before, plays, your day streak, the hours you listen, top songs and top artists. Open it from the popup or the command bar. **Download share image** makes a card in your theme's colours with your top artist and songs, ready to post. A song counts once you've heard half of it or four minutes of it (the rule Last.fm uses), and history older than about 13 months is dropped.
+
+**Back up** saves your history, settings and lyric timings to one file, and **Restore a backup** brings them back, on this computer or another.
 
 ### Sleep timer
 
@@ -106,18 +150,21 @@ From the popup, pause the music in 15, 30, 45 or 60 minutes, or when the song pl
 
 ### Settings
 
-Everything is set from the Frost button in Chrome's toolbar and saved with Chrome sync, so your setup follows you to your other computers.
+Everything is set from the Frost button in Chrome's toolbar, in three tabs: Look, Listening and Shortcuts.
 
-- **Theme and accent:** any of the six themes, with its own accent or a macOS one.
+- **Theme and accent:** any of the eight themes, with its own accent or a macOS one.
 - **Appearance:** Dark, Light or Auto.
 - **Glass:** Regular (blurred and tinted so text stays readable), Clear (lighter, more of the art shows through) or Off.
 - **Covers:** 3D, Flat or Vinyl.
 - **Type:** System (San Francisco on a Mac, Segoe on Windows), Editorial (Fraunces and Figtree) or YouTube's own.
 - **Album backdrop:** on or off, with a strength slider.
-- **Motion:** gentle fades between pages, or none.
+- **Motion:** gentle fades between pages and a backdrop that drifts, or none.
 - **Hide upgrade prompts:** removes the Premium banners and links.
-- **Synced lyrics, Visualizer, Song notifications, Listening history:** each on or off.
+- **Lyrics:** on or off, in three sizes, with Latin letters, a translation, or the sung line above the dock.
+- **Visualizer, Song notifications, Listening history:** each on or off.
 - **Turn Frost off** at any time without removing it.
+
+Frost also follows your system's Reduce motion, Reduce transparency and Increase contrast settings, and everything in it works from the keyboard.
 
 ## Install
 
@@ -128,17 +175,21 @@ Frost isn't on the Chrome Web Store yet, so you load it yourself. It takes about
 3. Click **Load unpacked** and choose the unzipped folder (the one with `manifest.json` in it).
 4. Reload any open YouTube Music tab.
 
-To update, remove the old Frost from `chrome://extensions` and load the new folder the same way. Frost needs Chrome 116 or later.
+To update, unzip the new version over the old one, in the same folder, then press the reload arrow on Frost's card in `chrome://extensions` and reload YouTube Music. Don't remove Frost first: Chrome deletes an extension's data with it, and that includes your settings and Replay history. If you've moved the folder, use **Back up** on the Replay page before you switch.
+
+Frost needs Chrome 116 or later.
 
 ## Privacy
 
-Frost runs only on music.youtube.com and doesn't collect or store anything about you. The one thing it sends anywhere is the title, artist and length of the song playing, to LRCLIB to find its lyrics, and only while Synced lyrics is on.
+Frost runs only on music.youtube.com and doesn't collect or store anything about you. The one thing it sends anywhere is the title, artist and length of the song playing and the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
 
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
 - **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
-- **Lyrics** are looked up on `lrclib.net` with the song's title, artist and length. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent.
+- **Lyrics** are looked up on `lrclib.net` with the song's title, artist and length. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent. The last 200 songs' lyrics are kept on this computer, so a song you play again isn't looked up again.
+- **Latin letters and translation** are worked out on this computer. No lyrics are sent anywhere for them.
 - **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings. Frost asks for `unlimitedStorage` so a year of history doesn't hit Chrome's 10 MB limit; it shows no extra warning when you install.
 - **Notifications** permission is for the optional song notifications; they stay off until you turn them on.
+- **On the page,** one tiny script runs beside YouTube Music's own code. It reads the cover addresses of the songs in your queue, so covers show before you scroll to them, and nothing else.
 - **No analytics, no tracking, no remote code.** The only other permission is `storage`, for settings and history.
 
 ## Build it yourself
@@ -154,14 +205,15 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 
 | Folder | What's in it |
 | --- | --- |
-| `src/content` | The page styling, the Listening Room, synced lyrics, the mini player, the sleep timer and the 3D tilt |
+| `src/content` | The page styling, the Listening Room, synced lyrics, the command bar, the mini player, repeat a section and speed, the sleep timer and the 3D tilt |
 | `src/popup` | The settings popup and its player controls |
-| `src/replay` | The Replay page and its share image |
+| `src/replay` | The Replay page, its charts, backups and share image |
 | `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
-| `src/shared` | Themes, colour maths, settings, lyrics parsing and the messages between the parts |
+| `src/shared` | Themes, colour maths, settings, lyrics parsing and timing, springs, Latin letters and the messages between the parts |
+| `test` | Unit tests, run with Node's own test runner |
 
 ## Credits
 
 Frost is made by [Apurva Mukherjee](https://github.com/apurvamukherjee).
 
-Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. Frost isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners.
+Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. Frost isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners. The lyrics in them are placeholder lines written for the pictures, and the songs in the popup and Replay pictures are made up.

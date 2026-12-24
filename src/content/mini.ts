@@ -1,8 +1,12 @@
-import { artAtSize, formatTime } from '../shared/art.ts';
-import { cssUrl, h, icon, ICONS } from './dom.ts';
-import { currentLines, type LyricsStore } from './lyrics.ts';
+import { artAtSize } from '../shared/art.ts';
+import { cssUrl, h } from './dom.ts';
+import { heartGlyph, playGlyph, runHeart, runPress, runSkip, skipGlyph } from './glyphs.ts';
+import { LiveLine } from './live-line.ts';
+import type { LyricsStore } from './lyrics.ts';
 import miniCss from './mini.css';
-import { isPlaying, like, likeState, media, press, readTrack, seek, songLength, type Track } from './track.ts';
+import motionCss from './motion.css';
+import { SeekBar } from './seek-bar.ts';
+import { isPlaying, like, likeState, press, readTrack, type Track } from './track.ts';
 
 interface DocumentPip {
   requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
@@ -28,22 +32,26 @@ export class MiniPlayer {
     img: HTMLImageElement;
     title: HTMLElement;
     artist: HTMLElement;
-    line: HTMLElement;
     next: HTMLElement;
-    now: HTMLElement;
-    total: HTMLElement;
-    bar: HTMLInputElement;
+    prev: HTMLButtonElement;
     play: HTMLButtonElement;
+    skip: HTMLButtonElement;
     like: HTMLButtonElement;
   } | null = null;
   private vars: Record<string, string> = {};
-  private scrubbing = false;
   private liked: boolean | null | undefined;
-  private readonly onTime = () => this.progress();
-  private readonly onPlay = () => this.playState();
+  private readonly line: LiveLine;
+  private readonly seek: SeekBar;
 
-  constructor(private readonly lyrics: LyricsStore) {
-    lyrics.subscribe(() => this.progress());
+  constructor(lyrics: LyricsStore) {
+    this.line = new LiveLine(lyrics, (now, next) => {
+      this.els?.root.classList.toggle('has-lyric', !!now);
+      if (this.els) this.els.next.textContent = next;
+    });
+    this.line.setOn(false);
+    this.seek = new SeekBar((seconds) => lyrics.wordsAt(seconds));
+    for (const e of ['play', 'pause']) document.addEventListener(e, () => this.playState(), true);
+    document.addEventListener('timeupdate', () => this.likeState(), true);
   }
 
   static get supported(): boolean {
@@ -58,19 +66,18 @@ export class MiniPlayer {
     if (this.win) return this.close();
     const pip = docPip();
     if (!pip) return;
-    const win = await pip.requestWindow({ width: 320, height: 400 });
+    const win = await pip.requestWindow({ width: 320, height: 420 });
     this.win = win;
     const doc = win.document;
     doc.title = 'Frost by Apurva';
     const style = doc.createElement('style');
-    style.textContent = miniCss;
+    style.textContent = `${fonts()}${motionCss}${miniCss}`;
     doc.head.append(style);
     doc.body.append(this.build());
     this.paint(this.vars);
     this.update(readTrack());
-    document.addEventListener('timeupdate', this.onTime, true);
-    document.addEventListener('play', this.onPlay, true);
-    document.addEventListener('pause', this.onPlay, true);
+    this.line.setOn(true);
+    this.seek.setOn(true);
     doc.addEventListener('keydown', (e) => this.onKey(e));
     win.addEventListener('pagehide', () => this.teardown(), { once: true });
   }
@@ -100,48 +107,45 @@ export class MiniPlayer {
       e.bg.style.backgroundImage = 'none';
     }
     if (this.win) this.win.document.title = t?.title ? `${t.title} · Frost by Apurva` : 'Frost by Apurva';
-    this.progress();
+    this.likeState();
     this.playState();
   }
 
   private teardown(): void {
-    document.removeEventListener('timeupdate', this.onTime, true);
-    document.removeEventListener('play', this.onPlay, true);
-    document.removeEventListener('pause', this.onPlay, true);
+    this.line.setOn(false);
+    this.seek.setOn(false);
     this.win = null;
     this.els = null;
     this.liked = undefined;
   }
 
   private build(): HTMLElement {
-    const btn = (cls: string, label: string, path: string, onClick: () => void) => {
-      const b = h('button', { class: cls, type: 'button', 'aria-label': label, title: label }, icon(path));
-      b.addEventListener('click', onClick);
+    const btn = (cls: string, label: string, face: Node, onClick: (b: HTMLButtonElement) => void) => {
+      const b = h('button', { class: `frost-key ${cls}`, type: 'button', 'aria-label': label, title: label }, face);
+      b.addEventListener('click', () => {
+        runPress(b);
+        onClick(b);
+      });
       return b;
     };
     const bg = h('div', { class: 'bg', 'aria-hidden': 'true' });
     const img = h('img', { alt: '', draggable: 'false' });
     const title = h('p', { class: 'title' });
     const artist = h('p', { class: 'artist' });
-    const line = h('p', { class: 'line' });
     const next = h('p', { class: 'line-next' });
-    const now = h('span', { class: 'time' }, '0:00');
-    const total = h('span', { class: 'time' }, '0:00');
-    const bar = h('input', { class: 'bar', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Seek' });
-    bar.addEventListener('input', () => {
-      this.scrubbing = true;
-      const d = songLength();
-      now.textContent = formatTime((Number(bar.value) / 1000) * d);
-    });
-    bar.addEventListener('change', () => {
-      const d = songLength();
-      seek((Number(bar.value) / 1000) * d);
-      this.scrubbing = false;
-    });
-    const play = btn('ctl play', 'Play', ICONS.play, () => press('play'));
-    const likeBtn = btn('ctl like', 'Like', ICONS.like, () => {
+    const skipTo = (which: 'prev' | 'next') => (b: HTMLButtonElement) => {
+      runSkip(b);
+      press(which);
+    };
+    const prev = btn('is-skip', 'Previous', skipGlyph(true), skipTo('prev'));
+    const play = btn('is-play', 'Play', playGlyph(), () => press('play'));
+    const skip = btn('is-skip', 'Next', skipGlyph(), skipTo('next'));
+    const likeBtn = btn('is-tool is-like', 'Like', heartGlyph(), () => {
       like();
-      window.setTimeout(() => this.likeState(), 300);
+      window.setTimeout(() => {
+        this.likeState();
+        runHeart(likeBtn, !!this.liked);
+      }, 300);
     });
     const root = h(
       'main',
@@ -149,39 +153,12 @@ export class MiniPlayer {
       bg,
       h('div', { class: 'art' }, img),
       h('div', { class: 'meta' }, h('div', { class: 'text' }, title, artist), likeBtn),
-      h('div', { class: 'lyric', 'aria-live': 'off' }, line, next),
-      h('div', { class: 'track' }, now, bar, total),
-      h(
-        'div',
-        { class: 'ctls' },
-        btn('ctl', 'Previous', ICONS.prev, () => press('prev')),
-        play,
-        btn('ctl', 'Next', ICONS.next, () => press('next')),
-      ),
+      h('div', { class: 'lyric', 'aria-live': 'off' }, this.line.el, next),
+      this.seek.el,
+      h('div', { class: 'ctls' }, prev, play, skip),
     );
-    this.els = { root, bg, img, title, artist, line, next, now, total, bar, play, like: likeBtn };
+    this.els = { root, bg, img, title, artist, next, prev, play, skip, like: likeBtn };
     return root;
-  }
-
-  private progress(): void {
-    const e = this.els;
-    if (!e) return;
-    const m = media();
-    const t = m?.currentTime ?? 0;
-    const d = songLength();
-    if (!this.scrubbing) {
-      e.now.textContent = formatTime(t);
-      e.bar.value = String(d ? Math.round((t / d) * 1000) : 0);
-    }
-    e.total.textContent = formatTime(d);
-    e.bar.style.setProperty('--fill', `${d ? (t / d) * 100 : 0}%`);
-    const lines = currentLines(this.lyrics.state);
-    e.root.classList.toggle('has-lyric', !!lines?.now);
-    if (lines && e.line.textContent !== lines.now) {
-      e.line.textContent = lines.now;
-      e.next.textContent = lines.next;
-    }
-    this.likeState();
   }
 
   private likeState(): void {
@@ -192,7 +169,6 @@ export class MiniPlayer {
     this.liked = liked;
     e.like.hidden = liked === null;
     e.like.setAttribute('aria-pressed', String(!!liked));
-    e.like.replaceChildren(icon(liked ? ICONS.liked : ICONS.like));
     e.like.title = liked ? 'Remove like' : 'Like';
   }
 
@@ -201,7 +177,7 @@ export class MiniPlayer {
     if (!e) return;
     const playing = isPlaying();
     e.root.classList.toggle('is-playing', playing);
-    e.play.replaceChildren(icon(playing ? ICONS.pause : ICONS.play));
+    e.play.classList.toggle('is-on', playing);
     e.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     e.play.title = playing ? 'Pause' : 'Play';
   }
@@ -209,9 +185,9 @@ export class MiniPlayer {
   private onKey(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const keys: Record<string, () => void> = {
-      Space: () => press('play'),
-      ArrowLeft: () => press('prev'),
-      ArrowRight: () => press('next'),
+      Space: () => this.els?.play.click(),
+      ArrowLeft: () => this.els?.prev.click(),
+      ArrowRight: () => this.els?.skip.click(),
     };
     const fn = keys[e.code];
     // Elements here belong to the mini player's window, so instanceof checks against this page fail.
@@ -225,3 +201,6 @@ export class MiniPlayer {
     }
   }
 }
+
+/** The mini player's window is a page of its own, so it needs Frost's typeface brought in. */
+const fonts = (): string => `@font-face { font-family: 'Frost Figtree'; src: url('${chrome.runtime.getURL('fonts/figtree-latin-wght-normal.woff2')}') format('woff2'); font-weight: 300 900; }\n`;

@@ -335,6 +335,42 @@ main {
   padding: 4px 12px 14px;
   transition: opacity 250ms ease;
 }
+/* The three lists of settings. The bar stays put while they scroll. */
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin: 0 -12px;
+  padding: 6px 12px 8px;
+  background: linear-gradient(to bottom, var(--frost-bg) 78%, transparent);
+}
+.tabs [role='tab'] {
+  all: unset;
+  cursor: pointer;
+  padding: 6px 0;
+  border-radius: 9px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--frost-text2);
+  transition: background 200ms var(--ease), color 200ms ease;
+}
+.tabs [role='tab']:hover {
+  color: var(--frost-text);
+}
+.tabs [aria-selected='true'] {
+  color: var(--frost-text);
+  background: color-mix(in srgb, var(--frost-text) 12%, transparent);
+}
+.tabs [role='tab']:focus-visible {
+  outline: 2px solid var(--frost-accent);
+  outline-offset: -2px;
+}
+.panel[hidden] {
+  display: none;
+}
 .is-off main {
   opacity: 0.4;
 }
@@ -367,8 +403,8 @@ button {
 /* Theme tiles: a tiny window in each theme's colours. */
 .themes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 8px;
 }
 .themes [role='radio'] {
   all: unset;
@@ -380,7 +416,7 @@ button {
 .tile-preview {
   position: relative;
   display: block;
-  height: 58px;
+  height: 52px;
   border-radius: 9px;
   overflow: hidden;
   background: var(--t-art, none) center / cover, var(--t-bg);
@@ -391,6 +427,8 @@ button {
   content: '';
   position: absolute;
   inset: 0;
+  /* Chrome doesn't clip a blurred layer to its parent's corners. */
+  border-radius: inherit;
   background: color-mix(in srgb, var(--t-bg) 58%, transparent);
   backdrop-filter: blur(6px);
 }
@@ -477,6 +515,9 @@ button {
 }
 
 /* Grouped rows, like a macOS settings pane. */
+.group + .group {
+  margin-top: 8px;
+}
 .group {
   border-radius: 12px;
   background: color-mix(in srgb, var(--frost-raised) 55%, transparent);
@@ -510,6 +551,35 @@ label.row {
 .row-slider input {
   width: 150px;
   accent-color: var(--frost-accent);
+}
+/* Your own colours: each slider shows what it changes. */
+.custom {
+  margin-top: 10px;
+}
+.custom[hidden] {
+  display: none;
+}
+.custom input {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border-radius: 999px;
+  margin: 0;
+  cursor: pointer;
+}
+.custom .hue {
+  background: linear-gradient(to right, hsl(0 80% 65%), hsl(60 80% 60%), hsl(120 70% 58%), hsl(180 75% 58%), hsl(240 85% 72%), hsl(300 80% 68%), hsl(360 80% 65%));
+}
+.custom .depth {
+  background: linear-gradient(to right, hsl(0 0% 32%), hsl(var(--hue, 0) 70% 45%));
+}
+.custom input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 .seg {
@@ -582,53 +652,45 @@ label.row {
   outline-offset: 2px;
 }
 
-/* Listening Room button. */
-.room {
+/* Three things to open. */
+.launch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tile {
   all: unset;
   box-sizing: border-box;
-  margin-top: 14px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 40px;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 13px 6px 11px;
   border-radius: 12px;
   cursor: pointer;
+  text-align: center;
+  font-size: 12px;
   font-weight: 600;
-  background: var(--frost-accent);
-  color: var(--frost-on-accent);
-  box-shadow: 0 10px 24px -12px var(--frost-glow);
-  transition: transform 160ms var(--ease), filter 160ms ease;
+  background: color-mix(in srgb, var(--frost-raised) 55%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+  transition: background 160ms ease, transform 160ms var(--ease);
 }
-.room:hover {
-  filter: brightness(1.08);
+.tile:hover {
+  background: color-mix(in srgb, var(--frost-text) 12%, transparent);
 }
-.room:active {
-  transform: scale(0.98);
+.tile:active {
+  transform: scale(0.97);
 }
-.room:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.room:focus-visible {
-  outline: 2px solid var(--frost-text);
+.tile:focus-visible {
+  outline: 2px solid var(--frost-accent);
   outline-offset: 2px;
 }
-.room.quiet-btn {
-  margin-top: 8px;
-  background: color-mix(in srgb, var(--frost-text) 9%, transparent);
-  color: var(--frost-text);
-  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+.tile-icon {
+  display: grid;
+  color: var(--frost-accent);
 }
-
-kbd {
-  font: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--frost-on-accent) 16%, transparent);
+.tile-icon svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* Shortcuts. */

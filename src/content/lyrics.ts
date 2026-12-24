@@ -1,41 +1,93 @@
-import { DURATION_TOLERANCE, lineAt, parseLyrics, type LyricLine, type Lyrics } from '../shared/lyrics.ts';
+import type { Reading } from '../shared/clock.ts';
+import { DURATION_TOLERANCE, NUDGES_KEY, nudged, parseLyrics, parseNudges, songKey, withNudge, type Lyrics, type LyricsQuery, type Nudges } from '../shared/lyrics.ts';
+import { phraseAt, score, type Phrase } from '../shared/phrase.ts';
 import { MSG } from '../shared/player.ts';
-import { h } from './dom.ts';
-import { isPlaying, media, seek, songLength, type Track } from './track.ts';
+import { romanizeAll } from '../shared/romanize.ts';
+import { spring } from '../shared/spring.ts';
+import { LOOK, LOOK_AGAIN, onSong, readSong } from './clock.ts';
+import { h, icon, ICONS } from './dom.ts';
+import { calm, SungLine } from './sung-line.ts';
+import { isPlaying, media, readQueue, seek, songLength, type Track } from './track.ts';
+import { canTranslate, LyricsTranslator, type TranslateStatus } from './translate.ts';
 
-export type LyricsState = Lyrics | { kind: 'loading' } | { kind: 'off' };
+export type LyricsState = Exclude<Lyrics, { kind: 'synced' }> | { kind: 'synced'; phrases: Phrase[] } | { kind: 'loading' } | { kind: 'off' };
 
-/** Lines light up this much early, so the eye lands on a line as it's sung rather than after. */
-const LEAD = 0.2;
+/** The next song's lyrics are fetched this long before it starts, in seconds. */
+const AHEAD = 30;
 
-/** Looks up lyrics once per song and shares them with every view. */
+/** Ways to read the words besides the script they're written in. */
+export interface Readings {
+  romanize: boolean;
+  translate: boolean;
+}
+
+/** Looks up lyrics once per song and shares them, with their timing and readings, with every view. */
 export class LyricsStore {
   state: LyricsState = { kind: 'off' };
+  /** Seconds this song's lyrics are moved by; positive shows them later. */
+  nudge = 0;
+  readings: Readings = { romanize: false, translate: false };
+  /** The lines in Latin letters, when this song's script is one Frost can read. */
+  roman: (string | null)[] | null = null;
+  translated: (string | undefined)[] = [];
+  translation: TranslateStatus = { is: 'off' };
+
   private enabled = false;
   private track: Track | null = null;
   private seq = 0;
   private queried = 0;
   private rechecked = false;
-  private readonly listeners = new Set<(s: LyricsState) => void>();
+  /** The bar still shows the last song's length until about now. */
+  private settledAt = 0;
+  private ahead: { key: string; duration: number; lyrics: Lyrics } | null = null;
+  private lookedAhead = false;
+  private nudges: Nudges = {};
+  private readonly translator = new LyricsTranslator();
+  private readonly listeners = new Set<() => void>();
 
   constructor() {
-    // The bar can show the new title while it still shows the old song's length; a lookup made then is redone with the real one.
-    document.addEventListener('timeupdate', () => this.recheck(), true);
+    document.addEventListener(
+      'timeupdate',
+      () => {
+        this.recheck();
+        this.lookAhead();
+      },
+      true,
+    );
+    chrome.storage.local
+      .get(NUDGES_KEY)
+      .then((got) => {
+        this.nudges = parseNudges(got[NUDGES_KEY]);
+        this.nudge = this.nudgeFor(this.track);
+        this.tell();
+      })
+      .catch((err: unknown) => console.warn('Frost: could not read lyric timings', err));
   }
 
-  private recheck(): void {
-    const k = this.state.kind;
-    if (this.rechecked || !this.track?.title || k === 'off' || k === 'loading') return;
-    const d = songLength();
-    if (!d || Math.abs(d - this.queried) <= DURATION_TOLERANCE) return;
-    this.rechecked = true;
-    this.load();
+  /** Where the song is, on the lyrics' own clock. */
+  song(): Reading {
+    const r = readSong();
+    return { ...r, t: r.t - this.nudge };
   }
 
-  subscribe(fn: (s: LyricsState) => void): () => void {
+  /** Jump the song to a line. */
+  jump(line: Phrase): void {
+    seek(line.time + this.nudge);
+  }
+
+  /** The words at a point in the song, for looking ahead along the seek bar. */
+  wordsAt(seconds: number): string {
+    if (this.state.kind !== 'synced') return '';
+    return this.state.phrases[phraseAt(this.state.phrases, seconds - this.nudge)]?.text ?? '';
+  }
+
+  subscribe(fn: () => void): void {
     this.listeners.add(fn);
-    fn(this.state);
-    return () => this.listeners.delete(fn);
+    fn();
+  }
+
+  unsubscribe(fn: () => void): void {
+    this.listeners.delete(fn);
   }
 
   setEnabled(on: boolean): void {
@@ -46,106 +98,235 @@ export class LyricsStore {
 
   setTrack(t: Track | null): void {
     // Not the track key: it includes the art, which the bar fills in a moment after the title.
-    if (t?.title === this.track?.title && t?.artist === this.track?.artist) return;
+    if (t?.title === this.track?.title && t?.artist === this.track?.artist && t?.ad === this.track?.ad) return;
     this.track = t;
     this.rechecked = false;
+    this.lookedAhead = false;
+    this.nudge = this.nudgeFor(t);
     this.load();
+  }
+
+  /** `clicked` when the listener just asked for it on the page, which lets Chrome download a language. */
+  setReadings(r: Readings, clicked = false): void {
+    const translate = r.translate !== this.readings.translate || (clicked && r.translate);
+    this.readings = { ...r };
+    if (translate) this.startTranslating(clicked);
+    this.tell();
   }
 
   retry(): void {
     this.load();
   }
 
-  private set(s: LyricsState): void {
-    this.state = s;
-    for (const fn of this.listeners) fn(s);
+  /** Move this song's lyrics a quarter second earlier or later, or put them back. Remembered for next time. */
+  setNudge(dir: -1 | 1 | 'reset'): void {
+    if (!this.track) return;
+    this.nudge = dir === 'reset' ? 0 : nudged(this.nudge, dir);
+    this.nudges = withNudge(this.nudges, songKey(this.track.title, this.track.artist), this.nudge);
+    chrome.storage.local.set({ [NUDGES_KEY]: this.nudges }).catch((err: unknown) => console.warn('Frost: could not save the lyric timing', err));
+    this.tell();
+  }
+
+  private nudgeFor(t: Track | null): number {
+    return t ? (this.nudges[songKey(t.title, t.artist)] ?? 0) : 0;
+  }
+
+  /** The bar can show the new title while it still shows the old song's length; a lookup made then is redone with the real one. */
+  private recheck(): void {
+    const k = this.state.kind;
+    if (this.rechecked || !this.track?.title || k === 'off' || k === 'loading' || performance.now() < this.settledAt) return;
+    const d = songLength();
+    if (!d || Math.abs(d - this.queried) <= DURATION_TOLERANCE) return;
+    this.rechecked = true;
+    this.load();
+  }
+
+  /** Near the end of a song, fetch the next one's lyrics, so they're there as it starts. */
+  private lookAhead(): void {
+    if (this.lookedAhead || !this.enabled || !this.track || this.track.ad) return;
+    const m = media();
+    const left = m ? m.duration - m.currentTime : NaN;
+    if (!(left < AHEAD)) return;
+    this.lookedAhead = true;
+    const { items, current } = readQueue();
+    const next = current >= 0 ? items[current + 1] : undefined;
+    // Without its length there's no telling a live version from the album's.
+    if (!next?.title || !next.duration) return;
+    void this.ask({ title: next.title, artist: next.artist, album: '', duration: next.duration }).then((lyrics) => {
+      if (lyrics.kind !== 'error') this.ahead = { key: songKey(next.title, next.artist), duration: next.duration, lyrics };
+    });
+  }
+
+  private async ask(query: LyricsQuery): Promise<Lyrics> {
+    try {
+      const res: unknown = await chrome.runtime.sendMessage({ type: MSG.lyrics, query });
+      return parseLyrics(res && typeof res === 'object' ? (res as { lyrics?: unknown }).lyrics : undefined);
+    } catch (err: unknown) {
+      console.warn('Frost: lyrics request failed', err);
+      return { kind: 'error' };
+    }
+  }
+
+  private tell(): void {
+    for (const fn of this.listeners) fn();
+  }
+
+  private set(s: Lyrics | { kind: 'loading' } | { kind: 'off' }): void {
+    this.state = s.kind === 'synced' ? { kind: 'synced', phrases: score(s.lines) } : s;
+    this.roman = romanizeAll(this.lines());
+    this.startTranslating(false);
+    this.tell();
+  }
+
+  /** The words, line by line, timed or not. */
+  lines(): string[] {
+    if (this.state.kind === 'synced') return this.state.phrases.map((p) => p.text);
+    return this.state.kind === 'plain' ? this.state.text.split(/\r?\n/) : [];
+  }
+
+  private startTranslating(clicked: boolean): void {
+    this.translator.stop();
+    this.translated = [];
+    this.translation = { is: 'off' };
+    const lines = this.lines();
+    if (!this.readings.translate || !canTranslate() || !lines.length) return;
+    this.translator
+      .start(
+        lines,
+        clicked,
+        (s) => {
+          this.translation = s;
+          this.tell();
+        },
+        (i, text) => {
+          this.translated[i] = text;
+          this.tell();
+        },
+      )
+      .catch((err: unknown) => {
+        console.warn('Frost: could not translate the lyrics', err);
+        this.translation = { is: 'unavailable' };
+        this.tell();
+      });
   }
 
   private load(): void {
     const seq = ++this.seq;
     const t = this.track;
-    if (!this.enabled || !t?.title) return this.set({ kind: 'off' });
+    if (!this.enabled || !t?.title || t.ad) return this.set({ kind: 'off' });
+    const ready = this.ahead?.key === songKey(t.title, t.artist) && !this.rechecked ? this.ahead : null;
+    this.ahead = null;
+    if (ready) {
+      this.queried = ready.duration;
+      this.settledAt = performance.now() + 2000;
+      return this.set(ready.lyrics);
+    }
     this.set({ kind: 'loading' });
     void (async () => {
       // The bar shows the new title a moment before its length catches up.
       await new Promise((r) => window.setTimeout(r, 700));
       if (seq !== this.seq) return;
-      const query = { title: t.title, artist: t.artist, album: t.album, duration: songLength() };
-      this.queried = query.duration;
-      let lyrics: Lyrics;
-      try {
-        const res: unknown = await chrome.runtime.sendMessage({ type: MSG.lyrics, query });
-        lyrics = parseLyrics(res && typeof res === 'object' ? (res as { lyrics?: unknown }).lyrics : undefined);
-      } catch (err: unknown) {
-        console.warn('Frost: lyrics request failed', err);
-        lyrics = { kind: 'error' };
-      }
+      this.queried = songLength();
+      const lyrics = await this.ask({ title: t.title, artist: t.artist, album: t.album, duration: this.queried });
       if (seq === this.seq) this.set(lyrics);
     })();
   }
 }
 
+/** What a view needs from the settings when one of its own buttons changes them. */
+export type SaveReadings = (r: Readings) => void;
+
+/** One line in the full view. Untimed words are rows too, with nothing to sing. */
+interface Row {
+  el: HTMLElement;
+  sung: SungLine | null;
+  /** How far it is from the current line, as last painted. */
+  d: number | null;
+}
+
+/** Where in the panel the sung line sits, from the top. */
+const EYE = 0.36;
+/** Lines glide to their place on a spring, each one a beat after the line before it. */
+const GLIDE = spring(105, 18);
+const LAG = 34;
+/** Lines this far off or further all look the same. */
+const FAR = 4;
+
 /**
- * Synced lyrics in the Apple Music manner: the sung line bright, the rest soft
- * and blurred with distance, scrolling itself unless you scroll, click a line to jump.
+ * Synced lyrics, full size: the sung line lit and moving, the rest soft and blurred with distance.
+ * It scrolls itself unless you scroll, and a click on a line jumps the song there.
  */
 export class LyricsView {
   readonly el: HTMLElement;
-  private lines: LyricLine[] = [];
-  private rows: HTMLElement[] = [];
+  private readonly scroller = h('div', { class: 'frost-ly-scroll' });
+  private readonly tools = h('div', { class: 'frost-ly-tools', role: 'toolbar', 'aria-label': 'Lyrics options' });
+  private readonly credit = h('p', { class: 'frost-ly-credit' }, 'Lyrics from LRCLIB');
+  private phrases: Phrase[] = [];
+  private rows: Row[] = [];
+  private shown: LyricsState | null = null;
   private current = -2;
-  private raf = 0;
+  private timer = 0;
+  private visible = false;
   private browsingUntil = 0;
-  private readonly unsubscribe: () => void;
-  private readonly onPlayState = () => this.loop();
-  private readonly onSeeked = () => this.tick(true);
+  private toolsShown = '';
+  private readonly glides = new Map<HTMLElement, Animation>();
 
-  constructor(private readonly store: LyricsStore) {
-    this.el = h('div', { class: 'frost-lyrics', role: 'region', 'aria-label': 'Lyrics' });
+  constructor(
+    private readonly store: LyricsStore,
+    private readonly save: SaveReadings,
+  ) {
+    this.el = h('div', { class: 'frost-lyrics', role: 'region', 'aria-label': 'Lyrics' }, this.scroller, this.tools);
     const browse = () => {
       this.browsingUntil = performance.now() + 3500;
       this.el.classList.add('is-browsing');
+      this.follow();
     };
-    this.el.addEventListener('wheel', browse, { passive: true });
-    this.el.addEventListener('touchmove', browse, { passive: true });
-    this.el.addEventListener('keydown', (e) => {
+    this.scroller.addEventListener('wheel', browse, { passive: true });
+    this.scroller.addEventListener('touchmove', browse, { passive: true });
+    this.scroller.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) browse();
     });
-    document.addEventListener('play', this.onPlayState, true);
-    document.addEventListener('pause', this.onPlayState, true);
-    document.addEventListener('seeked', this.onSeeked, true);
-    this.unsubscribe = store.subscribe((s) => this.render(s));
+    onSong(() => this.follow());
+    // Nothing runs while the lyrics are out of sight.
+    new IntersectionObserver(([e]) => {
+      this.visible = e.isIntersecting;
+      if (this.visible) this.refresh();
+      else window.clearTimeout(this.timer);
+    }).observe(this.el);
+    // A new width wraps the lines differently, and the one being sung has to stay where the eye is.
+    new ResizeObserver(() => this.settle('snap')).observe(this.scroller);
+    store.subscribe(() => this.sync());
   }
 
-  destroy(): void {
-    this.unsubscribe();
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
-    document.removeEventListener('play', this.onPlayState, true);
-    document.removeEventListener('pause', this.onPlayState, true);
-    document.removeEventListener('seeked', this.onSeeked, true);
-    this.el.remove();
-  }
-
-  /** Call after the view is shown, so the sung line is scrolled into place. */
+  /** Put the sung line in place at once, without gliding there. */
   refresh(): void {
+    this.rows[this.current]?.sung?.rest();
     this.current = -2;
-    this.tick(true);
-    this.loop();
+    this.follow('snap');
+  }
+
+  private sync(): void {
+    if (this.store.state !== this.shown) this.render(this.store.state);
+    const taller = this.paintReadings();
+    this.renderTools();
+    this.follow();
+    if (taller) this.settle('snap');
   }
 
   private render(s: LyricsState): void {
-    this.lines = [];
+    this.shown = s;
+    this.phrases = [];
     this.rows = [];
+    this.glides.clear();
     this.current = -2;
     this.el.dataset.kind = s.kind;
-    this.el.scrollTop = 0;
-    const note = (text: string, ...extra: Node[]) => this.el.replaceChildren(h('div', { class: 'frost-ly-note' }, h('p', {}, text), ...extra));
+    this.scroller.scrollTop = 0;
+    const note = (text: string, ...extra: Node[]) => this.scroller.replaceChildren(h('div', { class: 'frost-ly-note' }, h('p', {}, text), ...extra));
     switch (s.kind) {
       case 'off':
-        return note('Lyrics are turned off in Frost’s settings.');
+        return note('No lyrics to show right now.');
       case 'loading':
-        return this.el.replaceChildren(...[64, 82, 48, 74].map((w) => h('div', { class: 'frost-ly-skeleton', style: `width:${w}%` })));
+        return this.scroller.replaceChildren(...[64, 82, 48, 74].map((w) => h('div', { class: 'frost-ly-skeleton', style: `width:${w}%` })));
       case 'none':
         return note('No lyrics found for this song.');
       case 'instrumental':
@@ -156,77 +337,160 @@ export class LyricsView {
         return note('Couldn’t reach LRCLIB for lyrics.', retry);
       }
       case 'plain':
-        return this.el.replaceChildren(
-          ...s.text.split(/\r?\n/).map((ln) => h('p', { class: `frost-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, ln)),
-          credit(),
-        );
+        this.rows = this.store.lines().map((ln) => ({ el: h('p', { class: `frost-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, h('span', {}, ln)), sung: null, d: null }));
+        return this.scroller.replaceChildren(...this.rows.map((r) => r.el), this.credit);
       case 'synced':
-        this.lines = s.lines;
-        this.rows = s.lines.map((ln) => {
-          const row = h(
-            'button',
-            { type: 'button', class: `frost-ly-line${ln.text ? '' : ' is-gap'}`, 'aria-label': ln.text ? undefined : 'Instrumental break' },
-            ln.text || h('span', { class: 'frost-ly-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-          );
-          row.addEventListener('click', () => {
-            seek(ln.time);
+        this.phrases = s.phrases;
+        this.rows = s.phrases.map((p) => {
+          const sung = new SungLine(p);
+          const el = h('button', { type: 'button', class: `frost-ly-line${p.text ? '' : ' is-gap'}`, 'aria-label': p.text || 'Instrumental break' }, sung.el);
+          el.addEventListener('click', () => {
+            this.store.jump(p);
             this.browsingUntil = 0;
             this.el.classList.remove('is-browsing');
             if (!isPlaying()) media()?.play().catch((err: unknown) => console.warn('Frost: could not resume playback', err));
           });
-          return row;
+          return { el, sung, d: null };
         });
-        this.el.replaceChildren(h('div', { class: 'frost-ly-pad' }), ...this.rows, credit(), h('div', { class: 'frost-ly-pad' }));
-        this.refresh();
+        this.scroller.replaceChildren(h('div', { class: 'frost-ly-pad' }), ...this.rows.map((r) => r.el), this.credit, h('div', { class: 'frost-ly-pad' }));
     }
   }
 
-  private loop(): void {
-    if (this.raf || !this.lines.length) return;
-    const step = () => {
-      this.raf = 0;
-      if (!this.el.isConnected) return;
-      this.tick(false);
-      if (isPlaying()) this.raf = requestAnimationFrame(step);
-    };
-    this.raf = requestAnimationFrame(step);
+  /** The smaller lines under each lyric: Latin letters, and the translation. True when that moved any lines. */
+  private paintReadings(): boolean {
+    const { readings, roman, translated } = this.store;
+    let moved = false;
+    this.rows.forEach(({ el }, i) => {
+      const subs = [
+        ['roman', readings.romanize ? roman?.[i] : null],
+        ['translation', readings.translate ? translated[i] : null],
+      ] as const;
+      for (const [kind, text] of subs) {
+        const had = el.querySelector<HTMLElement>(`.is-${kind}`);
+        if ((had?.textContent ?? '') === (text ?? '')) continue;
+        moved = true;
+        if (!text) had?.remove();
+        else if (had) had.textContent = text;
+        else {
+          const sub = h('span', { class: `frost-ly-sub is-${kind}` }, text);
+          if (kind === 'translation') sub.lang = navigator.language;
+          el.append(sub);
+        }
+      }
+      const p = this.phrases[i];
+      if (moved && p?.text) el.setAttribute('aria-label', [p.text, ...subs.map(([, t]) => t)].filter(Boolean).join('. '));
+    });
+    return moved;
   }
 
-  private tick(force: boolean): void {
-    if (!this.lines.length) return;
-    if (this.browsingUntil && performance.now() > this.browsingUntil) {
+  private renderTools(): void {
+    const { state, readings, roman, translation, nudge } = this.store;
+    const now = JSON.stringify([state.kind, readings, !!roman, translation, nudge]);
+    if (now === this.toolsShown) return;
+    this.toolsShown = now;
+    const words = state.kind === 'synced' || state.kind === 'plain';
+    const toggle = (label: string, title: string, on: boolean, face: Node | string, change: Partial<Readings>) => {
+      const b = h('button', { type: 'button', class: 'frost-ly-tool', 'aria-pressed': String(on), 'aria-label': label, title }, face);
+      b.addEventListener('click', () => {
+        const next = { ...readings, ...change };
+        this.store.setReadings(next, true);
+        this.save(next);
+      });
+      return b;
+    };
+    const tools: Node[] = [];
+    if (words && roman) tools.push(toggle('Latin letters', 'Show the words in Latin letters', readings.romanize, 'Aa', { romanize: !readings.romanize }));
+    if (words && canTranslate()) {
+      const asking = readings.translate && translation.is === 'ask';
+      const on = readings.translate && !asking && translation.is !== 'unavailable';
+      const title =
+        translation.is === 'unavailable' ? 'No translation needed, or none that Chrome can do, for this song' : asking ? 'Download this language once and translate' : on ? 'Hide the translation' : 'Translate the lyrics on this computer';
+      const b = toggle('Translation', title, on, icon(ICONS.translate), { translate: asking || !readings.translate });
+      if (translation.is === 'loading') b.append(h('span', {}, `${Math.round(translation.progress * 100)}%`));
+      b.disabled = translation.is === 'unavailable';
+      tools.push(b);
+    }
+    if (state.kind === 'synced') {
+      const move = (dir: -1 | 1, sign: string, label: string) => {
+        const b = h('button', { type: 'button', class: 'frost-ly-tool', 'aria-label': label, title: label }, sign);
+        b.addEventListener('click', () => this.store.setNudge(dir));
+        return b;
+      };
+      const reset = h('button', { type: 'button', class: 'frost-ly-tool is-value', title: 'Lyric timing. Click to reset', disabled: !nudge }, nudge ? `${nudge > 0 ? '+' : '−'}${Math.abs(nudge)} s` : 'In time');
+      reset.addEventListener('click', () => this.store.setNudge('reset'));
+      tools.push(h('span', { class: 'frost-ly-nudge', role: 'group', 'aria-label': 'Lyric timing' }, move(-1, '−', 'Show the lyrics earlier'), reset, move(1, '+', 'Show the lyrics later')));
+    }
+    // Rebuilding the buttons would drop the keyboard's place among them.
+    const focused = [...this.tools.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    this.tools.replaceChildren(...tools);
+    if (focused >= 0) this.tools.querySelectorAll('button')[focused]?.focus();
+  }
+
+  /** Bring the view to where the song is now, then sleep until the next line is due. */
+  private follow(how: 'glide' | 'snap' = 'glide'): void {
+    window.clearTimeout(this.timer);
+    if (!this.visible || !this.phrases.length) return;
+    const song = this.store.song();
+    const i = phraseAt(this.phrases, song.t);
+    const browse = this.browsingUntil ? this.browsingUntil - performance.now() : LOOK;
+    if (browse <= 0) {
       this.browsingUntil = 0;
       this.el.classList.remove('is-browsing');
-      force = true;
     }
-    const i = lineAt(this.lines, (media()?.currentTime ?? 0) + LEAD);
-    if (i === this.current && !force) return;
+    const turned = i !== this.current;
+    if (turned) this.turnTo(i);
+    if (turned || browse <= 0) this.settle(how);
+    const moved = this.rows[i]?.sung?.follow(song);
+    if (!isPlaying() && !this.browsingUntil) return;
+    const next = this.phrases[i + 1];
+    const due = next && song.running ? ((next.cue - song.t) / song.rate) * 1000 : LOOK;
+    this.timer = window.setTimeout(() => this.follow(), Math.max(8, Math.min(due, browse > 0 ? browse : LOOK, moved ? LOOK_AGAIN : LOOK)));
+  }
+
+  /** Hand the stage to a line. */
+  private turnTo(i: number): void {
+    this.rows[this.current]?.sung?.rest();
     this.current = i;
     this.rows.forEach((row, k) => {
-      const d = k - i;
-      row.classList.toggle('is-active', d === 0);
-      row.classList.toggle('is-past', d < 0);
-      if (d === 0) row.setAttribute('aria-current', 'true');
-      else row.removeAttribute('aria-current');
+      const d = Math.max(-FAR, Math.min(FAR, k - i));
+      if (d === row.d) return;
+      row.d = d;
+      row.el.classList.toggle('is-active', d === 0);
+      row.el.classList.toggle('is-past', d < 0);
+      if (d === 0) row.el.setAttribute('aria-current', 'true');
+      else row.el.removeAttribute('aria-current');
       // Lines further from the sung one blur more, like a shallow depth of field.
-      row.style.setProperty('--frost-ly-d', String(Math.min(4, Math.abs(d))));
+      row.el.style.setProperty('--frost-ly-d', String(Math.abs(d)));
     });
-    if (this.browsingUntil || !this.el.clientHeight) return;
-    const row = this.rows[Math.max(0, i)];
-    const top = row.offsetTop - this.el.clientHeight * 0.36 + row.offsetHeight / 2;
-    const smooth = !force && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.el.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'instant' });
+    this.rows[i]?.sung?.perform();
   }
-}
 
-function credit(): HTMLElement {
-  return h('p', { class: 'frost-ly-credit' }, 'Lyrics from LRCLIB');
-}
-
-/** The line being sung and the next one, for small spaces like the mini player. */
-export function currentLines(s: LyricsState): { now: string; next: string } | null {
-  if (s.kind !== 'synced') return null;
-  const i = lineAt(s.lines, (media()?.currentTime ?? 0) + LEAD);
-  const at = (k: number) => s.lines[k]?.text ?? '';
-  return { now: i < 0 ? '' : at(i) || '♪', next: at(i + 1) };
+  /**
+   * Put the current line where the eye is. The panel itself scrolls there at once, so scrolling by hand always works;
+   * gliding is each line drawn where it was and let go toward where it now is.
+   */
+  private settle(how: 'glide' | 'snap'): void {
+    const height = this.scroller.clientHeight;
+    const row = this.rows[Math.max(0, this.current)]?.el;
+    if (!row || !height || !this.phrases.length || this.browsingUntil) return;
+    const from = this.scroller.scrollTop;
+    const to = Math.min(this.scroller.scrollHeight - height, Math.max(0, row.offsetTop + row.offsetHeight / 2 - height * EYE));
+    const moves = how === 'glide' && !calm();
+    if (Math.abs(to - from) < 1 && moves) return;
+    const lines = [...this.rows.map((r) => r.el), this.credit];
+    const seen = moves ? lines.filter((el) => el.offsetTop + el.offsetHeight > Math.min(from, to) - 80 && el.offsetTop < Math.max(from, to) + height + 80) : [];
+    // A line caught in mid-glide sets off again from where it is.
+    const drift = seen.map((el) => (this.glides.has(el) ? Number.parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0') || 0 : 0));
+    for (const a of this.glides.values()) a.cancel();
+    this.glides.clear();
+    this.scroller.scrollTop = to;
+    // After a long jump the lines come in from the edge, not from wherever they were.
+    const far = Math.max(-height * 0.8, Math.min(height * 0.8, to - from));
+    seen.forEach((el, n) => {
+      const behind = (lines.indexOf(el) - this.current) * Math.sign(far);
+      const a = el.animate({ translate: [`0 ${far + drift[n]}px`, '0 0'] }, { duration: GLIDE.ms, easing: GLIDE.easing, delay: Math.max(0, Math.min(8, behind)) * LAG, fill: 'backwards' });
+      this.glides.set(el, a);
+      a.onfinish = () => this.glides.delete(el);
+    });
+  }
 }
