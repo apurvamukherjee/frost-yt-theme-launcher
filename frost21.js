@@ -946,13 +946,13 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
         else line.time = Number(raw) / 1e3;
       }
     }
-    const whole = lines.filter((l) => Number.isFinite(l.time) && typeof l.text === "string");
-    if (!whole.length) return null;
-    for (const l of whole) {
+    const whole2 = lines.filter((l) => Number.isFinite(l.time) && typeof l.text === "string");
+    if (!whole2.length) return null;
+    for (const l of whole2) {
       l.text = l.text.replace(/\s+/g, " ").trim();
       if (l.words && !l.words.every((w) => typeof w.text === "string" && Number.isFinite(w.start))) delete l.words;
     }
-    return whole.sort((a, b) => a.time - b.time);
+    return whole2.sort((a, b) => a.time - b.time);
   }
   function scalar(raw) {
     const s = raw.trimEnd();
@@ -973,11 +973,11 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   function chooseLyrics(records, q, read2) {
     const versions = records.flatMap((r) => open(r, q, read2)).sort((a, b) => a.gap - b.gap);
     const own = songsOwn(versions, q, read2);
-    const timed = own.filter((v) => v.ours && v.near && v.timed);
+    const timed = whole(own.filter((v) => v.ours && v.near && v.timed));
     if (timed.length) {
       let best = bestTimed(timed);
       let { lines, typed } = inEnglish(best, own, read2);
-      const typedToo = typed ? [] : timed.filter((v) => v.latin);
+      const typedToo = typed ? [] : timed.filter((v) => v.latin && v.tokens.length > best.tokens.length * 0.85);
       if (typedToo.length) {
         best = bestTimed(typedToo);
         ({ lines, typed } = inEnglish(best, own, read2));
@@ -1059,36 +1059,48 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
         ours.filter((v) => v.near && v.timed).length * (1 + 2 * named),
         ours.length * (1 + 2 * named),
         // One of each: people translate songs into English far more often than out of it.
-        englishWords(g[0]) ? 0 : 1
+        isEnglish(g[0]) ? 0 : 1
       ];
     };
     const ranked = groups.filter((g) => g.some((v) => v.ours)).map((g) => ({ g, w: weigh(g) })).sort((a, b) => a.w.map((n, i) => b.w[i] - n).find(Boolean) ?? 0);
     if (!ranked.length) return [];
     const best = ranked[0].g;
-    if (best.some((v) => v.lines.some((l) => read2(l.text) === null))) {
-      const spelled = ranked.find(({ g }) => g[0].latin && g[0].near && g[0].timed && !englishWords(g[0]));
-      if (spelled) return spelled.g;
-    }
+    const unread = best.some((v) => v.lines.some((l) => read2(l.text) === null));
+    const spelled = best[0].latin ? null : ranked.find(({ g }) => g[0].latin && g[0].near && g[0].timed && !isEnglish(g[0]) && (unread || alike(best[0], g[0]) >= 0.5));
+    if (spelled) return unread ? spelled.g : [...best, ...spelled.g];
     return best;
   }
   function alike(a, b) {
-    const [x, y] = [a.tokens.slice(0, SAMPLE), b.tokens.slice(0, SAMPLE)];
+    const [short, long] = a.tokens.length < b.tokens.length ? [a.tokens, b.tokens] : [b.tokens, a.tokens];
+    const [x, y] = [short.slice(0, SAMPLE), long.slice(0, long.length > short.length * 1.5 ? SAMPLE * 3 : SAMPLE)];
     let above = new Uint16Array(y.length + 1);
     for (const { sound: sound2 } of x) {
       const row = new Uint16Array(y.length + 1);
       for (let j = 1; j <= y.length; j++) row[j] = sound2 === y[j - 1].sound ? above[j - 1] + 1 : Math.max(above[j], row[j - 1]);
       above = row;
     }
-    return x.length && y.length ? above[y.length] / Math.min(x.length, y.length) : 0;
+    return x.length ? above[y.length] / x.length : 0;
   }
   var ENGLISH = /^(?:the|and|you|my|of|that|your|i'm|it's|with|what|when|don't|for|this|was|are|have|will|just|love|like|know|we're|can't)$/i;
-  var englishWords = (v) => v.tokens.filter((t) => ENGLISH.test(t.text.replace(/[^\p{L}']/gu, ""))).length > v.tokens.length * 0.15;
-  function bestTimed(versions) {
-    const size = versions.map((v) => v.tokens.length).sort((a, b) => a - b)[versions.length >> 1];
-    const whole = versions.filter((v) => v.tokens.length < size * 1.5 && v.tokens.length > size * 0.6);
-    const [closest] = whole;
+  var englishShare = (v) => v.tokens.filter((t) => ENGLISH.test(t.text.replace(/[^\p{L}']/gu, ""))).length / v.tokens.length;
+  var isEnglish = (v) => englishShare(v) > 0.15;
+  function whole(versions) {
+    const pure = versions.filter((v) => !versions.some((o) => translates(v, o)));
+    const size = pure.map((v) => v.tokens.length).sort((a, b) => a - b)[pure.length >> 1];
+    return pure.filter((v) => v.tokens.length < size * 1.5 && v.tokens.length > size * 0.6);
+  }
+  function bestTimed(whole2) {
+    const [closest] = whole2;
     const worth = (v) => (v.timed === "words" ? 2 : 0) + (v.latin ? 1 : 0);
-    return whole.reduce((a, b) => worth(b) > worth(a) && (b.gap <= closest.gap + 0.5 || sameTiming(closest, b)) ? b : a);
+    return whole2.reduce((a, b) => worth(b) > worth(a) && (b.gap <= closest.gap + 0.5 || sameTiming(closest, b)) ? b : a);
+  }
+  function translates(v, o) {
+    if (v.tokens.length < o.tokens.length * 1.8 || englishShare(v) < englishShare(o) + 0.1) return false;
+    const shared = /* @__PURE__ */ new Map();
+    for (const t of v.tokens) shared.set(t.line, 0);
+    for (const j of pair(o.tokens, v.tokens)) if (j >= 0) shared.set(v.tokens[j].line, shared.get(v.tokens[j].line) + 1);
+    const sung = [...shared].map(([line, n]) => n >= v.tokens.filter((t) => t.line === line).length * 0.5);
+    return sung.filter((s, i) => s && sung[i + 1] === false).length > sung.filter(Boolean).length * 0.6;
   }
   function sameTiming(a, b) {
     const starts = (v) => v.tokens.map((t, i) => i && v.tokens[i - 1].line === t.line ? null : v.lines[t.line].time);
@@ -1099,7 +1111,9 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   function inEnglish(best, own, read2) {
     if (best.latin) return { lines: readAll(best.lines, read2), typed: true };
     const spelled = readAll(best.lines, read2);
-    const others = own.filter((v) => v.latin).sort((a, b) => Number(!!b.timed) - Number(!!a.timed));
+    const alikeInSize = (v) => Math.abs(v.tokens.length / best.tokens.length - 1) < 0.25;
+    const worth = (v) => (alikeInSize(v) ? 2 : 0) + (v.timed ? 1 : 0);
+    const others = own.filter((v) => v.latin).sort((a, b) => worth(b) - worth(a));
     let most = { lines: spelled, share: 0.4 };
     for (const v of others.slice(0, 4)) {
       const reworded = reword(best, spelled, v);
@@ -1147,16 +1161,19 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
       let to = above;
       if (match[at[0]] < 0) while (next - 1 > floor && beside(next - 1, hits[0])) next--;
       if (match[at.at(-1)] < 0) while (to + 1 < below && beside(to + 1, above)) to++;
+      const theirs = new Set(hits.map((j) => other.tokens[j].line));
+      const between = (from, until) => Array.from({ length: Math.max(0, until - from) }, (_, k) => from + k).filter((j) => theirs.has(other.tokens[j].line));
       const said = [];
       for (const i of at) {
         if (match[i] < 0) {
           const limit = match.slice(i + 1, at.at(-1) + 1).find((j) => j >= 0) ?? to + 1;
           const waiting = at.filter((k) => k >= i && k < (at.find((m) => m > i && match[m] >= 0) ?? Infinity)).length;
-          const take = Math.max(0, Math.ceil((limit - next) / waiting));
-          said.push(take ? other.tokens.slice(next, next + take).map((t) => t.text).join(" ") : best.tokens[i].text);
-          next += take;
+          const loose = between(next, limit);
+          const mine = loose.slice(0, Math.ceil(loose.length / waiting));
+          said.push(mine.length ? mine.map((j) => other.tokens[j].text).join(" ") : best.tokens[i].text);
+          next = mine.length ? mine.at(-1) + 1 : next;
         } else {
-          const extra = said.length ? other.tokens.slice(next, match[i]).map((t) => t.text) : [];
+          const extra = said.length ? between(next, match[i]).map((j) => other.tokens[j].text) : [];
           if (extra.length) said[said.length - 1] += ` ${extra.join(" ")}`;
           said.push(other.tokens[match[i]].text);
           next = match[i] + 1;
