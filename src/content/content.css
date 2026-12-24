@@ -136,6 +136,47 @@ html.frost-light ytmusic-app {
 html.frost-light ytmusic-app {
   color: var(--frost-text);
 }
+/* Parts YouTube Music paints white whatever its colours say. */
+html.frost-light .ytSpecButtonShapeNextMono:is(.ytSpecButtonShapeNextText, .ytSpecButtonShapeNextTonal, .ytSpecButtonShapeNextOutline),
+html.frost-light #guide-button yt-icon,
+html.frost-light ytmusic-menu-popup-renderer yt-icon {
+  color: var(--frost-text) !important;
+}
+html.frost-light .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline {
+  border-color: var(--frost-text3) !important;
+}
+html.frost-light .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
+  background-color: color-mix(in srgb, var(--frost-text) 8%, transparent) !important;
+}
+html.frost-light ytmusic-navigation-button-renderer button {
+  background-color: color-mix(in srgb, var(--frost-text) 6%, transparent) !important;
+}
+html.frost-light ytmusic-carousel-shelf-renderer :is(.next-items-button, .previous-items-button) {
+  border-color: var(--frost-sep) !important;
+}
+html.frost-light ytmusic-responsive-list-item-renderer .index,
+html.frost-light yt-checkbox-renderer yt-icon {
+  color: var(--frost-text2) !important;
+}
+/* Album rows have no cover, so their play icon sits on the page itself. */
+html.frost-light .left-items:has(> .index) ytmusic-play-button-renderer .icon {
+  color: var(--frost-text) !important;
+}
+html.frost-light ytmusic-responsive-header-renderer ytmusic-play-button-renderer .icon {
+  color: var(--frost-bg) !important;
+}
+/* The logo is a picture with white lettering: lay dark lettering of the same shape over it. */
+html.frost-light ytmusic-logo a {
+  position: relative;
+}
+html.frost-light ytmusic-logo a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 36%, var(--frost-text) 36%);
+  -webkit-mask: url('https://music.youtube.com/img/on_platform_logo_dark.svg') 0 0 / 100% 100% no-repeat;
+  mask: url('https://music.youtube.com/img/on_platform_logo_dark.svg') 0 0 / 100% 100% no-repeat;
+}
 html.frost-light.frost-glass-clear {
   --frost-filter: blur(24px) saturate(160%) brightness(1.04);
 }
@@ -168,33 +209,40 @@ html.frost-type-system ytmusic-app {
 html.frost-on.frost-backdrop #frost-backdrop {
   display: block;
 }
-#frost-backdrop .frost-bd-layer {
+/* A tiny canvas, blurred once by script and stretched to fit; see backdrop.ts. */
+.frost-bd-layer {
   position: absolute;
-  inset: -12%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(90px) saturate(1.5);
+  left: -12%;
+  top: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
   opacity: 0;
   transition: opacity 1.4s var(--frost-ease, ease);
 }
 #frost-backdrop .frost-bd-layer.is-shown {
-  opacity: calc(var(--frost-bd-strength, 0.55) * 0.55);
+  opacity: calc(var(--frost-bd-strength, 0.55) * 0.8);
 }
 #frost-backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 55%, transparent), color-mix(in srgb, var(--frost-bg) 92%, transparent) 70%);
+    linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 45%, transparent), color-mix(in srgb, var(--frost-bg) 82%, transparent) 80%);
 }
 /* The blurred cover drifts slowly, like Apple Music's animated art. */
 @media (prefers-reduced-motion: no-preference) {
-  html.frost-motion #frost-backdrop .frost-bd-layer {
+  html.frost-motion .frost-bd-layer {
     animation: frost-drift 48s ease-in-out infinite alternate;
   }
-  html.frost-motion #frost-backdrop .frost-bd-layer + .frost-bd-layer {
+  html.frost-motion .frost-bd-layer + .frost-bd-layer {
     animation-duration: 56s;
     animation-direction: alternate-reverse;
+  }
+  /* The light holds still with the music, and costs nothing while it does. Under the room it isn't seen at all. */
+  html:not(.frost-playing) .frost-bd-layer,
+  html.frost-room-open #frost-backdrop .frost-bd-layer {
+    animation-play-state: paused;
   }
 }
 html.frost-page-open #frost-backdrop .frost-bd-layer.is-shown {
@@ -215,6 +263,11 @@ html.frost-on ytmusic-section-list-renderer,
 html.frost-on ytmusic-search-page,
 html.frost-on ytmusic-tabbed-search-results-renderer {
   background: transparent !important;
+}
+/* YouTube Music's own top shade is half a window tall and repeats down the page, a hard line at every
+   repeat. Its solid page colour used to cover those. */
+html.frost-on ytmusic-browse-response .background-gradient {
+  background: none !important;
 }
 html.frost-on #background.immersive-background {
   opacity: 0.4;
@@ -275,6 +328,12 @@ html.frost-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer :is(yt-i
 html.frost-on ytmusic-search-box #input-box,
 html.frost-on ytmusic-search-box .search-box {
   border-radius: 12px !important;
+}
+
+/* The sidebar's keyboard ring, in Frost's colour and with the entry's own corners. */
+html.frost-on tp-yt-paper-item.ytmusic-guide-entry-renderer:focus-visible::before {
+  border-color: var(--frost-accent) !important;
+  border-radius: 10px;
 }
 
 /* Menus, dialogs and dropdowns become glass sheets. */
@@ -525,7 +584,7 @@ html.frost-on ytmusic-player-bar .byline {
   color: var(--frost-text, #fff);
 }
 .frost-dock-btn:focus-visible,
-.frost-sleep-chip:focus-visible {
+.frost-chip:focus-visible {
   outline: 2px solid var(--frost-accent, #9db4ff);
   outline-offset: 2px;
 }
@@ -625,8 +684,8 @@ html:not(.frost-on) #frost-peek {
   color: var(--frost-text2);
 }
 
-/* Shown in the bar while a sleep timer runs; click to cancel. */
-.frost-sleep-chip {
+/* Shown in the bar while a sleep timer, a speed or a repeating section is on; click to cancel. */
+.frost-chip {
   all: unset;
   box-sizing: border-box;
   height: 28px;
@@ -644,13 +703,13 @@ html:not(.frost-on) #frost-peek {
   cursor: pointer;
   transition: background 160ms ease;
 }
-.frost-sleep-chip[hidden] {
+.frost-chip[hidden] {
   display: none;
 }
-.frost-sleep-chip:hover {
+.frost-chip:hover {
   background: color-mix(in srgb, var(--frost-accent, #9db4ff) 26%, transparent);
 }
-.frost-sleep-chip svg {
+.frost-chip svg {
   width: 15px;
   height: 15px;
 }
@@ -741,6 +800,7 @@ html.frost-on ytmusic-player-page tp-yt-paper-tabs #selectionBar {
   display: none !important;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tab {
+  height: calc(100% - 6px);
   margin: 3px;
   border-radius: 8px;
   text-transform: none !important;
@@ -761,7 +821,11 @@ html.frost-on ytmusic-player-page tp-yt-paper-tab[disabled] {
   opacity: 0.4;
 }
 
-/* Queue rows. */
+/* Queue rows, with "Playing from" above them on the same left and right edges. */
+html.frost-on ytmusic-player-page ytmusic-queue-header-renderer {
+  padding-inline: 8px !important;
+  box-sizing: border-box;
+}
 html.frost-on ytmusic-player-queue-item {
   border-radius: 10px;
   transition: background 160ms ease;
@@ -814,27 +878,41 @@ html.frost-on .frost-lyrics-host > :not(.frost-lyrics) {
 html.frost-on .frost-lyrics-host > .frost-lyrics {
   position: absolute;
   inset: 0;
-  --frost-ly-size: 30px;
+  --frost-ly-base: 30px;
   padding-inline: 20px;
 }
 
 /* ---------- Synced lyrics (Lyrics tab and Listening Room) ---------- */
 
 .frost-lyrics {
-  --frost-ly-size: clamp(24px, 2.6vw, 40px);
-  /* Line offsets are measured from here when scrolling the sung line into place. */
+  --frost-ly-base: clamp(24px, 2.6vw, 40px);
+  --frost-ly-size: calc(var(--frost-ly-base) * var(--frost-ly-scale, 1));
   position: relative;
   box-sizing: border-box;
   height: 100%;
+  color: var(--frost-text, #fff);
+  font-family: var(--frost-display, -apple-system, sans-serif);
+}
+html.frost-ly-size-small {
+  --frost-ly-scale: 0.78;
+}
+html.frost-ly-size-large {
+  --frost-ly-scale: 1.25;
+}
+.frost-ly-scroll {
+  /* Line offsets are measured from here when scrolling the sung line into place. */
+  position: relative;
+  height: 100%;
+  /* Room for the lit background to stick out past the words on both sides. */
+  margin-inline: calc(var(--frost-ly-size) * -0.35);
+  padding-inline: calc(var(--frost-ly-size) * 0.35);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  color: var(--frost-text, #fff);
-  font-family: var(--frost-display, -apple-system, sans-serif);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
 }
-.frost-lyrics::-webkit-scrollbar {
+.frost-ly-scroll::-webkit-scrollbar {
   display: none;
 }
 .frost-ly-pad {
@@ -844,8 +922,8 @@ html.frost-on .frost-lyrics-host > .frost-lyrics {
   all: unset;
   box-sizing: border-box;
   display: block;
-  width: 100%;
-  margin: 0 0 0.3em -0.35em;
+  width: calc(100% + 0.7em);
+  margin: 0 -0.35em 0.3em;
   padding: 0.12em 0.35em;
   border-radius: 0.3em;
   font-size: var(--frost-ly-size);
@@ -860,6 +938,21 @@ html.frost-on .frost-lyrics-host > .frost-lyrics {
   transform-origin: left center;
   cursor: pointer;
   transition: opacity 450ms ease, filter 450ms ease, transform 550ms var(--frost-ease, ease), background 160ms ease;
+}
+.frost-ly-line > span {
+  display: block;
+}
+/* Latin letters and the translation, under the line they belong to. */
+.frost-ly-sub {
+  margin-top: 0.12em;
+  font-size: 0.52em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--frost-text2, rgba(255, 255, 255, 0.6));
+}
+.frost-ly-line.is-active .is-roman {
+  color: var(--frost-text, #fff);
 }
 html.frost-type-editorial .frost-ly-line {
   font-weight: 560;
@@ -902,7 +995,7 @@ html.frost-type-editorial .frost-ly-line {
 .frost-ly-line.is-plain.is-gap {
   height: 0.8em;
 }
-.frost-ly-dots {
+.frost-ly-line > .frost-ly-dots {
   display: inline-flex;
   gap: 0.22em;
   padding: 0.3em 0;
@@ -912,12 +1005,12 @@ html.frost-type-editorial .frost-ly-line {
   height: 0.28em;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.6;
+  opacity: 0.35;
 }
 .frost-ly-credit {
   margin: 2em 0 0;
   font: 500 12px/1.4 var(--frost-ui, -apple-system, sans-serif);
-  color: var(--frost-text3, rgba(255, 255, 255, 0.35));
+  color: var(--frost-text2, rgba(255, 255, 255, 0.6));
 }
 .frost-ly-note {
   height: 100%;
@@ -950,8 +1043,84 @@ html.frost-type-editorial .frost-ly-line {
   border-radius: 10px;
   background: color-mix(in srgb, var(--frost-text, #fff) 9%, transparent);
 }
-.frost-lyrics[data-kind='loading'] {
+.frost-lyrics[data-kind='loading'] .frost-ly-scroll {
   padding-top: 18%;
+}
+/* Reading and timing options: out of the way until you reach for them. */
+.frost-ly-tools {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.frost-lyrics:hover .frost-ly-tools,
+.frost-ly-tools:focus-within {
+  opacity: 1;
+}
+.frost-ly-tool,
+#frost-room .frost-ly-tool {
+  all: unset;
+  box-sizing: border-box;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: 650 13px/1 var(--frost-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--frost-text, #fff);
+  background: var(--frost-mat-raised);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 8px 20px -10px rgba(0, 0, 0, 0.5);
+}
+.frost-ly-tool svg {
+  width: 17px;
+  height: 17px;
+}
+.frost-ly-tool:hover {
+  background: var(--frost-raised);
+}
+.frost-ly-tool[aria-pressed='true'],
+#frost-room .frost-ly-tool[aria-pressed='true'] {
+  color: var(--frost-on-accent);
+  background: var(--frost-accent);
+}
+.frost-ly-tool:disabled {
+  cursor: default;
+  color: var(--frost-text2);
+}
+.frost-ly-tool:focus-visible {
+  outline: 2px solid var(--frost-accent);
+  outline-offset: 2px;
+}
+.frost-ly-nudge {
+  display: inline-flex;
+  border-radius: 999px;
+  background: var(--frost-mat-raised);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 8px 20px -10px rgba(0, 0, 0, 0.5);
+}
+.frost-ly-nudge .frost-ly-tool,
+#frost-room .frost-ly-nudge .frost-ly-tool {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.frost-ly-nudge .frost-ly-tool:not(:disabled):hover {
+  background: color-mix(in srgb, var(--frost-text) 12%, transparent);
+}
+.frost-ly-tool.is-value {
+  min-width: 62px;
 }
 
 /* ---------- Optional tidy-ups ---------- */
@@ -1001,6 +1170,8 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
   background: var(--frost-bg, #111);
   overflow: hidden;
   opacity: 0;
+  /* While it fades out, clicks already belong to the page behind it. */
+  pointer-events: none;
   transition: opacity 380ms var(--frost-ease, ease);
   -webkit-font-smoothing: antialiased;
 }
@@ -1009,8 +1180,10 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
 }
 #frost-room.is-open {
   opacity: 1;
+  pointer-events: auto;
 }
-#frost-room button {
+/* No weight of its own, so each button's own look wins over it. */
+:where(#frost-room) button {
   font: inherit;
   color: inherit;
 }
@@ -1018,14 +1191,17 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
   outline: 2px solid var(--frost-accent);
   outline-offset: 3px;
 }
+#frost-room:focus,
+#frost-room:focus-visible {
+  outline: none;
+}
 .frost-room-bg {
   position: absolute;
-  inset: -20%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(110px) saturate(1.7);
+  inset: 0;
+  overflow: hidden;
+}
+.frost-room-bg .frost-bd-layer.is-shown {
   opacity: 0.85;
-  transition: background-image 1s ease;
 }
 .frost-room-shade {
   position: absolute;
@@ -1070,7 +1246,7 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
 .frost-room-keys {
   margin-left: auto;
   font-size: 12px;
-  color: var(--frost-text3);
+  color: var(--frost-text2);
 }
 .frost-stage {
   position: absolute;
@@ -1106,8 +1282,15 @@ html.frost-hide-upsell ytmusic-mealbar-promo-renderer {
   inset: 0;
   cursor: pointer;
   transform-style: preserve-3d;
-  transition: transform 700ms var(--frost-ease), filter 700ms ease;
+  transition: transform 700ms var(--frost-ease), filter 700ms ease, opacity 500ms ease;
   filter: brightness(calc(1 - var(--frost-dim, 0)));
+}
+/* On its way in or out at the end of the row. */
+.frost-cover.is-away {
+  opacity: 0;
+}
+.frost-cover:not(.is-current):hover {
+  filter: brightness(1);
 }
 .frost-sleeve {
   position: relative;
@@ -1245,25 +1428,80 @@ html.frost-type-editorial .frost-room-title {
   text-align: right;
 }
 .frost-track-bar {
+  --fill: 0%;
+  -webkit-appearance: none;
+  appearance: none;
   flex: 1;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.frost-track-bar:disabled {
+  cursor: default;
+}
+.frost-track-bar::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--frost-text) 14%, transparent);
-  overflow: hidden;
+  background: linear-gradient(to right, var(--frost-accent) var(--fill), color-mix(in srgb, var(--frost-text) 16%, transparent) var(--fill));
+  transition: height 160ms var(--frost-ease);
 }
-.frost-track-fill {
-  height: 100%;
-  background: var(--frost-accent);
-  box-shadow: 0 0 10px var(--frost-glow);
-  transform-origin: left;
-  transform: scaleX(0);
-  transition: transform 250ms linear;
+.frost-track-bar:hover::-webkit-slider-runnable-track,
+.frost-track-bar:focus-visible::-webkit-slider-runnable-track {
+  height: 6px;
+}
+/* The repeating section stands out from the rest of the line. */
+.frost-track-bar.has-loop::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(to right, transparent var(--from), color-mix(in srgb, var(--frost-text) 60%, transparent) var(--from) calc(var(--to) + 2px), transparent calc(var(--to) + 2px)),
+    linear-gradient(to right, var(--frost-accent) var(--fill), color-mix(in srgb, var(--frost-text) 16%, transparent) var(--fill));
+}
+.frost-track-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  transform: scale(0);
+  transition: transform 160ms var(--frost-ease);
+}
+.frost-track-bar:hover::-webkit-slider-thumb,
+.frost-track-bar:active::-webkit-slider-thumb,
+.frost-track-bar:focus-visible::-webkit-slider-thumb {
+  margin-top: -4px;
+  transform: none;
 }
 .frost-ctls {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
+}
+/* Like, repeat a section, speed and full screen: quieter than the transport between them. */
+.frost-ctl-small {
+  color: var(--frost-text2) !important;
+}
+.frost-ctl-small:hover {
+  color: var(--frost-text) !important;
+}
+.frost-ctl.frost-ctl-small svg {
+  width: 20px;
+  height: 20px;
+}
+.frost-ctl-small[aria-pressed='true'],
+.frost-ctl-speed.is-set {
+  color: var(--frost-accent) !important;
+}
+.frost-ctl-small:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#frost-room .frost-ctl-speed {
+  font: 650 13px/1 var(--frost-ui);
+  letter-spacing: -0.02em;
 }
 .frost-ctl {
   all: unset;
@@ -1321,7 +1559,7 @@ html.frost-type-editorial .frost-room-title {
 }
 
 /* Lyrics mode: the cover on the left, the words on the right. */
-.frost-room-lyrics {
+.frost-room-pill {
   all: unset;
   box-sizing: border-box;
   height: 32px;
@@ -1339,14 +1577,14 @@ html.frost-type-editorial .frost-room-title {
   box-shadow: var(--frost-edge);
   transition: background 160ms ease, color 160ms ease;
 }
-.frost-room-lyrics[hidden] {
+.frost-room-pill[hidden] {
   display: none;
 }
-.frost-room-lyrics svg {
+.frost-room-pill svg {
   width: 17px;
   height: 17px;
 }
-.frost-room-lyrics[aria-pressed='true'] {
+.frost-room-pill[aria-pressed='true'] {
   background: var(--frost-text);
   color: var(--frost-bg);
 }
@@ -1369,7 +1607,7 @@ html.frost-type-editorial .frost-room-title {
   margin-right: 0;
 }
 #frost-room.is-lyrics .frost-stage > .frost-lyrics {
-  --frost-ly-size: clamp(30px, 3.4vw, 54px);
+  --frost-ly-base: clamp(30px, 3.4vw, 54px);
   display: block;
   grid-area: 1 / 2;
   align-self: stretch;
@@ -1380,20 +1618,21 @@ html.frost-type-editorial .frost-room-title {
   .frost-lyrics[data-kind='loading'] .frost-ly-skeleton {
     animation: frost-pulse 1.4s ease-in-out infinite alternate;
   }
+  /* One dot after another fills over the length of the break. */
   .frost-ly-line.is-active .frost-ly-dots i {
-    animation: frost-pulse 0.9s ease-in-out infinite alternate;
+    animation: frost-dot calc(var(--frost-gap, 6s) / 3) linear calc(var(--frost-gap-at, 0s) + var(--frost-gap, 6s) / 3 * var(--i, 0)) both;
   }
-  .frost-ly-line.is-active .frost-ly-dots i:nth-child(2) {
-    animation-delay: 0.3s;
+  html:not(.frost-playing) .frost-ly-dots i {
+    animation-play-state: paused;
   }
-  .frost-ly-line.is-active .frost-ly-dots i:nth-child(3) {
-    animation-delay: 0.6s;
+  .frost-ly-dots i:nth-child(2) {
+    --i: 1;
+  }
+  .frost-ly-dots i:nth-child(3) {
+    --i: 2;
   }
   #frost-room.is-playing .frost-disc-spin {
     animation: frost-spin 1.8s linear infinite;
-  }
-  html.frost-motion .frost-room-bg {
-    animation: frost-drift 40s ease-in-out infinite alternate;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1403,7 +1642,8 @@ html.frost-type-editorial .frost-room-title {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #frost-caption span {
+  #frost-caption span,
+  .frost-room-meta span {
     animation: frost-rise 320ms var(--frost-ease, ease) both;
   }
   #frost-peek:not([hidden]) {
@@ -1428,6 +1668,19 @@ html.frost-type-editorial .frost-room-title {
     opacity: 1;
   }
 }
+@keyframes frost-dot {
+  from {
+    opacity: 0.35;
+    transform: none;
+  }
+  80% {
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @keyframes frost-spin {
   to {
     transform: rotate(360deg);
@@ -1445,7 +1698,7 @@ html.frost-type-editorial .frost-room-title {
   .frost-room-keys {
     display: none;
   }
-  .frost-room-lyrics {
+  .frost-room-pill {
     margin-left: auto;
   }
   /* Too narrow for side by side: the words take the stage. */
@@ -1457,5 +1710,410 @@ html.frost-type-editorial .frost-room-title {
   }
   #frost-room.is-lyrics .frost-stage > .frost-lyrics {
     grid-area: 1 / 1;
+  }
+}
+
+/* ---------- Listening Room: up next, and the quiet after you stop moving ---------- */
+
+.frost-room-meta span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.frost-room-queue {
+  position: absolute;
+  top: 74px;
+  right: 24px;
+  bottom: 28px;
+  width: min(340px, calc(100vw - 48px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--frost-mat);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  z-index: 4;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(24px);
+  transition: opacity 260ms ease, transform 420ms var(--frost-ease), visibility 0s 420ms;
+}
+#frost-room.is-queue .frost-room-queue {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 260ms ease, transform 420ms var(--frost-ease);
+}
+.frost-room-queue header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 10px;
+  font-size: 12px;
+  color: var(--frost-text2);
+}
+.frost-room-queue h3 {
+  margin: 0;
+  font: 700 17px/1.2 var(--frost-display);
+  letter-spacing: -0.01em;
+  color: var(--frost-text);
+}
+.frost-room-rows {
+  overflow-y: auto;
+  padding: 0 8px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--frost-text) 22%, transparent) transparent;
+}
+#frost-room .frost-room-rows button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px 7px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  font: 14px/1.3 var(--frost-ui);
+}
+#frost-room .frost-room-rows button:hover {
+  background: color-mix(in srgb, var(--frost-text) 9%, transparent);
+}
+#frost-room .frost-room-rows button:focus-visible {
+  outline: 2px solid var(--frost-accent);
+  outline-offset: -2px;
+}
+.frost-room-rows img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--frost-raised);
+}
+.frost-room-rows .frost-time {
+  min-width: 0;
+}
+/* Wide enough for both: the row of covers moves over instead of sitting under the list. */
+@media (min-width: 1100px) {
+  .frost-stage,
+  .frost-room-dock {
+    transition: right 520ms var(--frost-ease), left 520ms var(--frost-ease), transform 700ms var(--frost-ease) 80ms, opacity 500ms ease 80ms;
+  }
+  #frost-room.is-queue .frost-stage {
+    right: 372px;
+  }
+  #frost-room.is-queue .frost-room-dock {
+    left: calc(50% - 186px);
+  }
+}
+
+#frost-room.is-idle {
+  cursor: none;
+}
+.frost-room-top,
+.frost-ctls,
+.frost-track {
+  transition: opacity 600ms ease;
+}
+#frost-room.is-idle .frost-room-top,
+#frost-room.is-idle .frost-ctls,
+#frost-room.is-idle .frost-ly-tools {
+  opacity: 0;
+}
+#frost-room.is-idle .frost-track {
+  opacity: 0.55;
+}
+#frost-room.is-idle .frost-room-dock {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: translate(-50%, 44px);
+}
+#frost-room.is-idle:not(.is-lyrics) .frost-flow {
+  transform: translateY(14px) scale(1.05);
+}
+
+/* ---------- A repeating section, drawn on the dock's progress line ---------- */
+
+.frost-loop-marks {
+  position: absolute;
+  /* The same line YouTube Music's slider draws, once Frost has moved it. */
+  left: 18px;
+  right: 18px;
+  top: 6px;
+  height: 3px;
+  pointer-events: none;
+}
+.frost-loop-marks[hidden],
+html:not(.frost-on) .frost-loop-marks {
+  display: none;
+}
+.frost-loop-marks i {
+  position: absolute;
+  top: -3px;
+  height: 9px;
+  left: calc(var(--from) * 100%);
+  width: calc((var(--to) - var(--from)) * 100%);
+  min-width: 2px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  border-inline: 2px solid var(--frost-text);
+  background: color-mix(in srgb, var(--frost-text) 28%, transparent);
+}
+.frost-loop-marks.is-open i {
+  border-right: 0;
+  border-radius: 1px;
+}
+
+/* ---------- HUD: what a key press just did ---------- */
+
+#frost-hud {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  z-index: 2147483600;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 48px);
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 18px 8px 14px;
+  border-radius: 999px;
+  font: 600 14px/1.3 var(--frost-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--frost-text, #fff);
+  background: var(--frost-mat-raised, #2a2d38);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 20px 50px -18px rgba(0, 0, 0, 0.7);
+}
+#frost-hud[hidden] {
+  display: none;
+}
+#frost-hud svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--frost-accent, #9db4ff);
+}
+.frost-hud-meter {
+  width: 96px;
+  height: 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--frost-text) 18%, transparent);
+}
+.frost-hud-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--frost-text);
+  transform-origin: left;
+  transform: scaleX(var(--level, 0));
+}
+#frost-hud button {
+  all: unset;
+  flex: none;
+  padding: 6px 14px;
+  margin-right: -8px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--frost-on-accent, #0b0d14);
+  background: var(--frost-accent, #9db4ff);
+}
+#frost-hud button:focus-visible {
+  outline: 2px solid var(--frost-text, #fff);
+  outline-offset: 2px;
+}
+
+/* ---------- Command bar ---------- */
+
+#frost-cmd {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483500;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: min(18vh, 180px) 20px 20px;
+  background: color-mix(in srgb, var(--frost-bg) 30%, transparent);
+}
+#frost-cmd[hidden] {
+  display: none;
+}
+.frost-cmd-sheet {
+  width: min(620px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  font: 15px/1.35 var(--frost-ui, -apple-system, sans-serif);
+  color: var(--frost-text);
+  background: color-mix(in srgb, var(--frost-raised) 86%, transparent);
+  -webkit-backdrop-filter: var(--frost-filter);
+  backdrop-filter: var(--frost-filter);
+  box-shadow: var(--frost-edge), 0 40px 100px -24px rgba(0, 0, 0, 0.75), 0 8px 24px -8px rgba(0, 0, 0, 0.4);
+}
+.frost-cmd-input {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 20px 24px;
+  font: 400 21px/1.2 var(--frost-display, -apple-system, sans-serif);
+  letter-spacing: -0.01em;
+  color: var(--frost-text);
+  caret-color: var(--frost-accent);
+}
+.frost-cmd-input::placeholder {
+  color: var(--frost-text3);
+}
+.frost-cmd-list {
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+  border-top: 0.5px solid var(--frost-sep);
+  scrollbar-width: none;
+}
+.frost-cmd-section {
+  padding: 10px 14px 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--frost-text2);
+}
+.frost-cmd-row {
+  display: grid;
+  grid-template-columns: 32px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 6px 12px 6px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.frost-cmd-row[aria-selected='true'] {
+  background: color-mix(in srgb, var(--frost-accent) 24%, transparent);
+}
+.frost-cmd-face {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  overflow: hidden;
+  color: var(--frost-text2);
+  background: color-mix(in srgb, var(--frost-text) 8%, transparent);
+}
+.frost-cmd-row[aria-selected='true'] .frost-cmd-face {
+  color: var(--frost-text);
+}
+.frost-cmd-face svg {
+  width: 18px;
+  height: 18px;
+}
+.frost-cmd-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frost-cmd-title,
+.frost-cmd-detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.frost-cmd-title {
+  max-width: 360px;
+  font-weight: 550;
+}
+.frost-cmd-detail {
+  font-size: 13px;
+  color: var(--frost-text2);
+}
+.frost-cmd-row kbd {
+  grid-column: 4;
+  font: 500 12px/1 var(--frost-ui);
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--frost-text2);
+  background: color-mix(in srgb, var(--frost-text) 9%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #frost-hud:not([hidden]) {
+    animation: frost-drop 240ms var(--frost-ease, ease) both;
+  }
+  /* The colour fades rather than the whole layer: glass inside a fading layer can't see the page to blur it. */
+  #frost-cmd:not([hidden]) {
+    animation: frost-scrim 140ms ease;
+  }
+  #frost-cmd:not([hidden]) .frost-cmd-sheet {
+    animation: frost-sheet 260ms var(--frost-ease, ease) both;
+  }
+}
+@keyframes frost-scrim {
+  from {
+    background-color: transparent;
+  }
+}
+@keyframes frost-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes frost-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- What the system asks for ---------- */
+
+/* macOS "Reduce transparency": solid surfaces, whatever the Glass setting. */
+@media (prefers-reduced-transparency: reduce) {
+  html.frost-on.frost-on {
+    --frost-mat: var(--frost-surface);
+    --frost-mat-side: var(--frost-bg);
+    --frost-mat-raised: var(--frost-raised);
+    --frost-dock: var(--frost-surface);
+    --frost-bar-fill: var(--frost-bg);
+    --frost-filter: none;
+  }
+  html.frost-on ytmusic-player-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .frost-cmd-sheet {
+    background: var(--frost-raised);
+  }
+}
+/* macOS "Increase contrast": quiet text speaks up, and edges are drawn. */
+@media (prefers-contrast: more) {
+  html.frost-on {
+    --frost-text2: var(--frost-text) !important;
+    --frost-text3: var(--frost-text) !important;
+    --frost-sep: color-mix(in srgb, var(--frost-text) 45%, transparent) !important;
+  }
+  .frost-ly-line {
+    opacity: 0.75;
+    filter: none;
   }
 }

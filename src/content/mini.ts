@@ -175,7 +175,7 @@ export class MiniPlayer {
     }
     e.total.textContent = formatTime(d);
     e.bar.style.setProperty('--fill', `${d ? (t / d) * 100 : 0}%`);
-    const lines = currentLines(this.lyrics.state);
+    const lines = currentLines(this.lyrics);
     e.root.classList.toggle('has-lyric', !!lines?.now);
     if (lines && e.line.textContent !== lines.now) {
       e.line.textContent = lines.now;

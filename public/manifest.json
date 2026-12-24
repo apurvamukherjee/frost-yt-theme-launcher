@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Frost for YouTube Music by Apurva",
   "short_name": "Frost",
-  "version": "1.4.1",
-  "description": "Glass themes, album-art colour, synced lyrics, a floating mini player and 3D covers for YouTube Music.",
+  "version": "2.0.0",
+  "description": "Glass themes, album-art colour, synced lyrics, a command bar, a mini player and a Listening Room for YouTube Music.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "action": {
@@ -26,13 +26,20 @@
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
   ],
   "commands": {
     "play-pause": { "suggested_key": { "default": "Ctrl+Shift+8", "mac": "Command+Shift+8" }, "description": "Play or pause", "global": true },
     "previous-track": { "suggested_key": { "default": "Ctrl+Shift+7", "mac": "Command+Shift+7" }, "description": "Previous track", "global": true },
     "next-track": { "suggested_key": { "default": "Ctrl+Shift+9", "mac": "Command+Shift+9" }, "description": "Next track", "global": true },
-    "like-track": { "description": "Like the song playing" }
+    "like-track": { "description": "Like the song playing" },
+    "loop-section": { "description": "Repeat a section: start, end, stop" }
   },
   "web_accessible_resources": [
     { "resources": ["fonts/*.woff2"], "matches": ["https://music.youtube.com/*"] }

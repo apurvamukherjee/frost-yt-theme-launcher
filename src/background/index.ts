@@ -1,6 +1,7 @@
 import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 import { pickSeeds, type Seeds } from '../shared/color.ts';
 import { cleanTitle, parseQuery, parseRecords, pickLyrics, primaryArtist, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
+import { fromCache, LYRICS_KEY, parseCache, withLyrics, type LyricsCache } from '../shared/lyrics-cache.ts';
 import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../shared/player.ts';
 
 /**
@@ -38,7 +39,20 @@ async function seedsFor(url: string): Promise<Seeds> {
 const LRCLIB = 'https://lrclib.net/api/search';
 // LRCLIB asks apps to name themselves; browsers won't let an extension set User-Agent.
 const CLIENT = `Frost for YouTube Music v${chrome.runtime.getManifest().version}`;
-const lyricsCache = new Map<string, Lyrics>();
+
+/** Read from disk once per worker, then kept in step with it. */
+let onDisk: Promise<LyricsCache> | null = null;
+const lyricsCache = (): Promise<LyricsCache> =>
+  (onDisk ??= chrome.storage.local
+    .get(LYRICS_KEY)
+    .then((got) => parseCache(got[LYRICS_KEY]))
+    .catch(() => ({})));
+
+/** Chained onto the last read or write, so two songs kept at once can't lose one another. */
+async function keepLyrics(key: string, lyrics: Lyrics): Promise<void> {
+  onDisk = lyricsCache().then((c) => withLyrics(c, key, lyrics, Date.now()));
+  await chrome.storage.local.set({ [LYRICS_KEY]: await onDisk });
+}
 
 /** One LRCLIB search; null when it found nothing at all. */
 async function search(params: Record<string, string>, q: LyricsQuery): Promise<Lyrics | null> {
@@ -56,7 +70,7 @@ async function search(params: Record<string, string>, q: LyricsQuery): Promise<L
 async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
   const title = cleanTitle(q.title, q.artist);
   const key = `${title}\u0000${q.artist}\u0000${Math.round(q.duration)}`.toLowerCase();
-  const hit = lyricsCache.get(key);
+  const hit = fromCache(await lyricsCache(), key, Date.now());
   if (hit) return hit;
   const lead = primaryArtist(q.artist);
   const tries: Record<string, string>[] = [
@@ -78,7 +92,7 @@ async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
     if (got && rank[got.kind] > rank[best.kind]) best = got;
     if (best.kind === 'synced') break;
   }
-  remember(lyricsCache, key, best, 60);
+  void keepLyrics(key, best).catch((err: unknown) => console.warn('Frost: could not keep these lyrics', err));
   return best;
 }
 
@@ -144,6 +158,10 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
   if (msg?.type === MSG.notify) {
     const n = parseNotice(msg.notice);
     if (fromOurPage(sender) && n) notify(n).catch((err: unknown) => console.warn('Frost: notification failed', err));
+    return;
+  }
+  if (msg?.type === MSG.replay) {
+    if (fromOurPage(sender)) void chrome.tabs.create({ url: chrome.runtime.getURL('replay.html') });
     return;
   }
   if (msg?.type === MSG.seeds) {

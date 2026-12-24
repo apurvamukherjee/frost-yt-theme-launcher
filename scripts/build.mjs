@@ -15,6 +15,7 @@ mkdirSync(join(out, 'fonts'), { recursive: true });
 await build({
   entryPoints: {
     content: join(root, 'src/content/index.ts'),
+    page: join(root, 'src/content/page.ts'),
     background: join(root, 'src/background/index.ts'),
     popup: join(root, 'src/popup/popup.ts'),
     replay: join(root, 'src/replay/replay.ts'),

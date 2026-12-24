@@ -1,5 +1,6 @@
-import { splitByline } from '../shared/art.ts';
+import { parseTime, splitByline } from '../shared/art.ts';
 import { totalFromTimeInfo } from '../shared/lyrics.ts';
+import { ART_ATTR, ASK_ART } from '../shared/queue-art.ts';
 
 export interface Track {
   key: string;
@@ -8,16 +9,23 @@ export interface Track {
   album: string;
   /** Artwork URL as YouTube Music serves it in the player bar (small). */
   art: string | null;
+  /** An advert is playing, so there's nothing to look up, count or announce. */
+  ad: boolean;
 }
 
 export interface QueueEntry {
   title: string;
   artist: string;
   art: string | null;
+  /** Seconds; 0 when the row doesn't say. */
+  duration: number;
   el: HTMLElement;
 }
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** An advert is showing in the player. */
+export const isAd = (): boolean => !!document.querySelector('.html5-video-player.ad-showing');
 
 /** Read the current track from the player bar. Returns null when nothing is loaded. */
 export function readTrack(): Track | null {
@@ -28,21 +36,25 @@ export function readTrack(): Track | null {
   const art = img?.src && img.src.startsWith('http') ? img.src : null;
   if (!title && !art) return null;
   const { artist, album } = splitByline(text(bar.querySelector('.content-info-wrapper .byline, .byline')));
-  return { key: `${title}\u0000${art ?? ''}`, title, artist, album, art };
+  const ad = isAd();
+  return { key: `${title}\u0000${art ?? ''}${ad ? '\u0000ad' : ''}`, title, artist, album, art, ad };
 }
 
 /** The visible queue ("Up next"), skipping the hidden counterpart rows YouTube Music keeps for video mode. */
 export function readQueue(): { items: QueueEntry[]; current: number } {
+  // Answered before this returns: events pass between the two worlds at once.
+  document.dispatchEvent(new CustomEvent(ASK_ART));
   const all = document.querySelectorAll<HTMLElement>('ytmusic-player-queue ytmusic-player-queue-item');
   const items: QueueEntry[] = [];
   let current = -1;
   for (const el of all) {
     if (el.closest('#counterpart-renderer')) continue;
-    const img = el.querySelector<HTMLImageElement>('img');
+    const art = el.getAttribute(ART_ATTR) ?? el.querySelector('img')?.src;
     items.push({
       title: text(el.querySelector('.song-title')),
-      artist: text(el.querySelector('.byline')),
-      art: img?.src && img.src.startsWith('http') ? img.src : null,
+      artist: splitByline(text(el.querySelector('.byline'))).artist,
+      art: art?.startsWith('http') ? art : null,
+      duration: parseTime(text(el.querySelector('.duration'))),
       el,
     });
     if (current < 0 && el.hasAttribute('selected')) current = items.length - 1;
@@ -50,20 +62,43 @@ export function readQueue(): { items: QueueEntry[]; current: number } {
   return { items, current };
 }
 
-/** Polls the player bar (cheap, and survives YouTube Music re-rendering it). */
-export function watchTrack(onChange: (t: Track | null) => void, intervalMs = 700): () => void {
-  let lastKey: string | null | undefined;
-  const tick = () => {
-    const t = readTrack();
-    const key = t?.key ?? null;
-    if (key !== lastKey) {
-      lastKey = key;
-      onChange(t);
-    }
+/** Play the song in a queue row, the way clicking its cover does. */
+export function playEntry(q: QueueEntry): void {
+  (q.el.querySelector<HTMLElement>('ytmusic-play-button-renderer') ?? q.el).click();
+}
+
+/** Long enough for YouTube Music to finish filling in the title, artist and cover together. */
+const SETTLE_MS = 40;
+
+/**
+ * Calls back whenever anything in the player bar changes, and once at the start. It listens
+ * rather than polls, so a new song shows at once even in a background tab, where timers are slowed.
+ */
+export function watchBar(onChange: () => void): void {
+  let bar: Element | null = null;
+  let timer = 0;
+  const run = () => {
+    timer = 0;
+    onChange();
   };
-  tick();
-  const id = window.setInterval(tick, intervalMs);
-  return () => window.clearInterval(id);
+  const soon = () => {
+    timer ||= window.setTimeout(run, SETTLE_MS);
+  };
+  const seen = new MutationObserver(soon);
+  const attach = () => {
+    const found = document.querySelector('ytmusic-player-bar');
+    if (found === bar) return;
+    bar = found;
+    seen.disconnect();
+    if (!found) return;
+    seen.observe(found, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'like-status'] });
+    onChange();
+  };
+  attach();
+  // The bar arrives after the page does, and could be rebuilt; this only looks for it.
+  window.setInterval(attach, 1000);
+  // Adverts swap the video without always touching the bar.
+  for (const e of ['loadedmetadata', 'emptied']) document.addEventListener(e, soon, true);
 }
 
 export function media(): HTMLVideoElement | null {

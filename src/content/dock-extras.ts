@@ -26,7 +26,7 @@ export class Caption {
   }
 
   private tick(): void {
-    const now = this.enabled && isPlaying() ? (currentLines(this.store.state)?.now ?? '') : '';
+    const now = this.enabled && isPlaying() ? (currentLines(this.store)?.now ?? '') : '';
     // '♪' marks an instrumental break; the caption steps aside for those.
     const text = now === '♪' ? '' : now;
     this.el.hidden = !text;
