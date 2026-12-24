@@ -2860,7 +2860,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.turned = exports.expected = void 0;
 const expected = (r, now) => (r.running ? r.t + ((now - r.at) / 1000) * r.rate : r.t);
 exports.expected = expected;
-const SLIP = 0.05;
+const SLIP = 0.02;
 const turned = (last, now) => last.running !== now.running || last.rate !== now.rate || Math.abs((0, exports.expected)(last, now.at) - now.t) > SLIP;
 exports.turned = turned;
 
