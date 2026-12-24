@@ -19,7 +19,7 @@
     if (!w) return `- text: ''\n  start_ms: ${s * 1000}\n`;
     const held = Number(/~([\d.]+)/.exec(w)?.[1] ?? 0);
     const words = clean(w).split(' ');
-    const room = Math.min(next - s - 0.3, words.length * 0.55) - held;
+    const room = Math.max(0.5 * (words.length - 1), Math.min(next - s - 0.3, words.length * 0.55) - held);
     const letters = words.slice(0, held ? -1 : undefined).reduce((n, x) => n + x.length + 1, 0);
     let at = s;
     const out = words.map((x, j) => {
@@ -2481,6 +2481,7 @@ const lyrics_ts_1 = __r("shared/lyrics.ts");
 exports.LEAD = 0.2;
 const WORD_LEAD = 0.05;
 const HOLD = 0.75;
+const LETTER = 0.14;
 function score(source) {
     const lines = (0, lyrics_ts_1.withBreaks)(source);
     const cues = [];
@@ -2604,8 +2605,12 @@ function timedUnits(l, cue, until) {
                 steps.push({ at: rel(p.end), share: done / total });
             }
         }
-        return { text, at, len, ...(steps.length ? { steps } : {}), hold: total <= 14 ? clamp((len - HOLD) / 1.6 + 0.25, 0, 1) * (len >= HOLD ? 1 : 0) : 0, aside };
+        return { text, at, len, ...(steps.length ? { steps } : {}), hold: holdOf(len, total), aside };
     });
+}
+function holdOf(len, letters) {
+    const over = len - Math.max(HOLD, letters * LETTER);
+    return over < 0 || letters > 14 ? 0 : clamp(over / 1.6 + 0.25, 0, 1);
 }
 function asides(words) {
     let inside = false;
