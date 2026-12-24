@@ -3,12 +3,12 @@ import { artAtSize, formatTime } from '../shared/art.ts';
 import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
 import { formatSpeed, parseSpeed } from '../shared/practice.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
+import { pageShortcuts } from '../shared/shortcuts.ts';
 import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
 import { ACCENTS, chosenTheme, isLightPalette, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const isMac = /Mac/i.test(navigator.platform);
-const keys = (mac: string, other: string) => (isMac ? mac : other);
 
 let settings: Settings = { ...DEFAULTS };
 let now: NowPlaying | null = null;
@@ -412,13 +412,9 @@ async function renderShortcuts(): Promise<void> {
     );
   list.replaceChildren(...rows);
   $('page-keys').replaceChildren(
-    ...[
-      ['Command bar', keys('⌘K', 'Ctrl+K')],
-      ['Listening Room', keys('⌥⇧L', 'Alt+Shift+L')],
-      ['Mini player', keys('⌥⇧M', 'Alt+Shift+M')],
-      ['Repeat a section: start, end, stop', keys('⌥⇧R', 'Alt+Shift+R')],
-      ['Slower, faster', keys('⌥⇧, and ⌥⇧.', 'Alt+Shift+, and .')],
-    ].map(([what, key]) => h('div', { class: 'row' }, h('span', { class: 'row-label' }, what), h('kbd', { class: 'key' }, key))),
+    ...pageShortcuts(isMac).map(({ does, keys }) =>
+      h('div', { class: 'row' }, h('span', { class: 'row-label' }, does), h('kbd', { class: 'key' }, keys.map((k) => k.join(isMac ? '' : '+')).join(' and '))),
+    ),
   );
 }
 

@@ -1,29 +1,17 @@
-import {
-  DURATION_TOLERANCE,
-  lineAt,
-  lineLength,
-  NUDGES_KEY,
-  nudged,
-  parseLyrics,
-  parseNudges,
-  songKey,
-  withIntro,
-  withNudge,
-  type LyricLine,
-  type Lyrics,
-  type LyricsQuery,
-  type Nudges,
-} from '../shared/lyrics.ts';
+import type { Reading } from '../shared/clock.ts';
+import { DURATION_TOLERANCE, NUDGES_KEY, nudged, parseLyrics, parseNudges, songKey, withNudge, type Lyrics, type LyricsQuery, type Nudges } from '../shared/lyrics.ts';
+import { phraseAt, score, type Phrase } from '../shared/phrase.ts';
 import { MSG } from '../shared/player.ts';
 import { romanizeAll } from '../shared/romanize.ts';
+import { spring } from '../shared/spring.ts';
+import { LOOK, LOOK_AGAIN, onSong, readSong } from './clock.ts';
 import { h, icon, ICONS } from './dom.ts';
+import { calm, SungLine } from './sung-line.ts';
 import { isPlaying, media, readQueue, seek, songLength, type Track } from './track.ts';
 import { canTranslate, LyricsTranslator, type TranslateStatus } from './translate.ts';
 
-export type LyricsState = Lyrics | { kind: 'loading' } | { kind: 'off' };
+export type LyricsState = Exclude<Lyrics, { kind: 'synced' }> | { kind: 'synced'; phrases: Phrase[] } | { kind: 'loading' } | { kind: 'off' };
 
-/** Lines light up this much early, so the eye lands on a line as it's sung rather than after. */
-const LEAD = 0.2;
 /** The next song's lyrics are fetched this long before it starts, in seconds. */
 const AHEAD = 30;
 
@@ -77,13 +65,20 @@ export class LyricsStore {
   }
 
   /** Where the song is, on the lyrics' own clock. */
-  time(): number {
-    return (media()?.currentTime ?? 0) + LEAD - this.nudge;
+  song(): Reading {
+    const r = readSong();
+    return { ...r, t: r.t - this.nudge };
   }
 
   /** Jump the song to a line. */
-  jump(line: LyricLine): void {
+  jump(line: Phrase): void {
     seek(line.time + this.nudge);
+  }
+
+  /** The words at a point in the song, for looking ahead along the seek bar. */
+  wordsAt(seconds: number): string {
+    if (this.state.kind !== 'synced') return '';
+    return this.state.phrases[phraseAt(this.state.phrases, seconds - this.nudge)]?.text ?? '';
   }
 
   subscribe(fn: () => void): void {
@@ -176,9 +171,8 @@ export class LyricsStore {
     for (const fn of this.listeners) fn();
   }
 
-  private set(s: LyricsState): void {
-    if (s.kind === 'synced') s = { ...s, lines: withIntro(s.lines) };
-    this.state = s;
+  private set(s: Lyrics | { kind: 'loading' } | { kind: 'off' }): void {
+    this.state = s.kind === 'synced' ? { kind: 'synced', phrases: score(s.lines) } : s;
     this.roman = romanizeAll(this.lines());
     this.startTranslating(false);
     this.tell();
@@ -186,7 +180,7 @@ export class LyricsStore {
 
   /** The words, line by line, timed or not. */
   lines(): string[] {
-    if (this.state.kind === 'synced') return this.state.lines.map((l) => l.text);
+    if (this.state.kind === 'synced') return this.state.phrases.map((p) => p.text);
     return this.state.kind === 'plain' ? this.state.text.split(/\r?\n/) : [];
   }
 
@@ -242,22 +236,40 @@ export class LyricsStore {
 /** What a view needs from the settings when one of its own buttons changes them. */
 export type SaveReadings = (r: Readings) => void;
 
+/** One line in the full view. Untimed words are rows too, with nothing to sing. */
+interface Row {
+  el: HTMLElement;
+  sung: SungLine | null;
+  /** How far it is from the current line, as last painted. */
+  d: number | null;
+}
+
+/** Where in the panel the sung line sits, from the top. */
+const EYE = 0.36;
+/** Lines glide to their place on a spring, each one a beat after the line before it. */
+const GLIDE = spring(105, 18);
+const LAG = 34;
+/** Lines this far off or further all look the same. */
+const FAR = 4;
+
 /**
- * Synced lyrics in the Apple Music manner: the sung line bright, the rest soft
- * and blurred with distance, scrolling itself unless you scroll, click a line to jump.
+ * Synced lyrics, full size: the sung line lit and moving, the rest soft and blurred with distance.
+ * It scrolls itself unless you scroll, and a click on a line jumps the song there.
  */
 export class LyricsView {
   readonly el: HTMLElement;
   private readonly scroller = h('div', { class: 'frost-ly-scroll' });
   private readonly tools = h('div', { class: 'frost-ly-tools', role: 'toolbar', 'aria-label': 'Lyrics options' });
-  private lines: LyricLine[] = [];
-  private rows: HTMLElement[] = [];
+  private readonly credit = h('p', { class: 'frost-ly-credit' }, 'Lyrics from LRCLIB');
+  private phrases: Phrase[] = [];
+  private rows: Row[] = [];
   private shown: LyricsState | null = null;
   private current = -2;
   private timer = 0;
   private visible = false;
   private browsingUntil = 0;
   private toolsShown = '';
+  private readonly glides = new Map<HTMLElement, Animation>();
 
   constructor(
     private readonly store: LyricsStore,
@@ -274,34 +286,38 @@ export class LyricsView {
     this.scroller.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) browse();
     });
-    for (const e of ['play', 'pause', 'ratechange']) document.addEventListener(e, () => this.follow(), true);
-    document.addEventListener('seeked', () => this.refresh(), true);
+    onSong(() => this.follow());
     // Nothing runs while the lyrics are out of sight.
     new IntersectionObserver(([e]) => {
       this.visible = e.isIntersecting;
       if (this.visible) this.refresh();
-      else this.follow();
+      else window.clearTimeout(this.timer);
     }).observe(this.el);
+    // A new width wraps the lines differently, and the one being sung has to stay where the eye is.
+    new ResizeObserver(() => this.settle('snap')).observe(this.scroller);
     store.subscribe(() => this.sync());
   }
 
-  /** Put the sung line in place at once, without an animated scroll. */
+  /** Put the sung line in place at once, without gliding there. */
   refresh(): void {
+    this.rows[this.current]?.sung?.rest();
     this.current = -2;
-    this.follow(true);
+    this.follow('snap');
   }
 
   private sync(): void {
     if (this.store.state !== this.shown) this.render(this.store.state);
-    this.paintReadings();
+    const taller = this.paintReadings();
     this.renderTools();
     this.follow();
+    if (taller) this.settle('snap');
   }
 
   private render(s: LyricsState): void {
     this.shown = s;
-    this.lines = [];
+    this.phrases = [];
     this.rows = [];
+    this.glides.clear();
     this.current = -2;
     this.el.dataset.kind = s.kind;
     this.scroller.scrollTop = 0;
@@ -321,47 +337,50 @@ export class LyricsView {
         return note('Couldn’t reach LRCLIB for lyrics.', retry);
       }
       case 'plain':
-        this.rows = this.store.lines().map((ln) => h('p', { class: `frost-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, h('span', {}, ln)));
-        return this.scroller.replaceChildren(...this.rows, credit());
+        this.rows = this.store.lines().map((ln) => ({ el: h('p', { class: `frost-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, h('span', {}, ln)), sung: null, d: null }));
+        return this.scroller.replaceChildren(...this.rows.map((r) => r.el), this.credit);
       case 'synced':
-        this.lines = s.lines;
-        this.rows = s.lines.map((ln) => {
-          const row = h(
-            'button',
-            { type: 'button', class: `frost-ly-line${ln.text ? '' : ' is-gap'}`, 'aria-label': ln.text ? undefined : 'Instrumental break' },
-            ln.text ? h('span', {}, ln.text) : h('span', { class: 'frost-ly-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-          );
-          row.addEventListener('click', () => {
-            this.store.jump(ln);
+        this.phrases = s.phrases;
+        this.rows = s.phrases.map((p) => {
+          const sung = new SungLine(p);
+          const el = h('button', { type: 'button', class: `frost-ly-line${p.text ? '' : ' is-gap'}`, 'aria-label': p.text || 'Instrumental break' }, sung.el);
+          el.addEventListener('click', () => {
+            this.store.jump(p);
             this.browsingUntil = 0;
             this.el.classList.remove('is-browsing');
             if (!isPlaying()) media()?.play().catch((err: unknown) => console.warn('Frost: could not resume playback', err));
           });
-          return row;
+          return { el, sung, d: null };
         });
-        this.scroller.replaceChildren(h('div', { class: 'frost-ly-pad' }), ...this.rows, credit(), h('div', { class: 'frost-ly-pad' }));
+        this.scroller.replaceChildren(h('div', { class: 'frost-ly-pad' }), ...this.rows.map((r) => r.el), this.credit, h('div', { class: 'frost-ly-pad' }));
     }
   }
 
-  /** The smaller lines under each lyric: Latin letters, and the translation. */
-  private paintReadings(): void {
+  /** The smaller lines under each lyric: Latin letters, and the translation. True when that moved any lines. */
+  private paintReadings(): boolean {
     const { readings, roman, translated } = this.store;
-    this.rows.forEach((row, i) => {
-      for (const [kind, text] of [
+    let moved = false;
+    this.rows.forEach(({ el }, i) => {
+      const subs = [
         ['roman', readings.romanize ? roman?.[i] : null],
         ['translation', readings.translate ? translated[i] : null],
-      ] as const) {
-        const had = row.querySelector<HTMLElement>(`.is-${kind}`);
+      ] as const;
+      for (const [kind, text] of subs) {
+        const had = el.querySelector<HTMLElement>(`.is-${kind}`);
+        if ((had?.textContent ?? '') === (text ?? '')) continue;
+        moved = true;
         if (!text) had?.remove();
-        else if (had) {
-          if (had.textContent !== text) had.textContent = text;
-        } else {
+        else if (had) had.textContent = text;
+        else {
           const sub = h('span', { class: `frost-ly-sub is-${kind}` }, text);
           if (kind === 'translation') sub.lang = navigator.language;
-          row.append(sub);
+          el.append(sub);
         }
       }
+      const p = this.phrases[i];
+      if (moved && p?.text) el.setAttribute('aria-label', [p.text, ...subs.map(([, t]) => t)].filter(Boolean).join('. '));
     });
+    return moved;
   }
 
   private renderTools(): void {
@@ -407,65 +426,71 @@ export class LyricsView {
     if (focused >= 0) this.tools.querySelectorAll('button')[focused]?.focus();
   }
 
-  /** Light the line being sung, then sleep until the next one is due. */
-  private follow(force = false): void {
+  /** Bring the view to where the song is now, then sleep until the next line is due. */
+  private follow(how: 'glide' | 'snap' = 'glide'): void {
     window.clearTimeout(this.timer);
-    if (!this.visible || !this.lines.length) return;
-    this.tick(force);
-    if (!isPlaying() && !this.browsingUntil) return;
-    const next = this.lines[this.current + 1];
-    const wait = next && isPlaying() ? ((next.time - this.store.time()) / (media()?.playbackRate || 1)) * 1000 : 5000;
-    const browse = this.browsingUntil ? this.browsingUntil - performance.now() : 5000;
-    this.timer = window.setTimeout(() => this.follow(), Math.max(16, Math.min(wait, browse, 5000)));
-  }
-
-  private tick(force: boolean): void {
-    if (this.browsingUntil && performance.now() >= this.browsingUntil) {
+    if (!this.visible || !this.phrases.length) return;
+    const song = this.store.song();
+    const i = phraseAt(this.phrases, song.t);
+    const browse = this.browsingUntil ? this.browsingUntil - performance.now() : LOOK;
+    if (browse <= 0) {
       this.browsingUntil = 0;
       this.el.classList.remove('is-browsing');
-      force = true;
     }
-    const now = this.store.time();
-    const i = lineAt(this.lines, now);
-    if (i === this.current && !force) return;
+    const turned = i !== this.current;
+    if (turned) this.turnTo(i);
+    if (turned || browse <= 0) this.settle(how);
+    const moved = this.rows[i]?.sung?.follow(song);
+    if (!isPlaying() && !this.browsingUntil) return;
+    const next = this.phrases[i + 1];
+    const due = next && song.running ? ((next.cue - song.t) / song.rate) * 1000 : LOOK;
+    this.timer = window.setTimeout(() => this.follow(), Math.max(8, Math.min(due, browse > 0 ? browse : LOOK, moved ? LOOK_AGAIN : LOOK)));
+  }
+
+  /** Hand the stage to a line. */
+  private turnTo(i: number): void {
+    this.rows[this.current]?.sung?.rest();
     this.current = i;
     this.rows.forEach((row, k) => {
-      const d = k - i;
-      row.classList.toggle('is-active', d === 0);
-      row.classList.toggle('is-past', d < 0);
-      if (d === 0) row.setAttribute('aria-current', 'true');
-      else row.removeAttribute('aria-current');
+      const d = Math.max(-FAR, Math.min(FAR, k - i));
+      if (d === row.d) return;
+      row.d = d;
+      row.el.classList.toggle('is-active', d === 0);
+      row.el.classList.toggle('is-past', d < 0);
+      if (d === 0) row.el.setAttribute('aria-current', 'true');
+      else row.el.removeAttribute('aria-current');
       // Lines further from the sung one blur more, like a shallow depth of field.
-      row.style.setProperty('--frost-ly-d', String(Math.min(4, Math.abs(d))));
+      row.el.style.setProperty('--frost-ly-d', String(Math.abs(d)));
     });
-    const row = this.rows[Math.max(0, i)];
-    if (i >= 0 && row.classList.contains('is-gap')) {
-      // The three dots fill as the break runs down, so you can see the singing coming.
-      const rate = media()?.playbackRate || 1;
-      row.style.setProperty('--frost-gap', `${(lineLength(this.lines, i) ?? 6) / rate}s`);
-      row.style.setProperty('--frost-gap-at', `${(this.lines[i].time - now) / rate}s`);
-    }
-    if (this.browsingUntil || !this.scroller.clientHeight) return;
-    const top = row.offsetTop - this.scroller.clientHeight * 0.36 + row.offsetHeight / 2;
-    const smooth = !force && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.scroller.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'instant' });
+    this.rows[i]?.sung?.perform();
   }
-}
 
-function credit(): HTMLElement {
-  return h('p', { class: 'frost-ly-credit' }, 'Lyrics from LRCLIB');
-}
-
-/** Seconds the last line stays up in small spaces once it has begun. */
-const LAST_LINE = 12;
-
-/** The line being sung and the next one, for small spaces like the mini player. */
-export function currentLines(store: LyricsStore): { now: string; next: string } | null {
-  const s = store.state;
-  if (s.kind !== 'synced') return null;
-  const t = store.time();
-  const i = lineAt(s.lines, t);
-  if (i === s.lines.length - 1 && t - (s.lines[i]?.time ?? 0) > LAST_LINE) return { now: '', next: '' };
-  const at = (k: number) => (store.readings.romanize && store.roman?.[k]) || (s.lines[k]?.text ?? '');
-  return { now: i < 0 ? '' : at(i) || '♪', next: at(i + 1) };
+  /**
+   * Put the current line where the eye is. The panel itself scrolls there at once, so scrolling by hand always works;
+   * gliding is each line drawn where it was and let go toward where it now is.
+   */
+  private settle(how: 'glide' | 'snap'): void {
+    const height = this.scroller.clientHeight;
+    const row = this.rows[Math.max(0, this.current)]?.el;
+    if (!row || !height || !this.phrases.length || this.browsingUntil) return;
+    const from = this.scroller.scrollTop;
+    const to = Math.min(this.scroller.scrollHeight - height, Math.max(0, row.offsetTop + row.offsetHeight / 2 - height * EYE));
+    const moves = how === 'glide' && !calm();
+    if (Math.abs(to - from) < 1 && moves) return;
+    const lines = [...this.rows.map((r) => r.el), this.credit];
+    const seen = moves ? lines.filter((el) => el.offsetTop + el.offsetHeight > Math.min(from, to) - 80 && el.offsetTop < Math.max(from, to) + height + 80) : [];
+    // A line caught in mid-glide sets off again from where it is.
+    const drift = seen.map((el) => (this.glides.has(el) ? Number.parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0') || 0 : 0));
+    for (const a of this.glides.values()) a.cancel();
+    this.glides.clear();
+    this.scroller.scrollTop = to;
+    // After a long jump the lines come in from the edge, not from wherever they were.
+    const far = Math.max(-height * 0.8, Math.min(height * 0.8, to - from));
+    seen.forEach((el, n) => {
+      const behind = (lines.indexOf(el) - this.current) * Math.sign(far);
+      const a = el.animate({ translate: [`0 ${far + drift[n]}px`, '0 0'] }, { duration: GLIDE.ms, easing: GLIDE.easing, delay: Math.max(0, Math.min(8, behind)) * LAG, fill: 'backwards' });
+      this.glides.set(el, a);
+      a.onfinish = () => this.glides.delete(el);
+    });
+  }
 }

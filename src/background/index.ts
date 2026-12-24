@@ -1,7 +1,8 @@
 import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 import { pickSeeds, type Seeds } from '../shared/color.ts';
 import { cleanTitle, parseQuery, parseRecords, pickLyrics, primaryArtist, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
-import { fromCache, LYRICS_KEY, parseCache, withLyrics, type LyricsCache } from '../shared/lyrics-cache.ts';
+import type { GlobalShortcut } from '../shared/shortcuts.ts';
+import { fromCache, LYRICS_KEY, OLD_LYRICS_KEY, parseCache, withLyrics, type LyricsCache } from '../shared/lyrics-cache.ts';
 import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../shared/player.ts';
 
 /**
@@ -42,6 +43,7 @@ const CLIENT = `Frost for YouTube Music v${chrome.runtime.getManifest().version}
 
 /** Read from disk once per worker, then kept in step with it. */
 let onDisk: Promise<LyricsCache> | null = null;
+chrome.runtime.onInstalled.addListener(() => void chrome.storage.local.remove(OLD_LYRICS_KEY));
 const lyricsCache = (): Promise<LyricsCache> =>
   (onDisk ??= chrome.storage.local
     .get(LYRICS_KEY)
@@ -164,6 +166,16 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
     if (fromOurPage(sender)) void chrome.tabs.create({ url: chrome.runtime.getURL('replay.html') });
     return;
   }
+  if (msg?.type === MSG.editKeys) {
+    if (fromOurPage(sender)) void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+    return;
+  }
+  if (msg?.type === MSG.keys) {
+    globalShortcuts()
+      .then((keys) => reply({ keys }))
+      .catch(() => reply({ keys: [] }));
+    return true;
+  }
   if (msg?.type === MSG.seeds) {
     // Only our own content script on YouTube Music, and only for artwork hosts.
     if (!fromOurPage(sender) || typeof msg.url !== 'string' || !ART_HOSTS.test(msg.url)) {
@@ -193,6 +205,16 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
     return true;
   }
 });
+
+/** The shortcuts Chrome holds for Frost, as they're set now. */
+async function globalShortcuts(): Promise<GlobalShortcut[]> {
+  const order = Object.keys(COMMANDS);
+  const all = await chrome.commands.getAll();
+  return all
+    .filter((c) => c.name && c.description)
+    .sort((a, b) => order.indexOf(a.name!) - order.indexOf(b.name!))
+    .map((c) => ({ does: c.description!, keys: c.shortcut ?? '' }));
+}
 
 /* ---- Keyboard shortcuts, including global ones that work while Chrome is in the background ---- */
 

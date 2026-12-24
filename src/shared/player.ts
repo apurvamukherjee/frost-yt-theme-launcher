@@ -34,6 +34,8 @@ export const MSG = {
   replay: 'frost:replay',
   seeds: 'frost:seeds',
   notify: 'frost:notify',
+  keys: 'frost:keys',
+  editKeys: 'frost:edit-keys',
 } as const;
 
 /** A new song, for the system notification. */

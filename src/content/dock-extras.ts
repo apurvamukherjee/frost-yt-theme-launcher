@@ -1,40 +1,48 @@
 import { artAtSize } from '../shared/art.ts';
+import { spring } from '../shared/spring.ts';
 import { h } from './dom.ts';
-import { currentLines, type LyricsStore } from './lyrics.ts';
+import { LiveLine } from './live-line.ts';
+import type { LyricsStore } from './lyrics.ts';
+import { calm } from './sung-line.ts';
 import { isPlaying, readQueue } from './track.ts';
+
+const STRETCH = spring(230, 24);
 
 /** The line being sung, floating just above the dock. Click it for the full lyrics. */
 export class Caption {
   readonly el: HTMLButtonElement;
   private enabled = false;
-  private shown = '';
+  private text = '';
+  private width = 0;
+  private readonly line: LiveLine;
 
-  constructor(
-    private readonly store: LyricsStore,
-    onOpen: () => void,
-  ) {
+  constructor(store: LyricsStore, onOpen: () => void) {
     this.el = h('button', { id: 'frost-caption', type: 'button', title: 'Open lyrics', hidden: true });
+    this.line = new LiveLine(store, (now) => this.say(now));
+    this.el.append(this.line.el);
     this.el.addEventListener('click', onOpen);
-    document.addEventListener('timeupdate', () => this.tick(), true);
-    document.addEventListener('pause', () => this.tick(), true);
-    store.subscribe(() => this.tick());
+    for (const e of ['play', 'pause', 'ended']) document.addEventListener(e, () => this.sync(), true);
   }
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    this.tick();
+    this.line.setOn(on);
+    this.sync();
   }
 
-  private tick(): void {
-    const now = this.enabled && isPlaying() ? (currentLines(this.store)?.now ?? '') : '';
-    // '♪' marks an instrumental break; the caption steps aside for those.
-    const text = now === '♪' ? '' : now;
-    this.el.hidden = !text;
-    if (!text || text === this.shown) return;
-    this.shown = text;
-    // A fresh span replays the fade-in for each new line.
-    this.el.replaceChildren(h('span', {}, text));
+  private sync(): void {
+    this.el.hidden = !this.text || !this.enabled || !isPlaying();
+  }
+
+  /** The pill stretches to fit each new line rather than snapping to it. */
+  private say(text: string): void {
+    const from = this.el.hidden ? 0 : this.width;
+    this.text = text;
+    this.sync();
+    if (!text) return;
     this.el.setAttribute('aria-label', `Lyrics: ${text}. Open lyrics`);
+    this.width = this.el.offsetWidth;
+    if (from && this.width && from !== this.width && !calm()) this.el.animate({ width: [`${from}px`, `${this.width}px`] }, { duration: STRETCH.ms, easing: STRETCH.easing });
   }
 }
 

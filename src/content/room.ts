@@ -1,12 +1,12 @@
 import { artAtSize, formatSpan, formatTime } from '../shared/art.ts';
-import { formatSpeed } from '../shared/practice.ts';
 import type { Covers } from '../shared/settings.ts';
 import { Backdrop } from './backdrop.ts';
-import { altShift } from './commands.ts';
+import { Deck, type DeckKey } from './deck.ts';
 import { cssUrl, h, holdFocus, icon, ICONS, isTypingTarget } from './dom.ts';
+import { LiveLine } from './live-line.ts';
 import { LyricsView, type LyricsStore, type SaveReadings } from './lyrics.ts';
 import type { Practice } from './practice.ts';
-import { isPlaying, like, likeState, media, playEntry, press, readQueue, readTrack, seek, songLength, type QueueEntry, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, playEntry, press, readQueue, readTrack, seek, type QueueEntry, type Track } from './track.ts';
 import { Visualizer } from './visualizer.ts';
 
 /** The controls step back after this long without a touch, while music plays. */
@@ -16,6 +16,8 @@ const REACH = 2;
 const QUEUE_ROWS = 40;
 /** The speeds the Room's own button steps through; the rest are in the command bar. */
 const QUICK_SPEEDS = [1, 1.25, 1.5, 0.75];
+/** A song change this soon after Previous is taken to be going back. */
+const BACK_MS = 2500;
 
 interface Slot {
   key: string;
@@ -27,30 +29,19 @@ interface Slot {
 }
 
 /**
- * The Listening Room: a full-window now-playing view Frost draws itself.
- * Covers from the queue stand in a 3D row around the current one, and the
- * controls drive YouTube Music's own buttons. Lyrics mode sets the cover
- * beside synced lyrics.
+ * The Listening Room: a full-window now-playing view Frost draws itself. Covers from the queue stand in a 3D row
+ * around the current one with the line being sung under them, and the controls drive YouTube Music's own buttons.
+ * Lyrics mode sets the cover beside the whole song's words.
  */
 export class Room {
   private root: HTMLElement | null = null;
   private els!: {
+    stage: HTMLElement;
     flow: HTMLElement;
-    title: HTMLElement;
-    sub: HTMLElement;
-    now: HTMLElement;
-    total: HTMLElement;
-    bar: HTMLInputElement;
-    play: HTMLButtonElement;
-    like: HTMLButtonElement;
-    loop: HTMLButtonElement;
-    speed: HTMLButtonElement;
-    screen: HTMLButtonElement;
-    lyricsBtn: HTMLButtonElement;
-    queueBtn: HTMLButtonElement;
     queue: HTMLElement;
-    keys: HTMLElement;
   };
+  private readonly deck: Deck;
+  private readonly line: LiveLine;
   private lyricsView: LyricsView | null = null;
   private lyricsOn = false;
   private lyricsMode = false;
@@ -63,7 +54,7 @@ export class Room {
   private readonly slots = new WeakMap<HTMLElement, Slot>();
   private lastFocus: Element | null = null;
   private release: (() => void) | null = null;
-  private scrubbing = false;
+  private wentBack = -Infinity;
   private idleTimer = 0;
   private wake: WakeLockSentinel | null = null;
   private wakeAsked = false;
@@ -74,9 +65,33 @@ export class Room {
     private readonly lyrics: LyricsStore,
     private readonly saveReadings: SaveReadings,
     private readonly practice: Practice,
+    private readonly showKeys: () => void,
   ) {
+    this.deck = new Deck(
+      {
+        play: () => press('play'),
+        prev: () => {
+          this.wentBack = performance.now();
+          press('prev');
+        },
+        next: () => press('next'),
+        like: () => {
+          this.deck.expectLike();
+          like();
+        },
+        section: () => this.practice.mark(),
+        speed: () => {
+          const i = QUICK_SPEEDS.indexOf(this.practice.speed);
+          this.practice.setSpeed(QUICK_SPEEDS[(i + 1) % QUICK_SPEEDS.length]);
+        },
+        lyrics: () => this.setLyricsMode(!this.lyricsMode),
+        queue: () => this.setQueueShown(!this.queueShown),
+        screen: () => this.toggleScreen(),
+      },
+      (seconds) => (this.lyricsOn ? this.lyrics.wordsAt(seconds) : ''),
+    );
+    this.line = new LiveLine(lyrics, (now) => this.root?.classList.toggle('has-line', !!now));
     document.addEventListener('keydown', (e) => this.onKey(e), true);
-    document.addEventListener('timeupdate', () => this.progress(), true);
     document.addEventListener('play', () => this.playState(), true);
     document.addEventListener('pause', () => this.playState(), true);
     document.addEventListener('fullscreenchange', () => this.screenState());
@@ -108,20 +123,24 @@ export class Room {
   setLyricsEnabled(on: boolean): void {
     this.lyricsOn = on;
     if (!on) this.setLyricsMode(false);
-    if (this.root) {
-      this.els.lyricsBtn.hidden = !on;
-      this.els.keys.textContent = this.keysHint();
-    }
+    this.deck.setOffered('lyrics', on);
+    this.syncLine();
+  }
+
+  /** The single line under the covers, for when the whole song's words aren't on show. */
+  private syncLine(): void {
+    this.line.setOn(this.shown && this.lyricsOn && !this.lyricsMode);
   }
 
   setLyricsMode(on: boolean): void {
     this.lyricsMode = on && this.lyricsOn;
+    this.deck.setPressed('lyrics', this.lyricsMode);
+    this.syncLine();
     if (!this.root) return;
     this.root.classList.toggle('is-lyrics', this.lyricsMode);
-    this.els.lyricsBtn.setAttribute('aria-pressed', String(this.lyricsMode));
     if (this.lyricsMode) {
       this.lyricsView ??= new LyricsView(this.lyrics, this.saveReadings);
-      if (!this.lyricsView.el.isConnected) this.root.querySelector('.frost-stage')!.append(this.lyricsView.el);
+      if (!this.lyricsView.el.isConnected) this.els.stage.append(this.lyricsView.el);
     }
     if (this.isOpen) this.renderFlow();
   }
@@ -129,7 +148,7 @@ export class Room {
   private setQueueShown(on: boolean): void {
     this.queueShown = on;
     this.root?.classList.toggle('is-queue', on);
-    this.els.queueBtn.setAttribute('aria-pressed', String(on));
+    this.deck.setPressed('queue', on);
     this.els.queue.inert = !on;
     if (on) this.renderQueue();
   }
@@ -144,6 +163,8 @@ export class Room {
     }
     this.shown = true;
     root.hidden = false;
+    this.deck.seek.setOn(true);
+    this.syncLine();
     this.update(readTrack());
     this.practiceState();
     this.likeState();
@@ -165,7 +186,10 @@ export class Room {
     this.viz.setVisible(false);
     if (document.fullscreenElement) void document.exitFullscreen();
     window.setTimeout(() => {
-      if (!this.shown) root.hidden = true;
+      if (this.shown) return;
+      root.hidden = true;
+      this.deck.seek.setOn(false);
+      this.syncLine();
     }, 420);
     this.release?.();
     this.release = null;
@@ -175,12 +199,8 @@ export class Room {
   /** Called on every track change, open or not. */
   update(track: Track | null): void {
     if (!this.root) return;
-    const line = (el: HTMLElement, text: string) => {
-      // A fresh span replays the rise-in, but only when the words changed.
-      if (el.textContent !== text) el.replaceChildren(h('span', {}, text));
-    };
-    line(this.els.title, track?.title || 'Nothing playing');
-    line(this.els.sub, [track?.artist, track?.album].filter(Boolean).join(' · ') || 'Play something on YouTube Music');
+    const back = performance.now() - this.wentBack < BACK_MS;
+    this.deck.setTrack(track?.title || 'Nothing playing', [track?.artist, track?.album].filter(Boolean).join(' · ') || 'Play something on YouTube Music', back ? -1 : 1);
     this.backdrop.set(track?.art ?? null);
     if (this.isOpen) {
       this.renderFlow();
@@ -191,87 +211,33 @@ export class Room {
         this.renderQueue();
       }, 900);
     }
-    this.progress();
     this.playState();
   }
 
   /** Called when the bar changes for any reason; the like button is part of it. */
   likeState(): void {
-    if (!this.root || !this.isOpen) return;
-    const liked = likeState();
-    const b = this.els.like;
-    b.disabled = liked === null;
-    if (b.getAttribute('aria-pressed') === String(!!liked)) return;
-    b.setAttribute('aria-pressed', String(!!liked));
-    b.replaceChildren(icon(liked ? ICONS.liked : ICONS.like));
-    b.title = liked ? 'Remove like' : 'Like';
+    if (this.isOpen) this.deck.setLiked(likeState());
   }
 
   /** Called when the speed or the looping section changes. */
   practiceState(): void {
-    if (!this.root) return;
-    const { loop, speed } = this.practice;
-    const { a, b } = loop;
-    const d = songLength();
-    const btn = this.els.loop;
-    btn.setAttribute('aria-pressed', String(a !== null));
-    btn.classList.toggle('is-waiting', a !== null && b === null);
-    btn.title = `${a === null ? 'Repeat a section: press at its start' : b === null ? 'Now press at its end' : 'Stop repeating'} (${altShift('R')})`;
-    btn.setAttribute('aria-label', btn.title);
-    const bar = this.els.bar;
-    bar.classList.toggle('has-loop', a !== null && d > 0);
-    if (a !== null && d) {
-      bar.style.setProperty('--from', `${(a / d) * 100}%`);
-      bar.style.setProperty('--to', `${((b ?? a) / d) * 100}%`);
-    }
-    this.els.speed.textContent = formatSpeed(speed);
-    this.els.speed.setAttribute('aria-label', `Speed: ${formatSpeed(speed)}. Change speed`);
-    this.els.speed.classList.toggle('is-set', speed !== 1);
+    if (!this.isOpen) return;
+    this.deck.setSection(this.practice.loop);
+    this.deck.setSpeed(this.practice.speed);
   }
 
   private build(): void {
     if (this.root) return;
-    const btn = (cls: string, label: string, face: string | null, onClick: () => void) => {
-      const b = h('button', { class: cls, type: 'button', 'aria-label': label, title: label }, face && icon(face));
-      b.addEventListener('click', onClick);
-      return b;
-    };
-    const pill = (label: string, key: string, face: string, onClick: () => void) => {
-      const b = h('button', { class: 'frost-room-pill', type: 'button', 'aria-pressed': 'false', title: `${label} (${key})` }, icon(face), h('span', {}, label));
+    const round = (label: string, face: string, onClick: () => void) => {
+      const b = h('button', { class: 'frost-key is-round', type: 'button', 'aria-label': label, title: label }, icon(face));
       b.addEventListener('click', onClick);
       return b;
     };
     const flow = h('div', { class: 'frost-flow' });
-    const title = h('h2', { class: 'frost-room-title' });
-    const sub = h('p', { class: 'frost-room-sub' });
-    const now = h('span', { class: 'frost-time' }, '0:00');
-    const total = h('span', { class: 'frost-time' }, '0:00');
-    const bar = h('input', { class: 'frost-track-bar', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Seek' });
-    bar.addEventListener('input', () => {
-      this.scrubbing = true;
-      const t = (Number(bar.value) / 1000) * songLength();
-      now.textContent = formatTime(t);
-      bar.style.setProperty('--fill', `${Number(bar.value) / 10}%`);
-      bar.setAttribute('aria-valuetext', formatTime(t));
-    });
-    bar.addEventListener('change', () => {
-      seek((Number(bar.value) / 1000) * songLength());
-      this.scrubbing = false;
-    });
-    const play = btn('frost-ctl frost-ctl-play', 'Play', ICONS.play, () => press('play'));
-    const likeBtn = btn('frost-ctl frost-ctl-small', 'Like', ICONS.like, () => like());
-    likeBtn.setAttribute('aria-pressed', 'false');
-    const loop = btn('frost-ctl frost-ctl-small', 'Repeat a section', ICONS.loop, () => this.practice.mark());
-    const speed = btn('frost-ctl frost-ctl-small frost-ctl-speed', 'Speed', null, () => {
-      const i = QUICK_SPEEDS.indexOf(this.practice.speed);
-      this.practice.setSpeed(QUICK_SPEEDS[(i + 1) % QUICK_SPEEDS.length]);
-    });
-    const screen = btn('frost-ctl frost-ctl-small', 'Full screen (F)', ICONS.expand, () => this.toggleScreen());
-    const lyricsBtn = pill('Lyrics', 'L', ICONS.lyrics, () => this.setLyricsMode(!this.lyricsMode));
-    lyricsBtn.hidden = !this.lyricsOn;
-    const queueBtn = pill('Up next', 'Q', ICONS.queue, () => this.setQueueShown(!this.queueShown));
-    const keys = h('span', { class: 'frost-room-keys' }, this.keysHint());
+    const stage = h('div', { class: 'frost-stage' }, flow);
     const queue = h('aside', { class: 'frost-room-queue', 'aria-label': 'Up next', inert: true });
+    const line = h('button', { class: 'frost-room-line', type: 'button', 'aria-label': 'Show all the lyrics', title: 'All the lyrics (L)' }, this.line.el);
+    line.addEventListener('click', () => this.setLyricsMode(true));
 
     const root = h(
       'div',
@@ -282,31 +248,14 @@ export class Room {
       h(
         'header',
         { class: 'frost-room-top' },
-        btn('frost-room-close', 'Close Listening Room (Esc)', ICONS.close, () => this.close()),
+        round('Close Listening Room (Esc)', ICONS.close, () => this.close()),
         h('span', { class: 'frost-room-label' }, 'Listening Room · Frost by Apurva'),
-        keys,
-        lyricsBtn,
-        queueBtn,
+        round('Keyboard shortcuts (I)', ICONS.info, () => this.showKeys()),
       ),
-      h('div', { class: 'frost-stage' }, flow),
+      stage,
+      line,
       queue,
-      h(
-        'footer',
-        { class: 'frost-room-dock' },
-        h('div', { class: 'frost-room-meta' }, title, sub),
-        h('div', { class: 'frost-track' }, now, bar, total),
-        h(
-          'div',
-          { class: 'frost-ctls' },
-          likeBtn,
-          loop,
-          btn('frost-ctl', 'Previous', ICONS.prev, () => press('prev')),
-          play,
-          btn('frost-ctl', 'Next', ICONS.next, () => press('next')),
-          speed,
-          screen,
-        ),
-      ),
+      this.deck.el,
     );
     root.dataset.covers = this.covers;
     flow.addEventListener('pointermove', (e) => this.leanCover(e));
@@ -325,12 +274,8 @@ export class Room {
     });
     document.body.append(root);
     this.root = root;
-    this.els = { flow, title, sub, now, total, bar, play, like: likeBtn, loop, speed, screen, lyricsBtn, queueBtn, queue, keys };
+    this.els = { stage, flow, queue };
     this.setLyricsMode(this.lyricsMode);
-  }
-
-  private keysHint(): string {
-    return `Space play · ← → skip${this.lyricsOn ? ' · L lyrics' : ''} · Q up next · F full screen`;
   }
 
   /* ---- Cover flow ---- */
@@ -475,30 +420,13 @@ export class Room {
     );
   }
 
-  /* ---- Time, playing, full screen ---- */
-
-  private progress(): void {
-    if (!this.root || !this.isOpen) return;
-    const { now, total, bar } = this.els;
-    const t = media()?.currentTime ?? 0;
-    const d = songLength();
-    total.textContent = formatTime(d);
-    bar.disabled = !d;
-    if (this.scrubbing) return;
-    now.textContent = formatTime(t);
-    bar.value = String(d ? Math.round((t / d) * 1000) : 0);
-    bar.style.setProperty('--fill', `${d ? Math.min(100, (t / d) * 100) : 0}%`);
-    bar.setAttribute('aria-valuetext', `${formatTime(t)} of ${formatTime(d)}`);
-  }
+  /* ---- Playing, full screen ---- */
 
   private playState(): void {
     if (!this.root) return;
     const playing = isPlaying();
     this.root.classList.toggle('is-playing', playing);
-    const b = this.els.play;
-    b.replaceChildren(icon(playing ? ICONS.pause : ICONS.play));
-    b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    b.title = playing ? 'Pause' : 'Play';
+    this.deck.setPlaying(playing);
     if (this.isOpen) this.stir();
     this.keepAwake();
   }
@@ -509,8 +437,8 @@ export class Room {
     this.root.classList.remove('is-idle');
     window.clearTimeout(this.idleTimer);
     this.idleTimer = window.setTimeout(() => {
-      const busy = this.root?.querySelector('.frost-room-dock:hover, .frost-room-top:hover, .frost-room-queue:hover, :focus-visible');
-      if (this.isOpen && isPlaying() && !busy && !this.scrubbing) this.root?.classList.add('is-idle');
+      const busy = this.root?.querySelector('.frost-deck:hover, .frost-room-top:hover, .frost-room-queue:hover, :focus-visible');
+      if (this.isOpen && isPlaying() && !busy && !this.deck.seek.isHeld) this.root?.classList.add('is-idle');
     }, IDLE_MS);
   }
 
@@ -522,10 +450,7 @@ export class Room {
 
   private screenState(): void {
     if (!this.root) return;
-    const full = !!document.fullscreenElement;
-    this.els.screen.replaceChildren(icon(full ? ICONS.shrink : ICONS.expand));
-    this.els.screen.title = full ? 'Leave full screen (F)' : 'Full screen (F)';
-    this.els.screen.setAttribute('aria-label', this.els.screen.title);
+    this.deck.setScreen(!!document.fullscreenElement);
     this.keepAwake();
   }
 
@@ -551,7 +476,7 @@ export class Room {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (isTypingTarget(e.target) && e.target !== this.els?.bar) return;
+    if (isTypingTarget(e.target) && !this.deck.seek.owns(e.target)) return;
     if (e.altKey && e.shiftKey && e.code === 'KeyL') {
       e.preventDefault();
       e.stopPropagation();
@@ -564,16 +489,19 @@ export class Room {
     const target = e.target as HTMLElement;
     // A button reached by keyboard answers Space itself, and the seek bar owns the arrows.
     if (e.code === 'Space' && target.closest('button:focus-visible')) return void e.stopPropagation();
-    if (e.code.startsWith('Arrow') && target === this.els.bar) return void e.stopPropagation();
+    if (e.code.startsWith('Arrow') && this.deck.seek.owns(target)) return void e.stopPropagation();
     const nudge = (s: number) => seek((media()?.currentTime ?? 0) + s);
+    // A key does what the button does, and the button shows it.
+    const tap = (k: DeckKey) => this.deck.press(k, true);
     const keys: Record<string, () => void> = {
       Escape: () => (this.queueShown ? this.setQueueShown(false) : this.close()),
-      Space: () => press('play'),
-      ArrowLeft: () => (e.shiftKey ? nudge(-5) : press('prev')),
-      ArrowRight: () => (e.shiftKey ? nudge(5) : press('next')),
-      KeyL: () => this.setLyricsMode(!this.lyricsMode),
-      KeyQ: () => this.setQueueShown(!this.queueShown),
-      KeyF: () => this.toggleScreen(),
+      Space: () => tap('play'),
+      ArrowLeft: () => (e.shiftKey ? nudge(-5) : tap('prev')),
+      ArrowRight: () => (e.shiftKey ? nudge(5) : tap('next')),
+      KeyL: () => this.lyricsOn && tap('lyrics'),
+      KeyQ: () => tap('queue'),
+      KeyF: () => tap('screen'),
+      KeyI: () => this.showKeys(),
     };
     const fn = keys[e.code];
     if (fn) {

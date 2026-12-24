@@ -19,6 +19,7 @@ export interface Reach {
   openRoom(mode?: 'lyrics'): void;
   /** Null where this browser has no picture-in-picture windows. */
   toggleMini: (() => void) | null;
+  openShortcuts(): void;
   openReplay(): void;
   setSpeed(rate: number): void;
   markLoop(): void;
@@ -105,6 +106,7 @@ export function buildCommands(r: Reach): Command[] {
   if (s.lyrics) out.push({ title: 'Lyrics', also: 'words karaoke sing', section: 'Open', icon: ICONS.lyrics, upfront: true, run: () => r.openRoom('lyrics') });
   if (r.toggleMini) out.push({ title: 'Mini player', also: 'picture in picture pip floating window', section: 'Open', icon: ICONS.mini, keys: altShift('M'), upfront: true, run: r.toggleMini });
   out.push({ title: 'Frost Replay', also: 'stats history top songs minutes', section: 'Open', icon: ICONS.replay, upfront: true, run: () => r.openReplay() });
+  out.push({ title: 'Keyboard shortcuts', also: 'keys help hotkeys', section: 'Open', icon: ICONS.info, run: () => r.openShortcuts() });
 
   items.forEach((q, i) => {
     if (i !== current && q.title) out.push({ title: q.title, also: q.artist, detail: q.artist, section: 'Up next', art: q.art, icon: ICONS.queue, upfront: i > current && i <= current + 3, run: () => playEntry(q) });

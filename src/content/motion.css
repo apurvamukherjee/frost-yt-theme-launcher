@@ -1,0 +1,453 @@
+/*
+ * The parts of Frost that move with the song, used on the page and again inside the mini player's own window:
+ * the sung line, and the faces of the transport buttons.
+ */
+
+/* A spring with a little give, for things you press. */
+:root {
+  --frost-pop: linear(0, 0.101, 0.329, 0.592, 0.826, 1, 1.105, 1.149, 1.148, 1.12, 1.08, 1.042, 1.011, 0.99, 0.979, 0.977, 0.979, 0.985, 0.991, 0.996, 1);
+}
+
+/* ---------- The sung line ---------- */
+
+.frost-sung {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  transform-origin: 0 50%;
+}
+/* Light behind the words, in the song's own colour. */
+.frost-sung::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1em -1.6em;
+  /* Steps that ease off, so there's no edge to see. */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--frost-glow, transparent) 34%, transparent), color-mix(in srgb, var(--frost-glow, transparent) 21%, transparent) 38%, color-mix(in srgb, var(--frost-glow, transparent) 7%, transparent) 72%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.frost-w {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+/* Backing vocals, as lyrics write them in brackets: quieter. */
+.frost-w.is-aside {
+  font-size: 0.86em;
+  font-weight: 500;
+}
+.frost-w i {
+  display: inline-block;
+  font-style: inherit;
+  white-space: pre;
+}
+/* Word by word: each word is a window onto a strip that is lit on the left and dim on the right, and singing slides the
+   strip along. At 100% the word is dim and at 0% it's lit, whatever its width. */
+.frost-sung.is-timed.is-singing .frost-w {
+  --edge: 0.55em;
+  /* Room for the glow of a held word inside the mask. */
+  padding: 0.3em 0.34em;
+  margin: -0.3em -0.34em;
+  -webkit-mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;
+  mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;
+}
+.frost-w[data-text]::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  white-space: nowrap;
+  color: transparent;
+  text-shadow: 0 0 0.16em color-mix(in srgb, var(--frost-text, #fff) 70%, transparent), 0 0 0.6em var(--frost-glow, #fff);
+  opacity: 0;
+  pointer-events: none;
+}
+.frost-dots {
+  display: inline-flex;
+  gap: 0.24em;
+  padding: 0.34em 0.1em;
+}
+.frost-dots[hidden] {
+  display: none;
+}
+.frost-dots i {
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.28;
+}
+/* One line at a time: the leaving line is taken out of the flow, so the place is the size of the new one. */
+.frost-live {
+  position: relative;
+  min-width: 0;
+}
+.frost-live .frost-sung {
+  transform-origin: 50% 50%;
+}
+
+/* ---------- Buttons ---------- */
+
+.frost-key {
+  --mx: 0.5;
+  --my: 0.5;
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--frost-text, #fff);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 620ms var(--frost-pop), color 200ms ease, border-radius 620ms var(--frost-pop), opacity 200ms ease;
+}
+/* Down fast, back up on the spring above. */
+.frost-key:active {
+  scale: 0.86;
+  transition: scale 90ms ease-out, color 200ms ease;
+}
+.frost-key[hidden] {
+  display: none;
+}
+.frost-key:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.frost-key:focus-visible {
+  outline: 2px solid var(--frost-accent, #9db4ff);
+  outline-offset: 3px;
+}
+/* Glass lit from wherever the pointer is. */
+.frost-key::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), color-mix(in srgb, var(--frost-text, #fff) 26%, transparent), color-mix(in srgb, var(--frost-text, #fff) 8%, transparent) 70%);
+  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--frost-text, #fff) 34%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--frost-text, #fff) 12%, transparent);
+  opacity: 0;
+  scale: 0.8;
+  transition: opacity 180ms ease, scale 420ms var(--frost-pop);
+}
+.frost-key:not(:disabled):hover::before,
+.frost-key:focus-visible::before {
+  opacity: 1;
+  scale: 1;
+}
+.frost-key > svg {
+  width: 22px;
+  height: 22px;
+  /* The face leans a little toward the pointer. */
+  translate: calc((var(--mx) - 0.5) * 3px) calc((var(--my) - 0.5) * 3px);
+  transition: translate 200ms ease-out;
+}
+.frost-key:not(:hover) > svg {
+  translate: 0 0;
+}
+.frost-ring {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--frost-accent, #9db4ff), 0 0 16px var(--frost-glow, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.frost-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--frost-accent, #9db4ff);
+  pointer-events: none;
+}
+.frost-spark.is-small {
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+  background: var(--frost-text, #fff);
+}
+
+/* Play: a lit button in the song's own colour. Round to start, and squarer while the music runs. */
+.frost-key.is-play {
+  width: 68px;
+  height: 68px;
+  border-radius: 34px;
+  color: var(--frost-on-accent, #0b0d14);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--frost-accent, #9db4ff), #fff 26%), var(--frost-accent, #9db4ff) 58%, color-mix(in srgb, var(--frost-accent, #9db4ff), #000 10%));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 10px 26px -8px var(--frost-glow, rgba(0, 0, 0, 0.5)), 0 6px 14px -8px rgba(0, 0, 0, 0.6);
+}
+.frost-key.is-play.is-on {
+  border-radius: 24px;
+}
+.frost-key.is-play::before {
+  z-index: 0;
+  scale: 1;
+  background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(255, 255, 255, 0.5), transparent 62%);
+  box-shadow: none;
+}
+.frost-key.is-play > svg {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+.frost-key.is-skip {
+  width: 56px;
+  height: 56px;
+}
+.frost-key.is-skip > svg {
+  width: 36px;
+  height: 36px;
+}
+.frost-key.is-tool {
+  color: var(--frost-text2, rgba(255, 255, 255, 0.62));
+}
+.frost-key.is-tool:not(:disabled):hover {
+  color: var(--frost-text, #fff);
+}
+.frost-key.is-tool:is([aria-pressed='true'], .is-on) {
+  color: var(--frost-accent, #9db4ff);
+}
+.frost-key.is-tool:is([aria-pressed='true'], .is-on)::before {
+  opacity: 1;
+  scale: 1;
+  background: color-mix(in srgb, var(--frost-accent, #9db4ff) 18%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-accent, #9db4ff) 34%, transparent);
+}
+
+.frost-glyph {
+  overflow: visible;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* A triangle in two halves, and the two bars they turn into. */
+.frost-glyph.is-play path {
+  transition: d 420ms var(--frost-pop);
+}
+.is-on > .frost-glyph .is-l {
+  d: path('M7.6 5.6 L9.6 5.6 L9.6 18.4 L7.6 18.4 Z');
+}
+.is-on > .frost-glyph .is-r {
+  d: path('M14.4 5.6 L16.4 5.6 L16.4 18.4 L14.4 18.4 Z');
+}
+.frost-glyph.is-skip {
+  stroke-width: 1.7;
+}
+.frost-glyph.is-back {
+  scale: -1 1;
+}
+.frost-glyph .is-0 {
+  transform: translate(8.1px, 12px);
+  opacity: 0;
+}
+.frost-glyph .is-1 {
+  transform: translate(8.1px, 12px);
+}
+.frost-glyph .is-2 {
+  transform: translate(15.6px, 12px);
+}
+.frost-glyph.is-heart {
+  stroke-width: 1.8;
+}
+.frost-glyph .is-line,
+.frost-glyph.is-lines path {
+  fill: none;
+}
+.frost-glyph.is-lines .is-solid {
+  fill: currentColor;
+}
+.frost-glyph .is-fill {
+  transform-box: fill-box;
+  transform-origin: 50% 55%;
+  scale: 0;
+  opacity: 0;
+  transition: scale 420ms var(--frost-pop), opacity 120ms ease;
+}
+[aria-pressed='true'] > .frost-glyph .is-fill {
+  scale: 1;
+  opacity: 1;
+}
+.frost-glyph .is-c {
+  fill: none;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: rotate 520ms var(--frost-pop);
+}
+.is-on > .frost-glyph .is-c {
+  rotate: 180deg;
+}
+
+/* ---------- The song as a line ---------- */
+
+.frost-seek {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.frost-seek .frost-time {
+  min-width: 34px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--frost-text2, rgba(255, 255, 255, 0.62));
+}
+.frost-seek .frost-time:last-child {
+  text-align: right;
+}
+.frost-seek-bar {
+  position: relative;
+  display: block;
+  height: 22px;
+}
+.frost-seek-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  translate: 0 -50%;
+  border-radius: 99px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--frost-text, #fff) 17%, transparent);
+  transition: height 420ms var(--frost-pop);
+}
+.frost-seek-bar:hover .frost-seek-rail,
+.frost-seek-bar:has(:focus-visible) .frost-seek-rail {
+  height: 12px;
+}
+.frost-seek-run,
+.frost-seek-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+}
+.frost-seek-fill {
+  translate: -100% 0;
+  /* Brightest at the playhead. */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--frost-accent, #9db4ff) 72%, transparent), var(--frost-accent, #9db4ff) 60%, color-mix(in srgb, var(--frost-accent, #9db4ff), var(--frost-text, #fff) 36%));
+}
+.frost-seek-input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.frost-seek-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1px;
+  height: 22px;
+}
+.frost-seek-input:disabled {
+  cursor: default;
+}
+.frost-seek-bar:has(:focus-visible) {
+  outline: 2px solid var(--frost-accent, #9db4ff);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+/* The section that repeats, between its two flags. */
+.frost-seek-section {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  box-sizing: border-box;
+  border-inline: 2px solid var(--frost-text, #fff);
+  background: color-mix(in srgb, var(--frost-text, #fff) 14%, transparent);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.frost-seek-section[hidden] {
+  display: none;
+}
+.frost-seek-section.is-open {
+  border-right: 0;
+  border-radius: 1px;
+}
+.frost-seek-section b {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--frost-text, #fff);
+}
+.frost-seek-section b:first-child {
+  left: -4px;
+}
+.frost-seek-section b:last-child {
+  right: -4px;
+}
+.frost-seek-section.is-open b:last-child {
+  display: none;
+}
+.frost-seek-tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 9px);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: max-content;
+  max-width: 300px;
+  padding: 7px 13px 8px;
+  border-radius: 13px;
+  color: var(--frost-text, #fff);
+  background: color-mix(in srgb, var(--frost-raised, #262a36) 94%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-text, #fff) 14%, transparent), 0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.frost-seek-tip[hidden] {
+  display: none;
+}
+.frost-seek-tip b {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.frost-seek-tip span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--frost-text2, rgba(255, 255, 255, 0.62));
+}
+.frost-seek-tip span:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frost-key,
+  .frost-key *,
+  .frost-key::before,
+  .frost-seek-rail {
+    transition: none !important;
+  }
+  .frost-key:active {
+    scale: 1;
+    opacity: 0.7;
+  }
+}

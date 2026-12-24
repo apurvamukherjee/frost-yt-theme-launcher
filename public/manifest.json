@@ -24,7 +24,7 @@
     {
       "matches": ["https://music.youtube.com/*"],
       "js": ["content.js"],
-      "css": ["content.css"],
+      "css": ["motion.css", "content.css"],
       "run_at": "document_start"
     },
     {

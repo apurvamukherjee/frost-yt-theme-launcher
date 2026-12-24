@@ -3,6 +3,7 @@ import type { Seeds } from '../shared/color.ts';
 import { MSG, parseControl, type Control, type PlayerState } from '../shared/player.ts';
 import { formatSpeed, stepSpeed } from '../shared/practice.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, sanitize, saveSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
+import { parseGlobals } from '../shared/shortcuts.ts';
 import { formatLeft } from '../shared/sleep.ts';
 import { chosenTheme, coverPalette, paletteToCss, resolveMode, staticPalette, themeById, type Palette } from '../shared/themes.ts';
 import { Backdrop } from './backdrop.ts';
@@ -16,6 +17,7 @@ import { MiniPlayer } from './mini.ts';
 import { Practice } from './practice.ts';
 import { Recorder } from './replay.ts';
 import { Room } from './room.ts';
+import { ShortcutSheet } from './shortcut-sheet.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
 import { isPlaying, like, likeState, media, press, readQueue, readTrack, seek, songLength, watchBar, type Track } from './track.ts';
@@ -27,7 +29,11 @@ const backdrop = new Backdrop({ id: 'frost-backdrop' });
 const lyrics = new LyricsStore();
 const practice = new Practice(() => room.practiceState());
 const saveReadings = (r: Readings) => change({ ...r });
-const room = new Room(lyrics, saveReadings, practice);
+const shortcuts = new ShortcutSheet(
+  async () => parseGlobals(((await tell({ type: MSG.keys }, 'list the shortcuts')) as { keys?: unknown } | undefined)?.keys),
+  () => void tell({ type: MSG.editKeys }, 'open the shortcut settings'),
+);
+const room = new Room(lyrics, saveReadings, practice, () => shortcuts.open());
 const mini = new MiniPlayer(lyrics);
 const sleep = new SleepTimer(() => renderSleepChip());
 const recorder = new Recorder();
@@ -45,6 +51,7 @@ const commands = new CommandBar(
       change,
       openRoom,
       toggleMini: MiniPlayer.supported ? toggleMini : null,
+      openShortcuts: () => shortcuts.open(),
       openReplay: () => void tell({ type: MSG.replay }, 'open Replay'),
       setSpeed,
       markLoop,
@@ -124,6 +131,7 @@ function applyClasses(): void {
     if (mini.isOpen) mini.close();
     if (room.isOpen) room.close();
     if (commands.isOpen) commands.close();
+    if (shortcuts.isOpen) shortcuts.close();
     if (practice.speed !== 1) practice.setSpeed(1);
     if (practice.loop.a !== null) practice.clearLoop();
   }
