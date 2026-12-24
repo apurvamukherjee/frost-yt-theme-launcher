@@ -198,13 +198,15 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   // ../../frost/src/shared/spellings.ts
   var list = (s) => Object.fromEntries(s.trim().split(/\s*,\s*|\n\s*/).filter(Boolean).map((p) => [p.slice(0, p.indexOf(" ")).normalize("NFC"), p.slice(p.indexOf(" ") + 1)]));
   var HINDI = list(`
-  में mein, मैं main, मै main, मे mein, मैंने maine, मैने maine, यह yeh, ये ye, वह woh, वो woh, तो toh, नहीं nahi, नही nahi, ना na, कुछ kuch, क्यूँ kyun, क्यूं kyun, क्यों kyun, क्योंकि kyunki, क्यूँकि kyunki, क्यूंकि kyunki, यूँ yun, यूं yun, ऐ ae, ए ae
+  में mein, मैं main, मै main, मे mein, मैंने maine, मैने maine, यह yeh, ये ye, वह woh, वो woh, तो toh, नहीं nahi, नही nahi, ना na, कुछ kuch, क्यूँ kyun, क्यूं kyun, क्यों kyun, क्योंकि kyunki, क्यूँकि kyunki, क्यूंकि kyunki, यूँ yoon, यूं yoon, ऐ ae, ए ae
   माँ maa, मां maa, हाँ haan, हां haan, मन mann, धुन dhun, और aur, ओह oh, कई kai, कोई koi, भाई bhai, इंतज़ार intezaar, इन्तज़ार intezaar, इंतहा inteha, पाँव paon, पांव paon, गाँव gaon, गांव gaon, छाँव chhaon, छांव chhaon
   सावन sawan, पवन pawan, महल mahal, बहन behen, अहम aham, हम hum, हमको humko, हमें humein, हमने humne, हमसे humse, हमपे humpe, हमदम humdum, हमसफ़र humsafar, हमसफर humsafar, हमराज़ humraaz, हमराह humraah, हमनवा humnava, हमेशा hamesha, बेवफ़ा bewafa, बेवफा bewafa, बेवफ़ाई bewafai, बेवफाई bewafai, बेवजह bewajah, बेखबर bekhabar, बेख़बर bekhabar, बेकरार bekaraar, बेक़रार bekaraar, बेकसूर bekasoor, बेनकाब benaqaab, बेपरवाह beparwaah, बेशरम besharam, बेरहम beraham, अंगड़ाई angdai, तन्हाई tanhai, तनहाई tanhai, जुदाई judai, सच्चाई sachai, खुदाई khudai, लड़ाई ladai, बुराई burai, भलाई bhalai, गहराई gehrai, शहनाई shehnai, परछाई parchhai, कलाई kalai, कमाई kamai, बधाई badhai, हरजाई harjai, रुसवाई ruswai, दुहाई duhai, रिहाई rihai, मिठाई mithai, सफ़ाई safai, पढ़ाई padhai, विदाई vidai, हमारा hamara, हमारी hamari, हमारे hamare, हमला hamla, मेहंदी mehndi, मेहँदी mehndi, ॐ om, बहुत bahut, हैरान hairaan, बजाय bajaay, सिंह singh, थीं thi, चाय chai, हाय haaye, राय raay, वाह waah, आह aah
   ज्यों jyun, त्यों tyun, एहसास ehsaas, अहसास ehsaas, सोनिये soniye, रूठे roothe, शुक्रिया shukriya, साजन saajan, साजना saajna, साजनी saajni, गुजरात gujarat, साड़ी saree, आरज़ू aarzoo, ख़ुशबू khushboo, खुशबू khushboo, हसीं haseen, ज़मीं zameen, चाहिए chahiye, चाहिये chahiye, बेतहाशा betahasha, अनकही ankahi, अनकहे ankahe, दिल्ली dilli, सुबह subah, जगह jagah, वजह wajah, तरह tarah, निगाह nigaah, बेपनाह bepanaah
+  तूने tune, चाहे chahe, ज़्यादा zyada, ज्यादा zyada, वाला wala, वाले wale, वाली wali, पागल pagal, ऊपर upar, नाना nana, ससुराल sasural, बाज़ार bazaar, आवाज़ awaaz, आवाज़ें awaazein, आवाज़ों awaazon, सँभल sambhal, बाँहों baahon, बाँहें baahein, सैंया saiyaan, बावरा baawra, बावरी baawri, बावरे baawre, आशिक़ी aashiqui, आशिकी aashiqui
 `);
   var PUNJABI = list(`
-  ਨੂੰ nu, ਤੂੰ tu, ਮੈਂ main, ਵਿੱਚ vich, ਵਿਚ vich, ਨਹੀਂ nahi, ਇਹ eh, ਏਹ eh, ਉਹ oh, ਓਹ oh, ਕਿਉਂ kyun, ਕਿਓਂ kyun, ਗਿਆ gaya, ਹੋਇਆ hoya, ਕੋਈ koi, ਭਾਈ bhai, ਕਈ kai, ਨੀ ni, ਤੋਂ ton, ਹਾਂ haan, ਮਾਂ maa, ਮੇਰਾ mera, ਓਏ oye, ਜਿਹਾ jeha, ਜਿਹੀ jehi, ਜਿਹੇ jehe, ਇੱਕ ik, ਇਕ ik, ਕਿਹਾ keha, ਰਿਹਾ reha, ਕਿਹੜਾ kehda, ਕਿਹੜੀ kehdi, ਜਿਹੜਾ jehda, ਜਿਹੜੀ jehdi, ਇਹਨਾਂ ehna, ਇਨ੍ਹਾਂ ehna, ਉਹਨਾਂ ohna, ਉਨ੍ਹਾਂ ohna, ਚ ch, ਚੋਂ chon, ਉਸਨੂੰ usnu, ਮੈਨੂੰ mainu, ਤੈਨੂੰ tainu, ਸਾਨੂੰ sanu, ਤੁਹਾਨੂੰ tuhanu, ਪਿਆਰ pyaar
+  ਨੂੰ nu, ਤੂੰ tu, ਮੈਂ main, ਵਿੱਚ vich, ਵਿਚ vich, ਨਹੀਂ nahi, ਇਹ eh, ਏਹ eh, ਉਹ oh, ਓਹ oh, ਕਿਉਂ kyun, ਕਿਓਂ kyun, ਗਿਆ gaya, ਹੋਇਆ hoya, ਕੋਈ koi, ਭਾਈ bhai, ਕਈ kai, ਨੀ ni, ਤੋਂ ton, ਹਾਂ haan, ਮਾਂ maa, ਮੇਰਾ mera, ਓਏ oye, ਜਿਹਾ jeha, ਜਿਹੀ jehi, ਜਿਹੇ jehe, ਇੱਕ ikk, ਇਕ ik, ਕਿਹਾ keha, ਰਿਹਾ reha, ਕਿਹੜਾ kehda, ਕਿਹੜੀ kehdi, ਜਿਹੜਾ jehda, ਜਿਹੜੀ jehdi, ਇਹਨਾਂ ehna, ਇਨ੍ਹਾਂ ehna, ਉਹਨਾਂ ohna, ਉਨ੍ਹਾਂ ohna, ਚ ch, ਚੋਂ chon, ਉਸਨੂੰ usnu, ਮੈਨੂੰ mainu, ਤੈਨੂੰ tainu, ਸਾਨੂੰ saanu, ਤੁਹਾਨੂੰ tuhanu, ਪਿਆਰ pyaar, ਪੰਜਾਬ punjab, ਪੰਜਾਬੀ punjabi, ਪੰਜਾਬਣ punjaban
+  ਐ ae, ਏ ae, ਗਈ gayi, ਲਈ layi, ਨਹੀਓਂ nahiyo, ਨਈਂ nai, ਵੱਲ vall, ਵਾਰੀ vaari, ਵਾਰ vaar, ਜੱਗ jag, ਚੱਲ chal, ਬਿਨਾਂ bina, ਕੱਲ੍ਹ kal, ਸਭ sab, ਕੰਮ kam, ਖਿਆਲ khayaal, ਧਿਆਨ dhyaan, ਵਿਆਹ viah, ਪਿਆਸ pyaas, ਸ਼ਹਿਰ sheher, ਜਹਿਰ zeher, ਜਹਿਰੀ zehri, ਮੂੰਹ munh
 `);
   var BORROWED = list(`
   बेबी baby, लव love, पार्टी party, डांस dance, डान्स dance, डाँस dance, फ्लोर floor, फ़्लोर floor, गर्ल girl, गर्ल्स girls, बॉय boy, बॉयज boys, हार्ट heart, नाइट night, नाईट night, टाइम time, टाईम time, लाइफ life, लाइफ़ life, सेक्सी sexy, ब्यूटीफुल beautiful, मूड mood, मूव move, बॉडी body, रॉक rock, रॉकस्टार rockstar, स्टार star, सुपर super, सुपरस्टार superstar, हॉट hot, कूल cool, फोन phone, फ़ोन phone, मोबाइल mobile, नंबर number, नम्बर number, कॉल call, मिस miss, यू you, माय my, यस yes, नो no, ओके okay, बेब babe, हनी honey, स्टाइल style, फैशन fashion, फ़ैशन fashion, टच touch, फील feel, फ़ील feel, फीलिंग feeling, चांस chance, डार्लिंग darling, स्वीटी sweety, स्वीट sweet, स्वीटहार्ट sweetheart, क्रेजी crazy, क्रेज़ी crazy, लेडी lady, लेडीज ladies, डीजे DJ, म्यूजिक music, म्यूज़िक music, बीट beat, रेडियो radio, टीवी TV, कार car, बाइक bike, लाइट light, कैमरा camera, एक्शन action, फिल्म film, फ़िल्म film, फिल्मी filmy, हीरो hero, हीरोइन heroine, सिंगल single, डबल double, रेड red, ब्लैक black, व्हाइट white, वाइट white, पिंक pink, ब्लू blue, बैंड band, ग्लास glass, वोडका vodka, व्हिस्की whisky, शॉट shot, क्लब club, सॉरी sorry, प्लीज please, प्लीज़ please, गुड good, बैड bad, मॉर्निंग morning, हैप्पी happy, बर्थडे birthday, स्कूल school, कॉलेज college, टीचर teacher, मैडम madam, मिस्टर mister, डैडी daddy, मम्मी mummy, गर्लफ्रेंड girlfriend, बॉयफ्रेंड boyfriend, फ्रेंड friend, फ्रेंड्स friends, ब्रेकअप breakup, लंदन London, पेरिस Paris, मुंबई Mumbai, बॉलीवुड Bollywood, हिप hip, हॉप hop, रैप rap, बॉस boss, सेल्फी selfie, फेसबुक Facebook, व्हाट्सएप WhatsApp, इंस्टाग्राम Instagram, हैंडसम handsome, स्मार्ट smart, लुक look, लुंगी lungi, डिस्को disco, डीजल diesel, ट्रेन train, टैक्सी taxi, होटल hotel, रोड road, हाईवे highway, लॉन्ग long, ड्राइव drive, ट्रिप trip, वीकेंड weekend, संडे Sunday, सैटरडे Saturday, फ्राइडे Friday, टू two, थ्री three, फोर four, गो go, ऑन on, लेट्स let's, बर्निंग burning, फायर fire, जंगल jungle, शर्ट shirt, जींस jeans, जीन्स jeans, सैंडल sandal, हील heel, चॉकलेट chocolate, कॉफी coffee, रोमांस romance, रोमांटिक romantic, किस्स kiss, मैजिक magic, ड्रीम dream, एंजल angel, एंजेल angel, क्वीन queen, किंग king, प्रिंस prince, ब्रेक break, मशीन machine, इंजन engine, सिग्नल signal, करंट current, शॉक shock, पावर power, टेंशन tension, फिक्स fix, फुल full, नॉन non, स्टॉप stop, वाइफ wife, बेस्ट best, फर्स्ट first, लास्ट last, क्लास class, स्लो slow, फास्ट fast, ओनली only, गुडबाय goodbye, हैलो hello, हेलो hello, बाय bye, वाओ wow, वॉव wow
@@ -326,7 +328,7 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
       if (cons !== void 0) {
         if (dot) i++;
         if (base === 2432 && c === 47 && joining) cons = "y";
-        const on = double && cons.length === 1 ? [cons, cons] : [cons];
+        const on = double ? [cons.length === 1 ? cons : "", cons] : [cons];
         double = false;
         if (joining && last()) last().on.push(...on);
         else out.push({ on, vowel: script.inherent, inherent: true, coda: "" });
@@ -350,6 +352,8 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
       if (vowel !== void 0) {
         if (sign && last()) Object.assign(last(), { vowel, inherent: false });
         else out.push({ on: [], vowel, inherent: false, coda: "" });
+      } else if (base === GURMUKHI && c === 112 && (cps[i + 1] === 40 || cps[i + 1] === 46)) {
+        double = true;
       } else if (c === 1 || c === 2 || base === GURMUKHI && c === 112) {
         if (last()) last().coda = c === 1 ? "n" : "N";
       } else if (c === 3) {
@@ -375,7 +379,7 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
       else if (c === "p") s.on[k] = first ? "p" : "b";
     });
   }
-  function dropVowels(s) {
+  function dropVowels(s, base) {
     const end = s[s.length - 1];
     const spoken = (x) => !!x && x.vowel !== "";
     if (end?.inherent && !end.coda && s.length > 1) {
@@ -385,8 +389,12 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
     if (s.length > 3 && /^[eo]$/.test(end.vowel) && end.coda && a.vowel && !a.coda && [b, c].every((x) => x.inherent && !x.coda && x.on.length === 1)) b.vowel = "";
     for (let i = s.length - 2; i > 0; i--) {
       const [prev, cur, next] = [s[i - 1], s[i], s[i + 1]];
-      const free = !prev.coda || prev.coda === "n" || prev.vowel === "aa";
-      if (cur.inherent && !cur.coda && cur.on.length === 1 && spoken(prev) && free && spoken(next) && next.on.length === 1) cur.vowel = "";
+      const free = !prev.coda || prev.coda === "n" || prev.vowel === "aa" || base === GURMUKHI && next.on[0] === "r";
+      const doubled = base === GURMUKHI && cur.on.length === 2;
+      if (cur.inherent && !cur.coda && (doubled || cur.on.length === 1) && spoken(prev) && free && spoken(next) && next.on.length === 1) {
+        cur.vowel = "";
+        if (doubled && next.on[0] !== "r") cur.on.shift();
+      }
     }
   }
   var SHORT = { aa: "a", ee: "i", oo: "u" };
@@ -413,13 +421,15 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
           if (prev.vowel === "a" || prev.vowel === "o" || prev.vowel === "aa" && i === 1) x.on = ["y"];
         } else if (x.vowel === "ee") x.vowel = "i";
         if (prev.vowel === "ee" && x.on[0] === "y") prev.vowel = "i";
+        else if (base === GURMUKHI && prev.vowel === "aa" && x.vowel === "u") prev.vowel = "a";
+        else if (base === GURMUKHI && prev.vowel === "i" && prev.on.length && x.vowel === "aa" && !next) prev.vowel = "e";
       }
       if (x.vowel === "aa" && voicedBefore && next && !closed) x.vowel = "a";
-      if (base === GURMUKHI && next?.on.length && !closed) x.vowel = SHORT[x.vowel] ?? x.vowel;
       x.on = x.on.map((c, k) => {
         if (c !== "v") return c;
         if (k) return x.on[k - 1] === "r" ? "v" : "w";
         if (x.on.length > 1) return "v";
+        if (base === GURMUKHI && i && x.coda) return "v";
         const open2 = /^(aa?|o|au)$/.test(x.vowel) && !(x.inherent && (i > 0 || base === GURMUKHI)) && !/^[ei]$/.test(prev?.vowel ?? "");
         return open2 ? "w" : "v";
       });
@@ -444,7 +454,7 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
     if (known) return known;
     const s = readSyllables(clean, base, script);
     if (base === TAMIL) voiceTamil(s);
-    if (script.dropsVowels) dropVowels(s);
+    if (script.dropsVowels) dropVowels(s, base);
     if (base === DEVANAGARI) settle(s, clean);
     if (script.everyday) everyday(s, base);
     const single = s.filter((x) => x.vowel).length === 1;
@@ -452,7 +462,7 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
       const next = s[i + 1];
       const ends = !next;
       let v = x.vowel;
-      const held = x.coda && (single || base === DEVANAGARI && (v === "aa" || v === "oo" && x.on.length) || script.everyday && /y$/.test(x.on.at(-1) ?? ""));
+      const held = x.coda && (single || base === DEVANAGARI && (v === "aa" || v === "oo" && x.on.length) || base === GURMUKHI && v === "aa" && x.on.length === 1 && x.on[0] !== "y");
       const short = ends && !held && (script.dropsVowels || !single);
       if (short && (x.on.length || i)) v = SHORT[v] ?? v;
       let coda = x.coda;
@@ -591,7 +601,9 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
     `تو toh, یہ yeh, وہ woh, کہ ki, نہیں nahi, ہوں hoon, دور door, پل pal, جاناں jaanaan, اے ae, من mann, جدائی judai, تنہائی tanhai, سانسیں saansein, ہمارا hamara, ہمیں humein, ماں maa, نا na, ایک ek, ہوئے hue, ہاں haan
   مرے mere, مری meri, مرا mera, ترے tere, تری teri, ترا tera, کل kal, گلی gali, گلیاں galiyaan, گلیوں galiyon, زلفیں zulfein, زلفوں zulfon, کنول kanwal, زلف zulf, ہونٹ honth, ہونٹوں honthon, بانہوں baahon, بانہیں baahein, باہیں baahein, سپنے sapne, ہنستے hanste, اشک ashk, وعدے waade, قسم kasam
   مقدر muqaddar, پرایا paraya, ساجن saajan, سجنا sajna, سوہنا sohna, سوہنی sohni, سوہنیے sohniye, کڑی kudi, چن chann, ندیا nadiya, میخانہ maikhana, چپ chup, دھوکہ dhoka, دھوکا dhoka, بیوفا bewafa, بےوفا bewafa, وفائیں wafaayein, پرچھائی parchhai
-  پرچھائیاں parchhaiyaan, شمع shamma, پروانہ parwana, دلبر dilbar, جانم jaanam, ہمدم humdum, ہمسفر humsafar, لمحہ lamha, ملن milan, جیا jiya, کسے kise, اسے use, اس us, ٹوٹے toote, جانتا jaanta, مانو maano, ٹھہر thehar, جھوم jhoom`.split(/,|\n/).map((p) => p.trim().split(" "))
+  پرچھائیاں parchhaiyaan, زہر zeher, آجا aaja, بازار bazaar, آواز awaaz, سوتی soti, سوتا sota, لاؤ laao, پی pi, کِیا kiya, پاگل pagal, شمع shamma, پروانہ parwana, دلبر dilbar, جانم jaanam, ہمدم humdum, ہمسفر humsafar, لمحہ lamha, ملن milan, جیا jiya, کسے kise, اسے use, اس us, ٹوٹے toote, جانتا jaanta, مانو maano, ٹھہر thehar, جھوم jhoom
+  نوں nu, تُو tu, تُوں tu, توں tu, مینوں mainu, تینوں tainu, سانوں saanu, تہانوں tuhanu, وی vi, وے ve, تے te, نئیں nai, کیہہ ki, اوہ oh, ایہہ eh, وچ vich, چ ch, جدوں jadon, کدوں kadon, کویں kiven, جاواں jaavaan, جاوے jaave, ہووے hove, آوے aave, پاوے paave, اگ agg, گلاں gallan, جدائیاں judaiyaan, اکھیاں akhiyan, راتاں raataan
+  کروں karoon, رہوں rahoon, دیکھوں dekhoon, چاہوں chaahoon, کہوں kahoon, جاؤں jaaun, یہاں yahaan, وہاں wahaan, جہاں jahaan, کہاں kahaan`.split(/,|\n/).map((p) => p.trim().split(" "))
   );
   var ENDINGS = [
     ["یاں", "iyaan"],
@@ -678,7 +690,7 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   }
   function read(word, words) {
     const w = plain(word);
-    const known = HOUSE[w] ?? words.get(w);
+    const known = HOUSE[word.normalize("NFC")] ?? HOUSE[w] ?? words.get(w);
     if (known) return known;
     for (const [end, said] of ENDINGS) {
       const stem = w.endsWith(end) && w.length - end.length > 1 ? words.get(w.slice(0, -end.length)) : void 0;
@@ -692,10 +704,20 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   }
   var MARKS = { "۔": ".", "،": ",", "؟": "?", "؛": ";" };
   var BEFORE_I = /^(?:aur|ki|toh|ke|jab|tab|agar|magar|par|phir|kya|jo|kyun|haan|ab|ya|lekin|hoon|o)$/;
+  var AFTER_DID = /^(?:گیا|جاتا|جائے|جا)$/;
+  var AFTER_EITHER = /^(?:|ہے|ہیں|تھا|تو|اور|کہ)$/;
+  var PRONOUN = /^(?:main|mein|tu|tum|hum|woh|yeh|hai|ko|bhi|kisne|dil)$/;
   function readUrdu(line, words) {
     let before = "";
-    return line.replace(/[۔،؟؛]/g, (c) => MARKS[c]).replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 15)).replace(/[\p{Script=Arabic}\u064b-\u0652\u200c-\u200f]+/gu, (run) => {
-      const said = plain(run) === "میں" ? !before || BEFORE_I.test(before) ? "main" : "mein" : read(run, words);
+    return line.replace(/[۔،؟؛]/g, (c) => MARKS[c]).replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 15)).replace(/[\p{Script=Arabic}\u064b-\u0652\u200c-\u200f]+/gu, (run, at, all) => {
+      const starts = !before || BEFORE_I.test(before);
+      const after = plain(new RegExp("^\\s*(\\p{Script=Arabic}*)", "u").exec(all.slice(at + run.length))[1]);
+      let said = read(run, words);
+      if (plain(run) === "میں") said = starts ? "main" : "mein";
+      else if (run === "تو" && after === "نے") said = "tu";
+      else if (run === "کیا") {
+        said = AFTER_DID.test(after) || AFTER_EITHER.test(after) && !starts && !PRONOUN.test(before) ? "kiya" : "kya";
+      }
       before = said;
       return said;
     });
@@ -1233,22 +1255,19 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
   }
 
   // ../../frost/src/shared/lookup.ts
-  var PATIENCE = 6e3;
-  async function findLyrics(q, sources, now = Date.now) {
-    const started = now();
+  var AT_ONCE = 3;
+  var PATIENCE = { withLyrics: 3e3, without: 8e3 };
+  async function findLyrics(q, sources) {
     const records = /* @__PURE__ */ new Map();
     let found = { lyrics: { kind: "none" }, settled: false };
     let read2 = reader(null);
     let urdu2 = false;
-    for (const params of searchesFor(q)) {
+    const [first, ...others] = searchesFor(q);
+    for (let round = [first]; round.length; round = others.splice(0, AT_ONCE)) {
       const before = records.size;
-      try {
-        for (const r of await sources.search(params)) records.set(r.id, r);
-      } catch (err) {
-        if (found.lyrics.kind === "none") throw err;
-        console.warn("Frost: stopped looking for better lyrics", err);
-        return { lyrics: found.lyrics, keep: false };
-      }
+      const patience = found.lyrics.kind === "synced" ? PATIENCE.withLyrics : PATIENCE.without;
+      const answers = await Promise.allSettled(round.map((params) => sources.search(params, patience)));
+      for (const a of answers) if (a.status === "fulfilled") for (const r of a.value) records.set(r.id, r);
       if (records.size > before) {
         const all = [...records.values()];
         const inArabicScript = all.map((r) => r.syncedLyrics ?? r.plainLyrics ?? "").filter((t) => new RegExp("\\p{Script=Arabic}", "u").test(t));
@@ -1259,7 +1278,12 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
         found = chooseLyrics(all, q, read2);
       }
       if (found.settled) break;
-      if (found.lyrics.kind === "synced" && now() - started > PATIENCE) return { lyrics: found.lyrics, keep: false };
+      const failed = answers.find((a) => a.status === "rejected");
+      if (failed) {
+        if (found.lyrics.kind === "none") throw failed.reason;
+        console.warn("Frost: stopped looking for better lyrics", failed.reason);
+        return { lyrics: found.lyrics, keep: false };
+      }
     }
     return { lyrics: found.lyrics, keep: true };
   }
@@ -1362,12 +1386,13 @@ const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textC
     await chrome.storage.local.set({ [LYRICS_KEY]: await onDisk });
   }
   var pause = (ms) => new Promise((r) => setTimeout(r, ms));
-  async function search(params) {
+  async function search(params, patience) {
+    const signal = AbortSignal.timeout(patience);
     for (let tries = 0; ; tries++) {
       const res = await fetch(`${LRCLIB}?${new URLSearchParams(params)}`, {
         credentials: "omit",
         headers: { "Lrclib-Client": CLIENT },
-        signal: AbortSignal.timeout(8e3)
+        signal
       });
       if (res.ok) return parseRecords(await res.json());
       if (tries > 1 || res.status !== 429 && res.status !== 503) throw new Error(`LRCLIB answered ${res.status}`);
