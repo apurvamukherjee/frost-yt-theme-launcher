@@ -4,7 +4,7 @@
 
 # Frost for YouTube Music
 
-**Frosted glass, album-art colour, synced lyrics you can read in your own letters, a command bar and a Listening Room for music.youtube.com.**
+**Frosted glass, album-art colour, lyrics that move with the voice, a command bar and a Listening Room for music.youtube.com.**
 A Chrome extension that makes YouTube Music feel like a native macOS music app.
 
 by [Apurva](https://github.com/apurvamukherjee)
@@ -15,7 +15,7 @@ by [Apurva](https://github.com/apurvamukherjee)
 
 <br>
 
-![The Listening Room: a cover flow of the queue with the song playing in front, a glass control panel below and Up next on the right](docs/screenshots/listening-room.jpg)
+![The Listening Room: a cover flow of the queue, the line being sung under it with its words lighting up, and a glass control panel](docs/screenshots/listening-room.jpg)
 
 ## Why Frost
 
@@ -64,19 +64,26 @@ Album and playlist cards tilt toward your pointer with a light glare. Choose Fla
 
 ### The Listening Room
 
-A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song. Covers glide along as songs change, and the controls fade away when you stop moving the mouse. Open it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac).
+A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song and the line being sung under it. Covers glide along as songs change, and the controls fade away when you stop moving the mouse. Open it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac).
+
+![The Listening Room's controls: a solid white play button, the time and the lyric at a point on the seek bar, repeat a section, speed, lyrics, Up next and full screen](docs/screenshots/room-controls.jpg)
+
+The buttons are flat black and white in every theme, white on dark and black on light, and they answer every press with movement: play melts into pause, the skip arrows run along, a like throws sparks, the speed rolls to its new value, and a tool fills in solid while it's on. Hold the pointer over the seek bar to see the time and the words at that point before you go there.
+
+Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Frost has.
+
+![The shortcut list](docs/screenshots/shortcuts.jpg)
 
 | Key | Action |
 | --- | --- |
 | <kbd>Space</kbd> | Play or pause |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous or next track |
 | <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Back or forward 5 seconds |
-| <kbd>L</kbd> | Lyrics mode: the cover beside synced lyrics |
+| <kbd>L</kbd> | Lyrics mode: the cover beside the whole song's words |
 | <kbd>Q</kbd> | Up next: the queue with its length, click a song to play it |
 | <kbd>F</kbd> | Full screen. The display stays awake while music plays |
+| <kbd>I</kbd> | Every shortcut |
 | <kbd>Esc</kbd> | Close |
-
-The panel below the cover has a seek bar, like, repeat a section, speed and full screen.
 
 Turn on **Visualizer** in the settings for bars that move with the music behind the cover, in the song's accent colour. It routes YouTube Music's audio through the browser's Web Audio, so it stays off until you choose it.
 
@@ -86,11 +93,15 @@ Turn on **Visualizer** in the settings for bars that move with the music behind 
 
 Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd>) and type a few letters to do anything: jump to a song in the queue, go to one of your playlists, switch theme, change the speed, set the sleep timer, or hand the words to YouTube Music's own search.
 
-### Synced lyrics
+### Lyrics that move with the voice
 
-![Lyrics mode in the Listening Room: Hindi lines with the same words in Latin letters under them](docs/screenshots/room-lyrics.jpg)
+![Lyrics mode in the Listening Room: the word being sung is lighting up from left to right, with a soft light behind the line](docs/screenshots/room-lyrics.jpg)
 
-Lyrics follow the song line by line, in the manner of Apple Music: the line being sung is bright, the rest soften and blur with distance, and clicking a line jumps there. They come from [LRCLIB](https://lrclib.net), a free, open lyrics library, so they work without Premium. They appear in YouTube Music's Lyrics tab when Frost finds them (your own lyrics stay when it doesn't), and in the Listening Room's lyrics mode: press <kbd>L</kbd> there, or use the lyrics button in the dock. Frost only shows lyrics it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words.
+Many songs in [LRCLIB](https://lrclib.net), the free, open library Frost reads, now have a time for every word. For those, light runs through each word as it's sung, the word lifts with it, and one that's held swells and glows letter by letter. Songs that only have a time for each line light up in one quick wave as the line starts, so Frost never pretends to know which word is being sung. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
+
+You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Frost's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
+
+They work without Premium. Your own lyrics stay in the Lyrics tab when Frost finds none, and it only shows words it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without moving.
 
 Point at the lyrics for three more tools:
 
@@ -198,7 +209,7 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 | `src/popup` | The settings popup and its player controls |
 | `src/replay` | The Replay page, its charts, backups and share image |
 | `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
-| `src/shared` | Themes, colour maths, settings, lyrics parsing, Latin letters and the messages between the parts |
+| `src/shared` | Themes, colour maths, settings, lyrics parsing and timing, springs, Latin letters and the messages between the parts |
 | `test` | Unit tests, run with Node's own test runner |
 
 ## Credits
