@@ -4,7 +4,7 @@
 
 # Frost for YouTube Music
 
-**Frosted glass, album-art colour, lyrics that move with the voice, a command bar and a Listening Room for music.youtube.com.**
+**Frosted glass, album-art colour, lyrics in English letters that move with the voice, a command bar and a Listening Room for music.youtube.com.**
 A Chrome extension that makes YouTube Music feel like a native macOS music app.
 
 by [Apurva](https://github.com/apurvamukherjee)
@@ -52,7 +52,7 @@ The now-playing page sits on a blurred copy of the album art. The cover gets sof
 | **Onyx** | True black, for OLED screens and dark rooms |
 | **Yours** | Your own background and accent, picked with three sliders. Text stays readable whatever you choose |
 
-Every theme comes in dark and light, or **Auto** to follow your Mac's appearance, and can take one of the eight macOS accent colours instead of its own.
+Every theme comes in dark and light, or **Auto** to follow your computer's appearance, and can take one of the eight macOS accent colours instead of its own.
 
 ![The Listening Room in light mode beside an album page in Onyx](docs/screenshots/light-and-onyx.jpg)
 
@@ -103,11 +103,11 @@ You see them in four places: under the covers and in lyrics mode in the Listenin
 
 **English letters, for every song that has them.** Hindi songs show in Hinglish, the sung words the way people type them, and English songs in English. LRCLIB often has a song several times over, in different scripts and timed in different ways. Frost gathers those versions, keeps the best timing, and puts it to the words someone typed in English letters. When nobody has, it spells Hindi, Marathi, Punjabi, Urdu and many other languages itself, the way fans write them. Only when that can't be done do you see the lyrics in their own script.
 
-They work without Premium. Your own lyrics stay in the Lyrics tab when Frost finds none, and it only shows words it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without moving.
+They work without Premium. Your own lyrics stay in the Lyrics tab when Frost finds none, and it only shows words it can match to the song's length and its artists or album, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without moving.
 
 Point at the lyrics for three more tools:
 
-- **Aa** switches between English letters and the song's own script. Frost can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
+- **Aa** switches between English letters and the song's own script, on songs that have both. Frost can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
 - **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it.
 - **− and +** move the lyrics earlier or later when they don't line up. Frost remembers it for that song.
 
@@ -162,7 +162,7 @@ Everything is set from the Frost button in Chrome's toolbar, in three tabs: Look
 - **Album backdrop:** on or off, with a strength slider.
 - **Motion:** gentle fades between pages and a backdrop that drifts, or none.
 - **Hide upgrade prompts:** removes the Premium banners and links.
-- **Lyrics:** on or off, in three sizes, in English letters or their own script, with a translation, or the sung line above the dock.
+- **Lyrics:** on or off, and in three sizes. **English letters** is on to begin with; turn it off to see songs in their own script, where LRCLIB has them that way. A translation and the sung line above the dock have switches of their own.
 - **Visualizer, Song notifications, Listening history:** each on or off.
 - **Turn Frost off** at any time without removing it.
 
@@ -183,7 +183,7 @@ Frost needs Chrome 116 or later.
 
 ## Privacy
 
-Frost runs only on music.youtube.com and doesn't collect or store anything about you. The one thing it sends anywhere is the title, artists and album of the song playing and the title and artists of the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
+Frost runs only on music.youtube.com and collects nothing about you. What it keeps, like your settings and Replay history, stays in your own Chrome. The one thing it sends anywhere is the title, artists and album of the song playing and the title and artists of the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
 
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
 - **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
@@ -212,6 +212,7 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 | `src/replay` | The Replay page, its charts, backups and share image |
 | `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
 | `src/shared` | Themes, colour maths, settings, choosing, spelling and timing lyrics, springs and the messages between the parts |
+| `public` | The manifest, the icons and the Urdu word list |
 | `test` | Unit tests, run with Node's own test runner |
 
 ## Credits
