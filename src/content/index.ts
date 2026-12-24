@@ -126,7 +126,7 @@ function applyClasses(): void {
   caption.setEnabled(s.enabled && s.lyrics && s.caption);
   recorder.setEnabled(s.enabled && s.replay);
   lyrics.setEnabled(s.enabled && s.lyrics);
-  if (s.romanize !== lyrics.readings.romanize || s.translate !== lyrics.readings.translate) lyrics.setReadings({ romanize: s.romanize, translate: s.translate });
+  if (s.englishLetters !== lyrics.readings.englishLetters || s.translate !== lyrics.readings.translate) lyrics.setReadings({ englishLetters: s.englishLetters, translate: s.translate });
   if (!s.enabled) {
     if (mini.isOpen) mini.close();
     if (room.isOpen) room.close();

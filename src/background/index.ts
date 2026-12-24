@@ -1,9 +1,11 @@
 import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 import { pickSeeds, type Seeds } from '../shared/color.ts';
-import { cleanTitle, parseQuery, parseRecords, pickLyrics, primaryArtist, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
+import { findLyrics } from '../shared/lookup.ts';
+import { cleanTitle, parseQuery, parseRecords, type LrclibRecord, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
 import type { GlobalShortcut } from '../shared/shortcuts.ts';
-import { fromCache, LYRICS_KEY, OLD_LYRICS_KEY, parseCache, withLyrics, type LyricsCache } from '../shared/lyrics-cache.ts';
+import { fromCache, LYRICS_KEY, OLD_LYRICS_KEYS, parseCache, withLyrics, type LyricsCache } from '../shared/lyrics-cache.ts';
 import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../shared/player.ts';
+import { parseUrduWords, URDU_FILE, type UrduWords } from '../shared/urdu.ts';
 
 /**
  * The service worker reads album art pixels for the Cover theme. Content scripts
@@ -43,7 +45,7 @@ const CLIENT = `Frost for YouTube Music v${chrome.runtime.getManifest().version}
 
 /** Read from disk once per worker, then kept in step with it. */
 let onDisk: Promise<LyricsCache> | null = null;
-chrome.runtime.onInstalled.addListener(() => void chrome.storage.local.remove(OLD_LYRICS_KEY));
+chrome.runtime.onInstalled.addListener(() => void chrome.storage.local.remove(OLD_LYRICS_KEYS));
 const lyricsCache = (): Promise<LyricsCache> =>
   (onDisk ??= chrome.storage.local
     .get(LYRICS_KEY)
@@ -56,46 +58,37 @@ async function keepLyrics(key: string, lyrics: Lyrics): Promise<void> {
   await chrome.storage.local.set({ [LYRICS_KEY]: await onDisk });
 }
 
-/** One LRCLIB search; null when it found nothing at all. */
-async function search(params: Record<string, string>, q: LyricsQuery): Promise<Lyrics | null> {
-  const res = await fetch(`${LRCLIB}?${new URLSearchParams(params)}`, {
-    credentials: 'omit',
-    headers: { 'Lrclib-Client': CLIENT },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) throw new Error(`LRCLIB answered ${res.status}`);
-  const records = parseRecords(await res.json());
-  return records.length ? pickLyrics(records, q.duration, q.artist) : null;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function search(params: Record<string, string>, patience: number): Promise<LrclibRecord[]> {
+  const signal = AbortSignal.timeout(patience);
+  for (let tries = 0; ; tries++) {
+    const res = await fetch(`${LRCLIB}?${new URLSearchParams(params)}`, {
+      credentials: 'omit',
+      headers: { 'Lrclib-Client': CLIENT },
+      signal,
+    });
+    if (res.ok) return parseRecords(await res.json());
+    // LRCLIB turns away anyone asking too fast, and says how long to wait.
+    if (tries > 1 || (res.status !== 429 && res.status !== 503)) throw new Error(`LRCLIB answered ${res.status}`);
+    await pause(Math.min(5, Number(res.headers.get('retry-after')) || 1) * 1000);
+  }
 }
 
-/** Strict search first, then looser ones, stopping at the first synced match. */
+let urdu: Promise<UrduWords> | null = null;
+/** The Urdu word list that comes with Frost, read the first time a song needs it. */
+const urduWords = (): Promise<UrduWords> =>
+  (urdu ??= fetch(chrome.runtime.getURL(URDU_FILE))
+    .then((r) => r.text())
+    .then(parseUrduWords));
+
 async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
-  const title = cleanTitle(q.title, q.artist);
-  const key = `${title}\u0000${q.artist}\u0000${Math.round(q.duration)}`.toLowerCase();
+  const key = `${cleanTitle(q.title, q.artist)}\u0000${q.artist}\u0000${Math.round(q.duration)}`.toLowerCase();
   const hit = fromCache(await lyricsCache(), key, Date.now());
   if (hit) return hit;
-  const lead = primaryArtist(q.artist);
-  const tries: Record<string, string>[] = [
-    { track_name: title, artist_name: q.artist },
-    { track_name: title, artist_name: lead },
-    { q: `${lead} ${title}`.trim() },
-  ];
-  const seen = new Set<string>();
-  const attempts = tries
-    .map((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v)))
-    .filter((p) => {
-      const k = JSON.stringify(p);
-      return !seen.has(k) && seen.add(k);
-    });
-  const rank: Record<Lyrics['kind'], number> = { synced: 3, plain: 2, instrumental: 1, none: 0, error: 0 };
-  let best: Lyrics = { kind: 'none' };
-  for (const p of attempts) {
-    const got = await search(p, q);
-    if (got && rank[got.kind] > rank[best.kind]) best = got;
-    if (best.kind === 'synced') break;
-  }
-  void keepLyrics(key, best).catch((err: unknown) => console.warn('Frost: could not keep these lyrics', err));
-  return best;
+  const { lyrics, keep } = await findLyrics(q, { search, urdu: urduWords });
+  if (keep) void keepLyrics(key, lyrics).catch((err: unknown) => console.warn('Frost: could not keep these lyrics', err));
+  return lyrics;
 }
 
 /* ---- Song notifications ---- */

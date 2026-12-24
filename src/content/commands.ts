@@ -122,10 +122,10 @@ export function buildCommands(r: Reach): Command[] {
     out.push({ title: `Appearance: ${name}`, also: `${id} mode`, section: 'Look', icon: ICONS.moon, detail: s.appearance === id ? 'On now' : undefined, run: () => r.change({ appearance: id }) });
   for (const [key, name] of [
     ['caption', 'lyric line above the dock'],
-    ['romanize', 'lyrics in Latin letters'],
     ['backdrop', 'album backdrop'],
   ] as const)
     out.push({ title: `${s[key] ? 'Hide' : 'Show'} ${name}`, section: 'Look', icon: key === 'backdrop' ? ICONS.theme : ICONS.lyrics, run: () => r.change({ [key]: !s[key] }) });
+  out.push({ title: s.englishLetters ? 'Lyrics in their own script' : 'Lyrics in English letters', also: 'latin hinglish hindi', section: 'Look', icon: ICONS.lyrics, run: () => r.change({ englishLetters: !s.englishLetters }) });
 
   for (const rate of SPEEDS)
     out.push({ title: `Speed ${formatSpeed(rate)}`, also: rate === 1 ? 'normal speed' : rate < 1 ? 'slower' : 'faster', section: 'Speed', icon: ICONS.speed, detail: r.speed === rate ? 'On now' : undefined, run: () => r.setSpeed(rate) });

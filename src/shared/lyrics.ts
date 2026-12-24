@@ -1,7 +1,5 @@
 /** Lyrics from LRCLIB (lrclib.net): parsing, matching and the shapes passed between the worker and the page. */
 
-import { parseLyricsfile } from './lyricsfile.ts';
-
 /** One word, or part of one, and when it's sung. */
 export interface Word {
   /** With the space after it, when there is one: a word without is joined to the next. */
@@ -22,9 +20,10 @@ export interface LyricLine {
   words?: Word[];
 }
 
+/** In English letters wherever they could be had. `native` is then the same thing, line for line, in the script it's written in. */
 export type Lyrics =
-  | { kind: 'synced'; lines: LyricLine[] }
-  | { kind: 'plain'; text: string }
+  | { kind: 'synced'; lines: LyricLine[]; native?: LyricLine[] }
+  | { kind: 'plain'; text: string; native?: string }
   | { kind: 'instrumental' }
   | { kind: 'none' }
   | { kind: 'error' };
@@ -38,8 +37,10 @@ export interface LyricsQuery {
 }
 
 export interface LrclibRecord {
+  id: number;
   trackName: string;
   artistName: string;
+  albumName: string;
   duration: number;
   instrumental: boolean;
   plainLyrics: string | null;
@@ -181,9 +182,43 @@ export function sameArtist(a: string, b: string): boolean {
   return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
 }
 
-/** "A, B & C" or "A feat. B" → "A". */
-export function primaryArtist(artist: string): string {
-  return artist.split(/\s*(?:,|&|\bx\b|\band\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)[0].trim() || artist.trim();
+/** "A, B & C" or "A feat. B" → ["A", "B", "C"]. */
+export function artistsOf(artist: string): string[] {
+  return artist
+    .split(/\s*(?:,|&|\bx\b|\band\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)
+    .map((a) => a.trim())
+    .filter(Boolean);
+}
+
+/** The first of them. */
+export const primaryArtist = (artist: string): string => artistsOf(artist)[0] ?? artist.trim();
+
+/** Where a song comes from or who else is on it, which the people adding lyrics seldom write: '(From "Some Film")', "(feat. Someone)". */
+const CREDITS = /\s*[([](?:from|feat\.?|ft\.?|with|original|theme from)\b[^)\]]*[)\]]/gi;
+
+/**
+ * The searches worth making for a song, likeliest first. Indian songs are credited to the composer first and the singers
+ * after, or the other way round, so the later ones go by the album, the title alone and the other names.
+ */
+export function searchesFor(q: LyricsQuery): Record<string, string>[] {
+  const title = cleanTitle(q.title, q.artist);
+  const bare = title.replace(CREDITS, '').trim() || title;
+  const album = q.album.replace(/\s*[([].*$/, '').replace(CREDITS, '').trim();
+  const [lead = '', ...others] = artistsOf(q.artist);
+  const all: Record<string, string>[] = [
+    { track_name: title, artist_name: q.artist },
+    { track_name: bare, artist_name: lead },
+    ...(album && album.toLowerCase() !== bare.toLowerCase() ? [{ q: `${bare} ${album}` }] : []),
+    { q: `${lead} ${bare}`.trim() },
+    ...others.slice(0, 2).map((a) => ({ track_name: bare, artist_name: a })),
+    { track_name: bare },
+  ];
+  const seen = new Set<string>();
+  return all.flatMap((p) => {
+    const full = Object.fromEntries(Object.entries(p).filter(([, v]) => v));
+    const key = JSON.stringify(full).toLowerCase();
+    return seen.has(key) || !Object.keys(full).length ? [] : (seen.add(key), [full]);
+  });
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -197,8 +232,10 @@ export function parseRecords(json: unknown): LrclibRecord[] {
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
     out.push({
+      id: typeof o.id === 'number' ? o.id : -1,
       trackName: str(o.trackName),
       artistName: str(o.artistName),
+      albumName: str(o.albumName),
       duration: typeof o.duration === 'number' && Number.isFinite(o.duration) ? o.duration : 0,
       instrumental: o.instrumental === true,
       plainLyrics: lyricText(o.plainLyrics),
@@ -208,81 +245,6 @@ export function parseRecords(json: unknown): LrclibRecord[] {
     });
   }
   return out;
-}
-
-interface Timed {
-  /** Seconds between this version's length and the song's. */
-  gap: number;
-  lrc: string | null;
-  file: string | null;
-}
-
-/**
- * The best timed lines among versions of one song, closest in length first. Ones with a time for every word win,
- * but only if they're for the same recording: as close in length, or with their lines where the closest has them.
- */
-function pickLines(versions: readonly Timed[]): LyricLine[] | null {
-  let best: { gap: number; lines: LyricLine[] } | null = null;
-  for (const v of versions) {
-    const byWord = v.file ? soundWords(parseLyricsfile(v.file) ?? []) : [];
-    const lrc = v.lrc ? soundWords(parseLrc(v.lrc)) : [];
-    const lines = [byWord, lrc].find((ls) => ls.some((l) => l.words)) ?? [lrc, byWord].find((ls) => ls.some((l) => l.text));
-    if (!lines) continue;
-    const timed = lines.some((l) => l.words);
-    if (timed && (!best || v.gap <= best.gap + 0.5 || sameTiming(best.lines, lines))) return lines;
-    best ??= { gap: v.gap, lines };
-  }
-  return best?.lines ?? null;
-}
-
-/** Drops the word times of any line where they don't make sense, leaving the line itself. */
-function soundWords(lines: LyricLine[]): LyricLine[] {
-  return lines.map((l, i) => {
-    if (!l.words) return l;
-    const until = lines.slice(i + 1).find((n) => n.time > l.time)?.time ?? Infinity;
-    let last = l.time - 0.5;
-    const sound = l.words.every((w) => {
-      const ok = w.start >= last && w.start < until + 2 && (w.end === undefined || w.end >= w.start);
-      last = w.start;
-      return ok;
-    });
-    if (sound && l.words.length) return l;
-    const { words: _, ...rest } = l;
-    return rest;
-  });
-}
-
-const bare = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-
-/** True when two versions put the same words at the same moments, give or take. */
-export function sameTiming(a: readonly LyricLine[], b: readonly LyricLine[]): boolean {
-  const off: number[] = [];
-  let from = 0;
-  for (const l of a) {
-    const text = bare(l.text);
-    if (!text) continue;
-    const at = b.findIndex((o, i) => i >= from && bare(o.text) === text);
-    if (at < 0) continue;
-    off.push(Math.abs(b[at].time - l.time));
-    from = at + 1;
-  }
-  off.sort((x, y) => x - y);
-  return off.length >= 3 && off[off.length >> 1] <= 0.6;
-}
-
-/** The best lyrics among search results for a song of `duration` seconds (0 = unknown) by `artist`. */
-export function pickLyrics(records: readonly LrclibRecord[], duration: number, artist: string): Lyrics {
-  const fits = (r: LrclibRecord) => !duration || !r.duration || Math.abs(r.duration - duration) <= DURATION_TOLERANCE;
-  const gap = (r: LrclibRecord) => (duration && r.duration ? Math.abs(r.duration - duration) : 0);
-  const near = records.filter(fits).sort((a, b) => gap(a) - gap(b));
-  const lines = pickLines(near.map((r) => ({ gap: gap(r), lrc: r.syncedLyrics, file: r.lyricsfile })));
-  if (lines) return { kind: 'synced', lines };
-  // Untimed words are safe to show at another length (a video with an intro, say), but only by the same artist.
-  const lead = primaryArtist(artist);
-  const plain = near.find((r) => r.plainLyrics) ?? records.find((r) => r.plainLyrics && sameArtist(primaryArtist(r.artistName), lead));
-  if (plain) return { kind: 'plain', text: plain.plainLyrics! };
-  if (near.some((r) => r.instrumental)) return { kind: 'instrumental' };
-  return { kind: 'none' };
 }
 
 /** Accept a query from a message and return it cleaned, or null if it isn't one. */
@@ -301,6 +263,16 @@ const isWord = (w: unknown): w is Word => {
   return !!o && typeof o === 'object' && typeof o.text === 'string' && typeof o.start === 'number' && (o.end === undefined || typeof o.end === 'number');
 };
 
+const parseLines = (lines: readonly unknown[]): LyricLine[] =>
+  lines
+    .filter((l): l is LyricLine => !!l && typeof l === 'object' && typeof (l as LyricLine).time === 'number' && typeof (l as LyricLine).text === 'string')
+    .map((l) => ({
+      time: l.time,
+      text: l.text,
+      ...(typeof l.end === 'number' ? { end: l.end } : {}),
+      ...(Array.isArray(l.words) && l.words.length && l.words.every(isWord) ? { words: l.words.map(({ text, start, end }) => ({ text, start, ...(end === undefined ? {} : { end }) })) } : {}),
+    }));
+
 /** Accept lyrics from a message; anything unexpected becomes an error result. */
 export function parseLyrics(v: unknown): Lyrics {
   if (!v || typeof v !== 'object') return { kind: 'error' };
@@ -308,19 +280,9 @@ export function parseLyrics(v: unknown): Lyrics {
   switch (o.kind) {
     case 'synced':
       if (!Array.isArray(o.lines)) return { kind: 'error' };
-      return {
-        kind: 'synced',
-        lines: o.lines
-          .filter((l): l is LyricLine => !!l && typeof l === 'object' && typeof l.time === 'number' && typeof l.text === 'string')
-          .map((l) => ({
-            time: l.time,
-            text: l.text,
-            ...(typeof l.end === 'number' ? { end: l.end } : {}),
-            ...(Array.isArray(l.words) && l.words.length && l.words.every(isWord) ? { words: l.words.map(({ text, start, end }) => ({ text, start, ...(end === undefined ? {} : { end }) })) } : {}),
-          })),
-      };
+      return { kind: 'synced', lines: parseLines(o.lines), ...(Array.isArray(o.native) ? { native: parseLines(o.native) } : {}) };
     case 'plain':
-      return typeof o.text === 'string' ? { kind: 'plain', text: o.text } : { kind: 'error' };
+      return typeof o.text === 'string' ? { kind: 'plain', text: o.text, ...(typeof o.native === 'string' ? { native: o.native } : {}) } : { kind: 'error' };
     case 'instrumental':
     case 'none':
       return { kind: o.kind };

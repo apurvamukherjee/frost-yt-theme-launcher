@@ -24,8 +24,8 @@ export interface Settings {
   lyricsSize: LyricsSize;
   /** The line being sung, floating above the dock. */
   caption: boolean;
-  /** Latin letters under lyrics in other scripts. */
-  romanize: boolean;
+  /** Lyrics in English letters whatever they were written in, rather than in their own script. */
+  englishLetters: boolean;
   /** A translation under each line, by Chrome's own on-device translator. */
   translate: boolean;
   appearance: Appearance;
@@ -52,7 +52,7 @@ export const DEFAULTS: Readonly<Settings> = {
   lyrics: true,
   lyricsSize: 'medium',
   caption: true,
-  romanize: false,
+  englishLetters: true,
   translate: false,
   appearance: 'dark',
   visualizer: false,
@@ -95,7 +95,7 @@ export function sanitize(raw: unknown): Settings {
     lyrics: bool(r.lyrics, DEFAULTS.lyrics),
     lyricsSize: oneOf(r.lyricsSize, ['small', 'medium', 'large'] as const, DEFAULTS.lyricsSize),
     caption: bool(r.caption, DEFAULTS.caption),
-    romanize: bool(r.romanize, DEFAULTS.romanize),
+    englishLetters: bool(r.englishLetters, DEFAULTS.englishLetters),
     translate: bool(r.translate, DEFAULTS.translate),
     appearance: oneOf(r.appearance, ['dark', 'light', 'auto'] as const, DEFAULTS.appearance),
     visualizer: bool(r.visualizer, DEFAULTS.visualizer),
