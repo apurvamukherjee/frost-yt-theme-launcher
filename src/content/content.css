@@ -800,7 +800,7 @@ html.frost-on ytmusic-player-page tp-yt-paper-tabs #selectionBar {
   display: none !important;
 }
 html.frost-on ytmusic-player-page tp-yt-paper-tab {
-  height: calc(100% - 6px);
+  height: calc(100% - 6px) !important;
   margin: 3px;
   border-radius: 8px;
   text-transform: none !important;
