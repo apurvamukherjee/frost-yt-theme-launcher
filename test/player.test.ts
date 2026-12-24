@@ -10,6 +10,8 @@ test('parseControl accepts only well-formed controls', () => {
   assert.equal(parseControl({ do: 'seek', to: Infinity }), null);
   assert.deepEqual(parseControl({ do: 'sleep', choice: 30 }), { do: 'sleep', choice: 30 });
   assert.equal(parseControl({ do: 'sleep', choice: 31 }), null);
+  assert.deepEqual(parseControl({ do: 'speed', to: 1.5 }), { do: 'speed', to: 1.5 });
+  assert.equal(parseControl({ do: 'speed', to: 8 }), null);
   assert.equal(parseControl({ do: 'eject' }), null);
   assert.equal(parseControl('toggle'), null);
 });

@@ -3,13 +3,18 @@ import { test } from 'node:test';
 import {
   cleanTitle,
   lineAt,
+  lineLength,
+  nudged,
   parseLrc,
   parseLyrics,
+  parseNudges,
   parseQuery,
   parseRecords,
   pickLyrics,
   primaryArtist,
   totalFromTimeInfo,
+  withIntro,
+  withNudge,
   type LrclibRecord,
 } from '../src/shared/lyrics.ts';
 
@@ -120,4 +125,24 @@ test('totalFromTimeInfo reads the player bar readout', () => {
   assert.equal(totalFromTimeInfo('1:23 / 3:45'), 225);
   assert.equal(totalFromTimeInfo('0:00 / 1:02:03'), 3723);
   assert.equal(totalFromTimeInfo('Live'), 0);
+});
+
+test('withIntro shows a long wait before the first line as a break', () => {
+  const lines = parseLrc('[00:12.00]a\n[00:15.00]b');
+  assert.deepEqual(withIntro(lines)[0], { time: 0, text: '' });
+  assert.equal(withIntro(lines).length, 3);
+  assert.equal(withIntro(parseLrc('[00:02.00]a')).length, 1);
+  assert.deepEqual(withIntro([]), []);
+  assert.equal(lineLength(lines, 0), 3);
+  assert.equal(lineLength(lines, 1), null);
+});
+
+test('timing nudges step, stop and are remembered per song', () => {
+  assert.equal(nudged(0, 1), 0.25);
+  assert.equal(nudged(15, 1), 15);
+  assert.deepEqual(withNudge({ a: 1 }, 'b', -0.5), { a: 1, b: -0.5 });
+  assert.deepEqual(withNudge({ a: 1 }, 'a', 0), {}, 'back at zero there is nothing to keep');
+  assert.deepEqual(parseNudges({ a: 1, b: 'x', c: 99, d: 0 }), { a: 1 });
+  const many = Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`s${i}`, 1]));
+  assert.equal('s0' in withNudge(many, 'new', 1), false);
 });

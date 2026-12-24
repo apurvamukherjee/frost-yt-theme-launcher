@@ -74,6 +74,47 @@ export function lineAt(lines: readonly LyricLine[], t: number): number {
   return found;
 }
 
+/** A wait before the first line longer than this shows as a break, so the screen isn't blank. */
+const INTRO = 4;
+
+/** Lines with a break added in front when the singing takes a while to start. */
+export function withIntro(lines: readonly LyricLine[]): LyricLine[] {
+  return lines.length && lines[0].time > INTRO ? [{ time: 0, text: '' }, ...lines] : [...lines];
+}
+
+/** Seconds a line is held before the next one, or null for the last. */
+export function lineLength(lines: readonly LyricLine[], i: number): number | null {
+  const [now, next] = [lines[i], lines[i + 1]];
+  return now && next ? next.time - now.time : null;
+}
+
+/* Timing nudges: some lyrics run a little early or late for the recording you're hearing. */
+
+export const NUDGES_KEY = 'frost:nudges';
+export const NUDGE_STEP = 0.25;
+const NUDGE_MAX = 15;
+const NUDGE_SONGS = 400;
+
+/** Seconds to move each song's lyrics; positive shows them later. */
+export type Nudges = Record<string, number>;
+
+export const songKey = (title: string, artist: string): string => `${title}\u0000${artist}`.toLowerCase();
+
+export function parseNudges(v: unknown): Nudges {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const fine = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n !== 0 && Math.abs(n) <= NUDGE_MAX;
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => fine(e[1])));
+}
+
+export const nudged = (now: number, dir: 1 | -1): number => Math.min(NUDGE_MAX, Math.max(-NUDGE_MAX, Math.round((now + dir * NUDGE_STEP) * 100) / 100));
+
+/** The nudges with one song's changed; back at zero it's forgotten, and the oldest go first when there are too many. */
+export function withNudge(all: Nudges, key: string, seconds: number): Nudges {
+  const rest = Object.entries(all).filter(([k]) => k !== key);
+  if (seconds) rest.push([key, seconds]);
+  return Object.fromEntries(rest.slice(-NUDGE_SONGS));
+}
+
 const NOISE = /\s*[([](?:[^)\]]*\b(?:official|video|audio|lyrics?|visuali[sz]er|mv|m\/v|hd|hq|4k|remaster(?:ed)?|explicit|clean)\b[^)\]]*)[)\]]/gi;
 
 /** Strip the extras music videos add, such as "Artist - Song (Official Video) [4K]". */

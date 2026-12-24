@@ -22,11 +22,24 @@ export function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-/** YouTube Music bylines read "Artist • Album • 2016"; split them. */
+/** A stretch of music in words: "41 min", "1 hr 5 min". */
+export function formatSpan(seconds: number): string {
+  const m = Math.max(1, Math.round(seconds / 60));
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m / 60} hr`;
+}
+
+/** "3:45" or "1:02:03" to seconds; 0 when it isn't a time. */
+export function parseTime(text: string): number {
+  const m = /^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\s*$/.exec(text);
+  return m ? Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
+}
+
+/** YouTube Music bylines read "Artist • Album • 2016" for songs and "Artist • 1.2M views • 9K likes" for videos; only songs have an album. */
 export function splitByline(byline: string): { artist: string; album: string } {
   const parts = byline
     .split('•')
     .map((p) => p.trim())
     .filter(Boolean);
-  return { artist: parts[0] ?? '', album: parts.length > 2 ? parts[1] : '' };
+  return { artist: parts[0] ?? '', album: parts.length > 2 && /^\d{4}$/.test(parts[parts.length - 1]) ? parts[1] : '' };
 }

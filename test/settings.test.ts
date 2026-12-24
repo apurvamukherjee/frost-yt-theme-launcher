@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { artAtSize, formatTime, splitByline } from '../src/shared/art.ts';
+import { artAtSize, formatSpan, formatTime, parseTime, splitByline } from '../src/shared/art.ts';
 import { DEFAULTS, sanitize } from '../src/shared/settings.ts';
 
 test('sanitize fills defaults and rejects bad values', () => {
@@ -13,6 +13,12 @@ test('sanitize fills defaults and rejects bad values', () => {
   assert.equal(s.accent, 'pink');
   assert.equal(s.appearance, 'auto');
   assert.equal(s.visualizer, false);
+});
+
+test('custom colours are kept in range', () => {
+  const s = sanitize({ theme: 'custom', custom: { hue: 720, depth: -5, accent: 'red' } });
+  assert.deepEqual(s.custom, { hue: 359, depth: 0, accent: DEFAULTS.custom.accent });
+  assert.equal(s.theme, 'custom');
 });
 
 test('artAtSize upsizes Google-hosted artwork only', () => {
@@ -35,4 +41,15 @@ test('formatTime', () => {
 test('splitByline', () => {
   assert.deepEqual(splitByline('Katy Perry • I Kissed A Girl (3-Track) • 2008'), { artist: 'Katy Perry', album: 'I Kissed A Girl (3-Track)' });
   assert.deepEqual(splitByline('Two Feet'), { artist: 'Two Feet', album: '' });
+  assert.deepEqual(splitByline('Two Feet • 1.2M views • 9K likes'), { artist: 'Two Feet', album: '' }, 'a video has no album');
+});
+
+test('parseTime and formatSpan', () => {
+  assert.equal(parseTime('3:45'), 225);
+  assert.equal(parseTime(' 1:02:03 '), 3723);
+  assert.equal(parseTime('Live'), 0);
+  assert.equal(formatSpan(20), '1 min');
+  assert.equal(formatSpan(41 * 60), '41 min');
+  assert.equal(formatSpan(3900), '1 hr 5 min');
+  assert.equal(formatSpan(7200), '2 hr');
 });

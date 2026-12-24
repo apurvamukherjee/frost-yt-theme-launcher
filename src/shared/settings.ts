@@ -1,12 +1,15 @@
-import { ACCENTS, THEMES, type AccentId, type Appearance, type Palette, type ThemeId } from './themes.ts';
+import { ACCENTS, DEFAULT_CUSTOM, THEMES, type AccentId, type Appearance, type CustomColors, type Palette, type ThemeId } from './themes.ts';
 
 export type Glass = 'off' | 'regular' | 'clear';
 export type Covers = 'flat' | 'tilt' | 'vinyl';
 export type TypeStyle = 'system' | 'editorial' | 'youtube';
+export type LyricsSize = 'small' | 'medium' | 'large';
 
 export interface Settings {
   enabled: boolean;
   theme: ThemeId;
+  /** Colours for the "Yours" theme; kept while another theme is on. */
+  custom: CustomColors;
   accent: AccentId;
   glass: Glass;
   covers: Covers;
@@ -18,6 +21,13 @@ export interface Settings {
   hideUpsell: boolean;
   /** Time-synced lyrics from LRCLIB. Sends the song's title and artist to lrclib.net. */
   lyrics: boolean;
+  lyricsSize: LyricsSize;
+  /** The line being sung, floating above the dock. */
+  caption: boolean;
+  /** Latin letters under lyrics in other scripts. */
+  romanize: boolean;
+  /** A translation under each line, by Chrome's own on-device translator. */
+  translate: boolean;
   appearance: Appearance;
   /** Bars that move with the music in the Listening Room. Routes the audio through Web Audio. */
   visualizer: boolean;
@@ -30,6 +40,7 @@ export interface Settings {
 export const DEFAULTS: Readonly<Settings> = {
   enabled: true,
   theme: 'cover',
+  custom: DEFAULT_CUSTOM,
   accent: 'theme',
   glass: 'regular',
   covers: 'tilt',
@@ -39,6 +50,10 @@ export const DEFAULTS: Readonly<Settings> = {
   motion: true,
   hideUpsell: false,
   lyrics: true,
+  lyricsSize: 'medium',
+  caption: true,
+  romanize: false,
+  translate: false,
   appearance: 'dark',
   visualizer: false,
   notify: false,
@@ -59,23 +74,29 @@ export interface NowPlaying {
 const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T =>
   typeof v === 'string' && (options as readonly string[]).includes(v) ? (v as T) : fallback;
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+const whole = (v: unknown, max: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(max, Math.max(0, v))) : fallback);
 
 /** Accept anything from storage and return a complete, valid Settings object. */
 export function sanitize(raw: unknown): Settings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const strength = typeof r.backdropStrength === 'number' && Number.isFinite(r.backdropStrength) ? r.backdropStrength : DEFAULTS.backdropStrength;
+  const c = (r.custom && typeof r.custom === 'object' ? r.custom : {}) as Record<string, unknown>;
   return {
     enabled: bool(r.enabled, DEFAULTS.enabled),
     theme: oneOf(r.theme, THEMES.map((t) => t.id), DEFAULTS.theme),
+    custom: { hue: whole(c.hue, 359, DEFAULT_CUSTOM.hue), depth: whole(c.depth, 100, DEFAULT_CUSTOM.depth), accent: whole(c.accent, 359, DEFAULT_CUSTOM.accent) },
     accent: oneOf(r.accent, ['theme', ...(Object.keys(ACCENTS) as AccentId[])], DEFAULTS.accent),
     glass: oneOf(r.glass, ['off', 'regular', 'clear'] as const, DEFAULTS.glass),
     covers: oneOf(r.covers, ['flat', 'tilt', 'vinyl'] as const, DEFAULTS.covers),
     type: oneOf(r.type, ['system', 'editorial', 'youtube'] as const, DEFAULTS.type),
     backdrop: bool(r.backdrop, DEFAULTS.backdrop),
-    backdropStrength: Math.round(Math.min(100, Math.max(0, strength))),
+    backdropStrength: whole(r.backdropStrength, 100, DEFAULTS.backdropStrength),
     motion: bool(r.motion, DEFAULTS.motion),
     hideUpsell: bool(r.hideUpsell, DEFAULTS.hideUpsell),
     lyrics: bool(r.lyrics, DEFAULTS.lyrics),
+    lyricsSize: oneOf(r.lyricsSize, ['small', 'medium', 'large'] as const, DEFAULTS.lyricsSize),
+    caption: bool(r.caption, DEFAULTS.caption),
+    romanize: bool(r.romanize, DEFAULTS.romanize),
+    translate: bool(r.translate, DEFAULTS.translate),
     appearance: oneOf(r.appearance, ['dark', 'light', 'auto'] as const, DEFAULTS.appearance),
     visualizer: bool(r.visualizer, DEFAULTS.visualizer),
     notify: bool(r.notify, DEFAULTS.notify),
