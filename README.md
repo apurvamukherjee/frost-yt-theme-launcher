@@ -95,17 +95,19 @@ Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd>) and type a fe
 
 ### Lyrics that move with the voice
 
-![Lyrics mode in the Listening Room: the word being sung is lighting up from left to right, with a soft light behind the line](docs/screenshots/room-lyrics.jpg)
+![Lyrics mode in the Listening Room with a Hindi song in English letters: the word being sung is lighting up from left to right](docs/screenshots/room-lyrics.jpg)
 
 Many songs in [LRCLIB](https://lrclib.net), the free, open library Frost reads, now have a time for every word. For those, light runs through each word as it's sung, the word lifts with it, and one that's held swells and glows letter by letter. Songs that only have a time for each line light up in one quick wave as the line starts, so Frost never pretends to know which word is being sung. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
 
 You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Frost's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
 
+**English letters, for every song that has them.** Hindi songs show in Hinglish, the sung words the way people type them, and English songs in English. LRCLIB often has a song several times over, in different scripts and timed in different ways. Frost gathers those versions, keeps the best timing, and puts it to the words someone typed in English letters. When nobody has, it spells Hindi, Marathi, Punjabi, Urdu and many other languages itself, the way fans write them. Only when that can't be done do you see the lyrics in their own script.
+
 They work without Premium. Your own lyrics stay in the Lyrics tab when Frost finds none, and it only shows words it can match to the song's artist and length, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without moving.
 
 Point at the lyrics for three more tools:
 
-- **Aa** shows the words in Latin letters under each line, for Hindi, Marathi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek. It's worked out on your computer, by sound, so an unusual word can come out slightly off. Chinese characters, Arabic, Hebrew and Thai aren't covered.
+- **Aa** switches between English letters and the song's own script. Frost can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
 - **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it.
 - **− and +** move the lyrics earlier or later when they don't line up. Frost remembers it for that song.
 
@@ -160,7 +162,7 @@ Everything is set from the Frost button in Chrome's toolbar, in three tabs: Look
 - **Album backdrop:** on or off, with a strength slider.
 - **Motion:** gentle fades between pages and a backdrop that drifts, or none.
 - **Hide upgrade prompts:** removes the Premium banners and links.
-- **Lyrics:** on or off, in three sizes, with Latin letters, a translation, or the sung line above the dock.
+- **Lyrics:** on or off, in three sizes, in English letters or their own script, with a translation, or the sung line above the dock.
 - **Visualizer, Song notifications, Listening history:** each on or off.
 - **Turn Frost off** at any time without removing it.
 
@@ -181,12 +183,12 @@ Frost needs Chrome 116 or later.
 
 ## Privacy
 
-Frost runs only on music.youtube.com and doesn't collect or store anything about you. The one thing it sends anywhere is the title, artist and length of the song playing and the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
+Frost runs only on music.youtube.com and doesn't collect or store anything about you. The one thing it sends anywhere is the title, artists and album of the song playing and the title and artists of the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
 
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
 - **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
-- **Lyrics** are looked up on `lrclib.net` with the song's title, artist and length. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent. The last 200 songs' lyrics are kept on this computer, so a song you play again isn't looked up again.
-- **Latin letters and translation** are worked out on this computer. No lyrics are sent anywhere for them.
+- **Lyrics** are looked up on `lrclib.net` with the song's title, artists and album. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent. The last 200 songs' lyrics are kept on this computer, so a song you play again isn't looked up again.
+- **English letters and translation** are worked out on this computer. No lyrics are sent anywhere for them.
 - **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings. Frost asks for `unlimitedStorage` so a year of history doesn't hit Chrome's 10 MB limit; it shows no extra warning when you install.
 - **Notifications** permission is for the optional song notifications; they stay off until you turn them on.
 - **On the page,** one tiny script runs beside YouTube Music's own code. It reads the cover addresses of the songs in your queue, so covers show before you scroll to them, and nothing else.
@@ -209,11 +211,11 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost
 | `src/popup` | The settings popup and its player controls |
 | `src/replay` | The Replay page, its charts, backups and share image |
 | `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
-| `src/shared` | Themes, colour maths, settings, lyrics parsing and timing, springs, Latin letters and the messages between the parts |
+| `src/shared` | Themes, colour maths, settings, choosing, spelling and timing lyrics, springs and the messages between the parts |
 | `test` | Unit tests, run with Node's own test runner |
 
 ## Credits
 
 Frost is made by [Apurva Mukherjee](https://github.com/apurvamukherjee).
 
-Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. Frost isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners. The lyrics in them are placeholder lines written for the pictures, and the songs in the popup and Replay pictures are made up.
+Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. The Urdu word list in `words/urdu.txt` is made from Google Research's [Dakshina dataset](https://github.com/google-research-datasets/dakshina) and shared under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Frost isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners. The lyrics in them are placeholder lines written for the pictures, and the songs in the popup and Replay pictures are made up.

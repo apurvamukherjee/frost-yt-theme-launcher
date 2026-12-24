@@ -69,15 +69,6 @@ export function score(source: readonly LyricLine[]): Phrase[] {
   });
 }
 
-/** The same moment with other words: the line in Latin letters, or a translation. */
-export function reworded(p: Phrase, text: string): Phrase {
-  if (!p.text || text === p.text) return p;
-  const said = split(text);
-  // Word for word the same number: the times still fit. Otherwise there's no telling which word is which.
-  if (p.timed && said.length === p.units.length) return { ...p, text, units: p.units.map((u, i) => ({ ...u, text: said[i], steps: undefined })) };
-  return { ...p, text, units: wave(text, p.length), timed: false, swell: swellOf(text, p.length) };
-}
-
 /** Index of the phrase on screen at `t` song seconds, or -1 before the first. */
 export function phraseAt(phrases: readonly Phrase[], t: number): number {
   let lo = 0;

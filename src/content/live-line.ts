@@ -1,4 +1,4 @@
-import { phraseAt, reworded, type Phrase } from '../shared/phrase.ts';
+import { phraseAt, type Phrase } from '../shared/phrase.ts';
 import { LOOK, LOOK_AGAIN, onSong } from './clock.ts';
 import { h } from './dom.ts';
 import type { LyricsStore } from './lyrics.ts';
@@ -41,7 +41,7 @@ export class LiveLine {
     const song = this.store.song();
     const i = phraseAt(phrases, song.t);
     const now = i >= 0 && !this.done(phrases[i], song.t) ? phrases[i] : null;
-    if (now !== this.source || anew) this.show(now, now && this.wording(now, i), i + 1 < phrases.length ? this.wording(phrases[i + 1], i + 1).text : '');
+    if (now !== this.source || anew) this.show(now, phrases[i + 1]?.text ?? '');
     const moved = this.line?.follow(song);
     if (!phrases.length || !isPlaying()) return;
     const next = phrases[i + 1];
@@ -49,17 +49,12 @@ export class LiveLine {
     this.timer = window.setTimeout(() => this.follow(), Math.max(8, Math.min(due, moved ? LOOK_AGAIN : LOOK)));
   }
 
-  private wording(p: Phrase, i: number): Phrase {
-    const latin = this.store.readings.romanize ? this.store.roman?.[i] : null;
-    return latin ? reworded(p, latin) : p;
-  }
-
   private done(p: Phrase, t: number): boolean {
     return !p.text || t > (p.end !== null ? p.end + OVER : p.cue + STALE);
   }
 
-  private show(source: Phrase | null, phrase: Phrase | null, next: string): void {
-    this.source = source;
+  private show(phrase: Phrase | null, next: string): void {
+    this.source = phrase;
     if (phrase && this.line?.phrase.text === phrase.text && this.line.phrase.cue === phrase.cue) return;
     if (!phrase && !this.line) return this.changed('', next);
     this.leave(this.line?.el ?? null);

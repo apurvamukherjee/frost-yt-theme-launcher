@@ -2,7 +2,6 @@ import type { Reading } from '../shared/clock.ts';
 import { DURATION_TOLERANCE, NUDGES_KEY, nudged, parseLyrics, parseNudges, songKey, withNudge, type Lyrics, type LyricsQuery, type Nudges } from '../shared/lyrics.ts';
 import { phraseAt, score, type Phrase } from '../shared/phrase.ts';
 import { MSG } from '../shared/player.ts';
-import { romanizeAll } from '../shared/romanize.ts';
 import { spring } from '../shared/spring.ts';
 import { LOOK, LOOK_AGAIN, onSong, readSong } from './clock.ts';
 import { h, icon, ICONS } from './dom.ts';
@@ -15,9 +14,11 @@ export type LyricsState = Exclude<Lyrics, { kind: 'synced' }> | { kind: 'synced'
 /** The next song's lyrics are fetched this long before it starts, in seconds. */
 const AHEAD = 30;
 
-/** Ways to read the words besides the script they're written in. */
+/** How the listener wants the words. */
 export interface Readings {
-  romanize: boolean;
+  /** In English letters where there's a way, instead of the script they're written in. */
+  englishLetters: boolean;
+  /** With a translation under each line. */
   translate: boolean;
 }
 
@@ -26,13 +27,13 @@ export class LyricsStore {
   state: LyricsState = { kind: 'off' };
   /** Seconds this song's lyrics are moved by; positive shows them later. */
   nudge = 0;
-  readings: Readings = { romanize: false, translate: false };
-  /** The lines in Latin letters, when this song's script is one Frost can read. */
-  roman: (string | null)[] | null = null;
+  readings: Readings = { englishLetters: true, translate: false };
   translated: (string | undefined)[] = [];
   translation: TranslateStatus = { is: 'off' };
 
   private enabled = false;
+  /** As they were found, in both scripts when there are two. */
+  private found: Lyrics | null = null;
   private track: Track | null = null;
   private seq = 0;
   private queried = 0;
@@ -108,8 +109,10 @@ export class LyricsStore {
 
   /** `clicked` when the listener just asked for it on the page, which lets Chrome download a language. */
   setReadings(r: Readings, clicked = false): void {
-    const translate = r.translate !== this.readings.translate || (clicked && r.translate);
+    const translate = r.translate !== this.readings.translate || (clicked && r.translate && r.englishLetters === this.readings.englishLetters);
+    const letters = r.englishLetters !== this.readings.englishLetters && this.twoScripts;
     this.readings = { ...r };
+    if (letters) this.state = this.shape(this.found!);
     if (translate) this.startTranslating(clicked);
     this.tell();
   }
@@ -172,23 +175,42 @@ export class LyricsStore {
   }
 
   private set(s: Lyrics | { kind: 'loading' } | { kind: 'off' }): void {
-    this.state = s.kind === 'synced' ? { kind: 'synced', phrases: score(s.lines) } : s;
-    this.roman = romanizeAll(this.lines());
+    const found = s.kind === 'loading' || s.kind === 'off' ? null : s;
+    this.found = found;
+    this.state = found ? this.shape(found) : (s as { kind: 'loading' } | { kind: 'off' });
     this.startTranslating(false);
     this.tell();
   }
 
-  /** The words, line by line, timed or not. */
+  /** The words can be had in English letters and in a script of their own. */
+  get twoScripts(): boolean {
+    const f = this.found;
+    return (f?.kind === 'synced' || f?.kind === 'plain') && f.native !== undefined;
+  }
+
+  /** Lyrics in the letters the listener wants. */
+  private shape(l: Lyrics, english = this.readings.englishLetters): LyricsState {
+    if (l.kind === 'synced') return { kind: 'synced', phrases: score((!english && l.native) || l.lines) };
+    return l.kind === 'plain' ? { kind: 'plain', text: (!english && l.native) || l.text } : l;
+  }
+
+  /** The words showing, line by line, timed or not. */
   lines(): string[] {
-    if (this.state.kind === 'synced') return this.state.phrases.map((p) => p.text);
-    return this.state.kind === 'plain' ? this.state.text.split(/\r?\n/) : [];
+    return linesOf(this.state);
+  }
+
+  /** The same lines in their own script, which is what a translator can read. */
+  private written(): string[] {
+    const shown = this.lines();
+    const native = this.found && this.twoScripts ? linesOf(this.shape(this.found, false)) : shown;
+    return native.length === shown.length ? native : shown;
   }
 
   private startTranslating(clicked: boolean): void {
     this.translator.stop();
     this.translated = [];
     this.translation = { is: 'off' };
-    const lines = this.lines();
+    const lines = this.written();
     if (!this.readings.translate || !canTranslate() || !lines.length) return;
     this.translator
       .start(
@@ -231,6 +253,11 @@ export class LyricsStore {
       if (seq === this.seq) this.set(lyrics);
     })();
   }
+}
+
+function linesOf(s: LyricsState): string[] {
+  if (s.kind === 'synced') return s.phrases.map((p) => p.text);
+  return s.kind === 'plain' ? s.text.split(/\r?\n/) : [];
 }
 
 /** What a view needs from the settings when one of its own buttons changes them. */
@@ -307,7 +334,7 @@ export class LyricsView {
 
   private sync(): void {
     if (this.store.state !== this.shown) this.render(this.store.state);
-    const taller = this.paintReadings();
+    const taller = this.paintTranslation();
     this.renderTools();
     this.follow();
     if (taller) this.settle('snap');
@@ -356,36 +383,31 @@ export class LyricsView {
     }
   }
 
-  /** The smaller lines under each lyric: Latin letters, and the translation. True when that moved any lines. */
-  private paintReadings(): boolean {
-    const { readings, roman, translated } = this.store;
+  /** The smaller line under each lyric. True when that moved any lines. */
+  private paintTranslation(): boolean {
+    const { readings, translated } = this.store;
     let moved = false;
     this.rows.forEach(({ el }, i) => {
-      const subs = [
-        ['roman', readings.romanize ? roman?.[i] : null],
-        ['translation', readings.translate ? translated[i] : null],
-      ] as const;
-      for (const [kind, text] of subs) {
-        const had = el.querySelector<HTMLElement>(`.is-${kind}`);
-        if ((had?.textContent ?? '') === (text ?? '')) continue;
-        moved = true;
-        if (!text) had?.remove();
-        else if (had) had.textContent = text;
-        else {
-          const sub = h('span', { class: `frost-ly-sub is-${kind}` }, text);
-          if (kind === 'translation') sub.lang = navigator.language;
-          el.append(sub);
-        }
+      const text = (readings.translate && translated[i]) || '';
+      const had = el.querySelector<HTMLElement>('.frost-ly-sub');
+      if ((had?.textContent ?? '') === text) return;
+      moved = true;
+      if (!text) had?.remove();
+      else if (had) had.textContent = text;
+      else {
+        const sub = h('span', { class: 'frost-ly-sub' }, text);
+        sub.lang = navigator.language;
+        el.append(sub);
       }
       const p = this.phrases[i];
-      if (moved && p?.text) el.setAttribute('aria-label', [p.text, ...subs.map(([, t]) => t)].filter(Boolean).join('. '));
+      if (p?.text) el.setAttribute('aria-label', [p.text, text].filter(Boolean).join('. '));
     });
     return moved;
   }
 
   private renderTools(): void {
-    const { state, readings, roman, translation, nudge } = this.store;
-    const now = JSON.stringify([state.kind, readings, !!roman, translation, nudge]);
+    const { state, readings, twoScripts, translation, nudge } = this.store;
+    const now = JSON.stringify([state.kind, readings, twoScripts, translation, nudge]);
     if (now === this.toolsShown) return;
     this.toolsShown = now;
     const words = state.kind === 'synced' || state.kind === 'plain';
@@ -399,7 +421,10 @@ export class LyricsView {
       return b;
     };
     const tools: Node[] = [];
-    if (words && roman) tools.push(toggle('Latin letters', 'Show the words in Latin letters', readings.romanize, 'Aa', { romanize: !readings.romanize }));
+    if (twoScripts) {
+      const title = readings.englishLetters ? 'Show the words in their own script' : 'Show the words in English letters';
+      tools.push(toggle('English letters', title, readings.englishLetters, 'Aa', { englishLetters: !readings.englishLetters }));
+    }
     if (words && canTranslate()) {
       const asking = readings.translate && translation.is === 'ask';
       const on = readings.translate && !asking && translation.is !== 'unavailable';

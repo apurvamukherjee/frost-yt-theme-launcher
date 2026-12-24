@@ -1,3 +1,5 @@
+import { BORROWED, BREATHY_P, HINDI, KEEPS_Q, LOSES_Q, PUNJABI, redot } from './spellings.ts';
+
 /**
  * Lyrics in Latin letters, worked out here on the computer: Hindi, Bengali, Punjabi,
  * Gujarati, Marathi, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek.
@@ -19,6 +21,8 @@ interface Indic {
   dotted?: Readonly<Record<number, string>>;
   /** The anusvara at the end of a word. */
   finalNasal: 'n' | 'm' | 'ng';
+  /** Typed the way Hindi is, which `everyday` knows. */
+  everyday?: boolean;
 }
 
 const CONSONANTS: Readonly<Record<number, string>> = {
@@ -26,9 +30,9 @@ const CONSONANTS: Readonly<Record<number, string>> = {
   0x1f: 't', 0x20: 'th', 0x21: 'd', 0x22: 'dh', 0x23: 'n', 0x24: 't', 0x25: 'th', 0x26: 'd', 0x27: 'dh', 0x28: 'n', 0x29: 'n',
   0x2a: 'p', 0x2b: 'ph', 0x2c: 'b', 0x2d: 'bh', 0x2e: 'm', 0x2f: 'y', 0x30: 'r', 0x31: 'r', 0x32: 'l', 0x33: 'l', 0x34: 'zh',
   0x35: 'v', 0x36: 'sh', 0x37: 'sh', 0x38: 's', 0x39: 'h',
-  0x58: 'q', 0x59: 'kh', 0x5a: 'g', 0x5b: 'z', 0x5c: 'd', 0x5d: 'dh', 0x5e: 'f', 0x5f: 'y',
+  0x58: 'q', 0x59: 'kh', 0x5a: 'gh', 0x5b: 'z', 0x5c: 'd', 0x5d: 'dh', 0x5e: 'f', 0x5f: 'y',
 };
-const DOTTED: Readonly<Record<number, string>> = { 0x15: 'q', 0x16: 'kh', 0x17: 'g', 0x1c: 'z', 0x21: 'd', 0x22: 'dh', 0x28: 'n', 0x2b: 'f', 0x2f: 'y', 0x30: 'r', 0x32: 'l', 0x33: 'l', 0x38: 'sh' };
+const DOTTED: Readonly<Record<number, string>> = { 0x15: 'q', 0x16: 'kh', 0x17: 'gh', 0x1c: 'z', 0x21: 'd', 0x22: 'dh', 0x28: 'n', 0x2b: 'f', 0x2f: 'y', 0x30: 'r', 0x32: 'l', 0x33: 'l', 0x38: 'sh' };
 
 /** Vowels by the offset of their independent letter; the sign that follows a consonant sits 0x38 later. */
 const VOWELS: Readonly<Record<number, string>> = {
@@ -36,7 +40,7 @@ const VOWELS: Readonly<Record<number, string>> = {
   0x11: 'o', 0x12: 'o', 0x13: 'o', 0x14: 'au',
 };
 
-const NORTH: Indic = { inherent: 'a', dropsVowels: true, finalNasal: 'n' };
+const NORTH: Indic = { inherent: 'a', dropsVowels: true, finalNasal: 'n', everyday: true };
 const SOUTH: Indic = { inherent: 'a', dropsVowels: false, finalNasal: 'm' };
 const BENGALI: Indic = {
   inherent: 'o',
@@ -49,21 +53,19 @@ const BLOCKS: Readonly<Record<number, Indic>> = {
   0x0900: NORTH,
   0x0980: BENGALI,
   0x0a00: NORTH,
-  0x0a80: NORTH,
-  0x0b00: { ...NORTH, dropsVowels: false },
+  0x0a80: { ...NORTH, everyday: false },
+  0x0b00: { ...NORTH, dropsVowels: false, everyday: false },
   0x0b80: SOUTH,
   0x0c00: SOUTH,
   0x0c80: SOUTH,
   0x0d00: SOUTH,
 };
+const DEVANAGARI = 0x0900;
 const GURMUKHI = 0x0a00;
 const TAMIL = 0x0b80;
 
 /** Malayalam's standalone final consonants. */
 const CHILLU: Readonly<Record<number, string>> = { 0x7a: 'n', 0x7b: 'n', 0x7c: 'r', 0x7d: 'l', 0x7e: 'l', 0x7f: 'k' };
-
-/** Everyday spellings the rules can't reach. */
-const HABITS: Readonly<Record<string, string>> = { में: 'mein', यह: 'yeh', वह: 'woh', वो: 'woh', हमसफर: 'hamsafar', हमसफ़र: 'hamsafar', ॐ: 'om' };
 
 interface Syllable {
   /** Consonants before the vowel, already in Latin letters; '' for a vowel on its own. */
@@ -91,7 +93,8 @@ function readSyllables(word: string, base: number, script: Indic): Syllable[] {
       if (dot) i++;
       // Bengali's joined y is a y, though the letter alone is a j.
       if (base === 0x0980 && c === 0x2f && joining) cons = 'y';
-      const on = double ? [cons[0], cons] : [cons];
+      // An addak doubles a consonant, though nobody types it before a breathy one ("akh", "hath"): there the first half is empty.
+      const on = double ? [cons.length === 1 ? cons : '', cons] : [cons];
       double = false;
       if (joining && last()) last().on.push(...on);
       else out.push({ on, vowel: script.inherent, inherent: true, coda: '' });
@@ -116,6 +119,9 @@ function readSyllables(word: string, base: number, script: Indic): Syllable[] {
     if (vowel !== undefined) {
       if (sign && last()) Object.assign(last(), { vowel, inherent: false });
       else out.push({ on: [], vowel, inherent: false, coda: '' });
+    } else if (base === GURMUKHI && c === 0x70 && (cps[i + 1] === 0x28 || cps[i + 1] === 0x2e)) {
+      // A nasal before an n or m doubles it: "chann".
+      double = true;
     } else if (c === 0x01 || c === 0x02 || (base === GURMUKHI && c === 0x70)) {
       // Which nasal depends on what follows, so mark it for now.
       if (last()) last().coda = c === 0x01 ? 'n' : 'N';
@@ -146,17 +152,80 @@ function voiceTamil(syllables: Syllable[]): void {
 }
 
 /** Drop the unwritten vowels a northern speaker drops: the last one, then every other one where a cluster stays easy to say. */
-function dropVowels(s: Syllable[]): void {
+function dropVowels(s: Syllable[], base: number): void {
   const end = s[s.length - 1];
   const spoken = (x: Syllable | undefined) => !!x && x.vowel !== '';
   if (end?.inherent && !end.coda && s.length > 1) {
-    // "mitra" and "satya" keep theirs; "dard" and "waqt" don't.
-    if (!(end.on.length > 1 && /^[ryv]/.test(end.on[end.on.length - 1]))) end.vowel = '';
+    // "mitra" and "satya" keep theirs; "dard", "waqt" and "zikr" don't.
+    if (!/(?:[yv]|[td]r)$/.test(end.on.length > 1 ? end.on.join('') : '')) end.vowel = '';
   }
+  // A plural keeps the sound of its one: "dhadkanein" and "dhadkan", not "dhadaknein".
+  const [a, b, c] = s.slice(-4);
+  if (s.length > 3 && /^[eo]$/.test(end.vowel) && end.coda && a.vowel && !a.coda && [b, c].every((x) => x.inherent && !x.coda && x.on.length === 1)) b.vowel = '';
   for (let i = s.length - 2; i > 0; i--) {
     const [prev, cur, next] = [s[i - 1], s[i], s[i + 1]];
-    if (cur.inherent && !cur.coda && cur.on.length === 1 && spoken(prev) && !prev.coda && spoken(next) && next.on.length === 1) cur.vowel = '';
+    // "chaandni", where the nasal only colours a long vowel, but "zindagi".
+    const free = !prev.coda || prev.coda === 'n' || prev.vowel === 'aa' || (base === GURMUKHI && next.on[0] === 'r');
+    const doubled = base === GURMUKHI && cur.on.length === 2;
+    if (cur.inherent && !cur.coda && (doubled || cur.on.length === 1) && spoken(prev) && free && spoken(next) && next.on.length === 1) {
+      cur.vowel = '';
+      // "lagdi" and "sajna", but "mittran".
+      if (doubled && next.on[0] !== 'r') cur.on.shift();
+    }
   }
+}
+
+const SHORT: Readonly<Record<string, string>> = { aa: 'a', ee: 'i', oo: 'u' };
+
+/** What people type where it isn't the letters one by one: "jaaye" for jaa-e, "kehna" for kahna, "deewana" for deevaanaa. */
+function everyday(s: Syllable[], base: number): void {
+  s.forEach((x, i) => {
+    const prev = s[i - 1];
+    const next = s[i + 1];
+    const voicedBefore = s.slice(0, i).some((y) => y.vowel);
+    const closed = !!next && s.slice(i + 1).every((y) => !y.vowel);
+
+    // A short a before h turns to e: "kehta", "shehar". Punjabi writes the h with an i for the same sound.
+    if (x.inherent && x.vowel === 'a' && !x.coda && next?.on.length === 1 && next.on[0] === 'h') {
+      if (next.inherent && (x.on.length || !next.vowel) && (!next.vowel || s[i + 2])) x.vowel = 'e';
+      else if (base === GURMUKHI && next.vowel === 'i') {
+        x.vowel = 'e';
+        // "shehar", but "pehla" and "rehndi".
+        next.vowel = s[i + 2] && !s[i + 2].vowel && !next.coda ? 'a' : '';
+      }
+    }
+
+    // Two vowels meeting: a glide between them, or a shorter second one.
+    if (base === GURMUKHI && x.vowel === 'i' && !x.on.length && prev && next && !next.on.length) {
+      // Punjabi writes the y of "aaya" as an i of its own.
+      x.vowel = '';
+      next.on = ['y'];
+    } else if (prev?.vowel && !prev.coda && !x.on.length) {
+      if ((x.vowel === 'e' && /[aio]$|ee$/.test(prev.vowel)) || (x.vowel === 'aa' && /i$|ee$/.test(prev.vowel))) x.on = ['y'];
+      else if (x.vowel === 'ee' && (!next || x.coda)) {
+        x.vowel = 'i';
+        if (prev.vowel === 'a' || prev.vowel === 'o' || (prev.vowel === 'aa' && i === 1)) x.on = ['y'];
+      } else if (x.vowel === 'ee') x.vowel = 'i';
+      if (prev.vowel === 'ee' && x.on[0] === 'y') prev.vowel = 'i';
+      else if (base === GURMUKHI && prev.vowel === 'aa' && x.vowel === 'u') prev.vowel = 'a';
+      // "likheya", "mundeyan".
+      else if (base === GURMUKHI && prev.vowel === 'i' && prev.on.length && x.vowel === 'aa' && !next) prev.vowel = 'e';
+    }
+
+    // A long a is written once in the middle of a word ("deewana"), and twice where it carries it ("yaar", "aasmaan").
+    if (x.vowel === 'aa' && voicedBefore && next && !closed) x.vowel = 'a';
+
+    // v or w: "hawa", "jawaab", "waqt", "khwaab", but "jeevan", "vish" and "shiv".
+    x.on = x.on.map((c, k) => {
+      if (c !== 'v') return c;
+      if (k) return x.on[k - 1] === 'r' ? 'v' : 'w';
+      if (x.on.length > 1) return 'v';
+      // "jaavaan"
+      if (base === GURMUKHI && i && x.coda) return 'v';
+      const open = /^(aa?|o|au)$/.test(x.vowel) && !(x.inherent && (i > 0 || base === GURMUKHI)) && !/^[ei]$/.test(prev?.vowel ?? '');
+      return open ? 'w' : 'v';
+    });
+  });
 }
 
 const cluster = (on: readonly string[]) =>
@@ -167,16 +236,29 @@ const cluster = (on: readonly string[]) =>
     .replace(/chch/, 'cch')
     .replace(/ny(?=[^aeiouy])/g, 'n');
 
+/** Consonants that Hindi types in two ways, settled by the word they're in. */
+function settle(s: Syllable[], word: string): void {
+  const q = KEEPS_Q.test(word);
+  const k = LOSES_Q.test(word);
+  const breathy = BREATHY_P.test(word);
+  s.forEach((x, i) => {
+    x.on = x.on.map((c) => (c === 'q' && k ? 'k' : c === 'k' && q ? 'q' : c === 'ph' && !(breathy && !i) ? 'f' : c));
+  });
+}
+
 function indicWord(word: string): string {
-  const clean = word.normalize('NFC').replace(/[\u200c\u200d]/g, '');
-  const habit = HABITS[clean] ?? HABITS[clean.normalize('NFKC')];
-  if (habit) return habit;
-  const base = clean.codePointAt(0)! & ~0x7f;
+  const typed = word.normalize('NFC').replace(/[\u200c\u200d]/g, '');
+  const base = typed.codePointAt(0)! & ~0x7f;
   const script = BLOCKS[base];
   if (!script) return word;
+  const clean = base === DEVANAGARI ? redot(typed) : typed;
+  const known = HINDI[typed] ?? HINDI[clean] ?? PUNJABI[typed] ?? BORROWED[typed];
+  if (known) return known;
   const s = readSyllables(clean, base, script);
   if (base === TAMIL) voiceTamil(s);
-  if (script.dropsVowels) dropVowels(s);
+  if (script.dropsVowels) dropVowels(s, base);
+  if (base === DEVANAGARI) settle(s, clean);
+  if (script.everyday) everyday(s, base);
   const single = s.filter((x) => x.vowel).length === 1;
   return s
     .map((x, i) => {
@@ -184,11 +266,18 @@ function indicWord(word: string): string {
       const ends = !next;
       let v = x.vowel;
       // Long vowels are written short at the end of a word ("meri", "tera"), but not in "haan" or "hoon".
-      const short = ends && !(single && x.coda) && (script.dropsVowels || !single);
-      if (short && (x.on.length || i)) v = v === 'aa' ? 'a' : v === 'ee' ? 'i' : v === 'oo' ? 'u' : v;
+      // Hindi also keeps them long before a last n: "jahaan", "karoon". Punjabi does in "raataan", but not in "gallan" or "kudiyan".
+      const held = x.coda && (single || (base === DEVANAGARI && (v === 'aa' || (v === 'oo' && x.on.length))) || (base === GURMUKHI && v === 'aa' && x.on.length === 1 && x.on[0] !== 'y'));
+      const short = ends && !held && (script.dropsVowels || !single);
+      if (short && (x.on.length || i)) v = SHORT[v] ?? v;
       let coda = x.coda;
+      // The plural of "yaad" and the like: "yaadein", "raahein".
+      if (script.everyday && ends && v === 'e' && coda) v = 'ei';
+      // "maine", "unhone": before another n it isn't heard twice.
+      if (coda === 'N' && script.everyday && next?.on[0] === 'n') coda = '';
       if (coda === 'N') coda = ends || (script.finalNasal === 'ng' && !!next) ? script.finalNasal : /^[pbm]/.test(next.on[0] ?? '') ? 'm' : 'n';
-      return cluster(x.on) + v + coda;
+      const on = cluster(x.on);
+      return (script.everyday && !v && on === 'chh' ? 'ch' : on) + v + coda;
     })
     .join('');
 }
@@ -331,7 +420,7 @@ const RULES: readonly [RegExp, (run: string) => string][] = [
 ];
 
 /** Letters no table here can read: Chinese characters, and scripts that leave their vowels out. */
-const UNREADABLE = /[\p{Script=Han}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Ethiopic}]/u;
+export const UNREADABLE = /[\p{Script=Han}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Ethiopic}]/u;
 
 /** `text` in Latin letters, or null when it already is, or can't be read whole. */
 export function romanize(text: string): string | null {
@@ -340,15 +429,4 @@ export function romanize(text: string): string | null {
   for (const [run, read] of RULES) out = out.replace(run, read);
   if (out === text) return null;
   return out.replace(/\p{L}/u, (c) => c.toUpperCase());
-}
-
-/**
- * One romanised line (or null) per lyric line. Null for the whole song when it's in Latin letters
- * already, or when too much of it can't be read: half-romanised lyrics are worse than none.
- */
-export function romanizeAll(lines: readonly string[]): (string | null)[] | null {
-  const out = lines.map(romanize);
-  const done = out.filter(Boolean).length;
-  const unread = lines.filter((l) => UNREADABLE.test(l)).length;
-  return done > 0 && unread <= done * 0.15 ? out : null;
 }

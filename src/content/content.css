@@ -972,7 +972,7 @@ html.frost-ly-size-large {
   opacity: 1;
   transition: none;
 }
-/* Latin letters and the translation, under the line they belong to. */
+/* The translation, under the line it belongs to. */
 .frost-ly-sub {
   margin-top: 0.16em;
   font-size: 0.5em;
@@ -985,9 +985,6 @@ html.frost-ly-size-large {
 }
 .frost-ly-line.is-active .frost-ly-sub {
   opacity: 1;
-}
-.frost-ly-line.is-active .is-roman {
-  color: var(--frost-text, #fff);
 }
 html.frost-type-editorial .frost-ly-line {
   font-weight: 580;

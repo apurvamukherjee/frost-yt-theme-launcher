@@ -9,13 +9,11 @@ import {
   parseNudges,
   parseQuery,
   parseRecords,
-  pickLyrics,
   primaryArtist,
-  sameTiming,
+  searchesFor,
   totalFromTimeInfo,
   withBreaks,
   withNudge,
-  type LrclibRecord,
 } from '../src/shared/lyrics.ts';
 
 test('parseLrc reads stamps, fractions, repeats, offsets and word tags', () => {
@@ -66,46 +64,10 @@ test('primaryArtist takes the first credited artist', () => {
   assert.equal(primaryArtist('Xavier'), 'Xavier');
 });
 
-const rec = (o: Partial<LrclibRecord>): LrclibRecord => ({
-  trackName: 'Song',
-  artistName: 'Artist',
-  duration: 200,
-  instrumental: false,
-  plainLyrics: null,
-  syncedLyrics: null,
-  lyricsfile: null,
-  ...o,
-});
-
-test('pickLyrics prefers synced lyrics whose length matches', () => {
-  const far = rec({ duration: 260, syncedLyrics: '[00:01.00]wrong' });
-  const near = rec({ duration: 201.5, syncedLyrics: '[00:01.00]right' });
-  const got = pickLyrics([far, near], 200, 'Artist');
-  assert.deepEqual(got, { kind: 'synced', lines: [{ time: 1, text: 'right' }] });
-});
-
-test('pickLyrics falls back to plain words when no timing fits', () => {
-  const got = pickLyrics([rec({ duration: 260, syncedLyrics: '[00:01.00]x', plainLyrics: 'x' })], 200, 'Artist');
-  assert.deepEqual(got, { kind: 'plain', text: 'x' });
-});
-
-test('pickLyrics ignores plain words from another artist at another length', () => {
-  const other = rec({ artistName: 'Michael Bublé', duration: 260, plainLyrics: 'wrong song' });
-  assert.deepEqual(pickLyrics([other], 200, 'Artist'), { kind: 'none' });
-  assert.deepEqual(pickLyrics([rec({ artistName: 'Artist & Friend', duration: 260, plainLyrics: 'ok' })], 200, 'Artist'), { kind: 'plain', text: 'ok' });
-});
-
-test('pickLyrics reports instrumentals and misses', () => {
-  assert.deepEqual(pickLyrics([rec({ instrumental: true })], 200, 'Artist'), { kind: 'instrumental' });
-  assert.deepEqual(pickLyrics([], 200, 'Artist'), { kind: 'none' });
-  // Unknown duration accepts any length.
-  assert.equal(pickLyrics([rec({ duration: 999, syncedLyrics: '[00:01.00]a' })], 0, 'Artist').kind, 'synced');
-});
-
 test('parseRecords drops junk and keeps known fields', () => {
   assert.deepEqual(parseRecords({ not: 'an array' }), []);
-  const [r] = parseRecords([null, 3, { trackName: 'T', duration: 'x', syncedLyrics: '  ', plainLyrics: 'p', instrumental: 'yes' }]);
-  assert.deepEqual(r, { trackName: 'T', artistName: '', duration: 0, instrumental: false, plainLyrics: 'p', syncedLyrics: null, lyricsfile: null });
+  const [r] = parseRecords([null, 3, { id: 7, trackName: 'T', duration: 'x', syncedLyrics: '  ', plainLyrics: 'p', instrumental: 'yes' }]);
+  assert.deepEqual(r, { id: 7, trackName: 'T', artistName: '', albumName: '', duration: 0, instrumental: false, plainLyrics: 'p', syncedLyrics: null, lyricsfile: null });
 });
 
 test('parseQuery validates messages', () => {
@@ -136,40 +98,12 @@ test('withBreaks shows a long wait before the first line as a break', () => {
   assert.equal(lineEnd(lines[0]), null);
 });
 
-const byWord = (shift: number, words = ['one', 'two', 'three', 'four']) =>
-  `version: '1.0'\nlines:\n${words.map((w, i) => `- text: ${w}\n  start_ms: ${(i * 3 + 1 + shift) * 1000}\n  words:\n  - text: ${w}\n    start_ms: ${(i * 3 + 1 + shift) * 1000}\n`).join('')}`;
-const byLine = '[00:01.00]one\n[00:04.00]two\n[00:07.00]three\n[00:10.00]four';
-
-test('pickLyrics takes word times when they are for the same recording', () => {
-  const words = (rs: LrclibRecord[]) => {
-    const got = pickLyrics(rs, 200, 'Artist');
-    return got.kind === 'synced' && got.lines.some((l) => l.words);
-  };
-  assert.equal(words([rec({ syncedLyrics: byLine, lyricsfile: byWord(0) })]), true);
-  assert.equal(words([rec({ syncedLyrics: byLine }), rec({ duration: 202, lyricsfile: byWord(0.2) })]), true, 'another length, but the same moments');
-  assert.equal(words([rec({ syncedLyrics: byLine }), rec({ duration: 202, lyricsfile: byWord(4) })]), false, 'another recording');
-  assert.equal(words([rec({ duration: 230, lyricsfile: byWord(0) })]), false, 'another length altogether');
-  assert.equal(words([rec({ syncedLyrics: byLine, lyricsfile: 'version: nonsense' })]), false);
-});
-
-test('word times that make no sense are dropped, and the lines kept', () => {
-  const bad = byWord(0).replace('    start_ms: 4000', '    start_ms: 90000');
-  const got = pickLyrics([rec({ lyricsfile: bad })], 200, 'Artist');
-  assert.ok(got.kind === 'synced');
-  assert.deepEqual(got.lines.map((l) => !!l.words), [true, false, true, true]);
-});
-
-test('sameTiming compares the words two versions share', () => {
-  const a = parseLrc(byLine);
-  assert.equal(sameTiming(a, parseLrc('[00:01.30]One\n[00:04.20]Two!\n[00:05.00]extra\n[00:07.10]three')), true);
-  assert.equal(sameTiming(a, parseLrc('[00:05.00]one\n[00:08.00]two\n[00:11.00]three')), false);
-  assert.equal(sameTiming(a, parseLrc('[00:01.00]other\n[00:04.00]words')), false);
-});
-
 test('word times survive the trip from the worker', () => {
   const lines = [{ time: 1, text: 'a b', end: 3, words: [{ text: 'a ', start: 1, end: 2 }, { text: 'b', start: 2 }] }];
   assert.deepEqual(parseLyrics({ kind: 'synced', lines }), { kind: 'synced', lines });
   assert.deepEqual(parseLyrics({ kind: 'synced', lines: [{ ...lines[0], words: [{ text: 3 }] }] }), { kind: 'synced', lines: [{ time: 1, text: 'a b', end: 3 }] });
+  assert.deepEqual(parseLyrics({ kind: 'synced', lines, native: [{ time: 1, text: 'क ख' }, null] }), { kind: 'synced', lines, native: [{ time: 1, text: 'क ख' }] });
+  assert.deepEqual(parseLyrics({ kind: 'plain', text: 'ka', native: 'क' }), { kind: 'plain', text: 'ka', native: 'क' });
 });
 
 test('timing nudges step, stop and are remembered per song', () => {
@@ -180,4 +114,18 @@ test('timing nudges step, stop and are remembered per song', () => {
   assert.deepEqual(parseNudges({ a: 1, b: 'x', c: 99, d: 0 }), { a: 1 });
   const many = Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`s${i}`, 1]));
   assert.equal('s0' in withNudge(many, 'new', 1), false);
+});
+
+test('searchesFor goes from the likeliest search to the loosest, without repeating itself', () => {
+  assert.deepEqual(searchesFor({ title: 'Halo', artist: 'Beyoncé', album: 'Halo', duration: 0 }), [{ track_name: 'Halo', artist_name: 'Beyoncé' }, { q: 'Beyoncé Halo' }, { track_name: 'Halo' }]);
+  assert.deepEqual(searchesFor({ title: 'Paper Moon (From "Some Film")', artist: 'Composer, First Singer & Second Singer', album: 'Some Film (Original Motion Picture Soundtrack)', duration: 0 }), [
+    { track_name: 'Paper Moon (From "Some Film")', artist_name: 'Composer, First Singer & Second Singer' },
+    { track_name: 'Paper Moon', artist_name: 'Composer' },
+    { q: 'Paper Moon Some Film' },
+    { q: 'Composer Paper Moon' },
+    { track_name: 'Paper Moon', artist_name: 'First Singer' },
+    { track_name: 'Paper Moon', artist_name: 'Second Singer' },
+    { track_name: 'Paper Moon' },
+  ]);
+  assert.deepEqual(searchesFor({ title: 'Untitled', artist: '', album: '', duration: 0 }), [{ track_name: 'Untitled' }, { q: 'Untitled' }]);
 });

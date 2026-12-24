@@ -4,9 +4,9 @@ import { parseLyrics, type Lyrics } from './lyrics.ts';
  * Lyrics already looked up, kept on this computer. Chrome stops an extension's worker after half a
  * minute of quiet, so anything only in its memory is looked up again for nearly every song.
  */
-export const LYRICS_KEY = 'frost:lyrics-2';
-/** Where they were kept before Frost read a time for every word. Those would hide the better ones for months. */
-export const OLD_LYRICS_KEY = 'frost:lyrics';
+export const LYRICS_KEY = 'frost:lyrics-3';
+/** Where they were kept before Frost read a time for every word, and before it looked for English letters. Those would hide the better ones for months. */
+export const OLD_LYRICS_KEYS = ['frost:lyrics', 'frost:lyrics-2'];
 
 interface Entry {
   t: number;

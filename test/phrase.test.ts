@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { LyricLine } from '../src/shared/lyrics.ts';
-import { LEAD, phraseAt, reworded, score } from '../src/shared/phrase.ts';
+import { LEAD, phraseAt, score } from '../src/shared/phrase.ts';
 
 const near = (a: number, b: number, what?: string) => assert.ok(Math.abs(a - b) < 1e-6, `${what ?? ''} ${a} is not ${b}`);
 const line = (time: number, text: string): LyricLine => ({ time, text });
@@ -96,15 +96,6 @@ test('a known silence shows as a break and an unknown one does not', () => {
   assert.deepEqual(timed.map((p) => p.text), ['a', '', 'b']);
   assert.deepEqual(score([line(1, 'a'), line(20, 'b')]).map((p) => p.text), ['a', 'b']);
   assert.deepEqual(score([line(12, 'a')]).map((p) => p.text), ['', 'a']);
-});
-
-test('other words for a line keep its times only when they match one for one', () => {
-  const [p] = score([{ time: 1, text: 'x y', words: [{ text: 'x ', start: 1, end: 2 }, { text: 'y', start: 2, end: 3 }] }]);
-  const same = reworded(p, 'ex why');
-  assert.equal(same.timed, true);
-  assert.deepEqual(same.units.map((u) => [u.text, u.at]), [['ex ', p.units[0].at], ['why', p.units[1].at]]);
-  assert.equal(reworded(p, 'only one of them').timed, false);
-  assert.equal(reworded(p, p.text), p);
 });
 
 test('right-to-left lines stay whole, and brackets mark the backing vocals', () => {
