@@ -7,14 +7,37 @@
   addEventListener('error', (e) => __errs.push(e.message));
   addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason)));
   const t = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}]`;
-  const words = [[4, 'Placeholder words, a line made up for testing'], [8, 'Every row here was written by hand'], [12, 'None of them belong to any song'], [16, ''], [25, 'They light up one after another'], [29, 'And the ones around them fade'],
-    [33, 'शाम ढली तो रंग उड़े'], [37, 'छत पर बैठे हम और तुम'], [41, 'चाय की प्याली, ठंडी हवा'], [45, 'बातों में ही रात हो गई'], [49, 'The end of the placeholder words']];
+  // Placeholder lines, written for these pictures. A number after ~ holds the word that long.
+  const verse = [[0, 'These are placeholder words'], [3.2, 'They light up one by one'], [6.4, 'And when a voice lets go ~2.4'], [11.2, 'the line can hold it too (hold it too)'], [15.2, 'Nothing here is from a song'],
+    [18.4, 'It only shows how lyrics move'], [21.6, 'quick little words go running by in a row'], [24, 'then slow ~2.6'], [28, ''], [36, 'शाम ढली तो रंग उड़े'], [40, 'छत पर बैठे हम और तुम'], [44, 'Back to the top again']];
+  const lines = [];
+  for (let k = 0; k < 5; k++) for (const [at, text] of verse) lines.push([4 + k * 48 + at, text]);
+  const clean = (x) => x.replace(/ ~[\d.]+/g, '');
+  const lrc = lines.map(([s, w]) => t(s) + clean(w)).join('\n');
+  const file = `version: '1.0'\nmetadata:\n  title: x\n  artist: x\nlines:\n` + lines.map(([s, w], i) => {
+    const next = lines[i + 1]?.[0] ?? s + 4;
+    if (!w) return `- text: ''\n  start_ms: ${s * 1000}\n`;
+    const held = Number(/~([\d.]+)/.exec(w)?.[1] ?? 0);
+    const words = clean(w).split(' ');
+    const room = Math.min(next - s - 0.3, words.length * 0.55) - held;
+    const letters = words.slice(0, held ? -1 : undefined).reduce((n, x) => n + x.length + 1, 0);
+    let at = s;
+    const out = words.map((x, j) => {
+      const last = j === words.length - 1;
+      const len = held && last ? held : (room * (x.length + 1)) / letters;
+      const row = `  - text: '${x}${last ? '' : ' '}'\n    start_ms: ${Math.round(at * 1000)}\n    end_ms: ${Math.round((at + len) * 1000)}\n`;
+      at += len;
+      return row;
+    });
+    return `- text: ${clean(w)}\n  start_ms: ${Math.round(s * 1000)}\n  end_ms: ${Math.round(at * 1000)}\n  words:\n${out.join('')}`;
+  }).join('') + 'plain: |-\n  x\n';
+  window.__lyrics = window.__lyrics || 'words';
   const real = window.fetch;
   window.fetch = function (u, ...a) {
     const s = typeof u === 'string' ? u : u?.url || String(u);
     if (!s.startsWith('https://lrclib.net')) return real.call(this, u, ...a);
     const p = new URL(s).searchParams;
-    return Promise.resolve(new Response(JSON.stringify([{ trackName: p.get('track_name') || '', artistName: p.get('artist_name') || '', duration: 0, instrumental: false, plainLyrics: null, syncedLyrics: words.map(([s, w]) => t(s) + w).join('\n') }])));
+    return Promise.resolve(new Response(JSON.stringify([{ trackName: p.get('track_name') || '', artistName: p.get('artist_name') || '', duration: 0, instrumental: false, plainLyrics: null, syncedLyrics: lrc, lyricsfile: window.__lyrics === 'words' ? file : null, hasWordSync: window.__lyrics === 'words' }])));
   };
   const mute = document.querySelector('ytmusic-player-bar .volume');
   if (mute?.title === 'Mute') mute.click();
@@ -22,15 +45,15 @@
 (() => {
 const listeners = [], stores = { sync: {}, local: {} }, changed = [];
 const area = (n) => ({ async get(k) { const s = stores[n]; const ks = k == null ? Object.keys(s) : [].concat(k); return structuredClone(Object.fromEntries(ks.filter((x) => x in s).map((x) => [x, s[x]]))); },
-  async set(o) { const ch = {}; for (const [k, v] of Object.entries(structuredClone(o))) { ch[k] = { oldValue: stores[n][k], newValue: v }; stores[n][k] = v; } setTimeout(() => changed.forEach((f) => f(ch, n))); }, async remove(k) { delete stores[n][k]; } });
+  async set(o) { const ch = {}; for (const [k, v] of Object.entries(structuredClone(o))) { ch[k] = { oldValue: stores[n][k], newValue: v }; stores[n][k] = v; } setTimeout(() => changed.forEach((f) => f(ch, n))); }, async remove(k) { for (const x of [].concat(k)) delete stores[n][x]; } });
 const ev = (a = []) => ({ addListener: (f) => a.push(f) });
 const chrome = { storage: { sync: area('sync'), local: area('local'), onChanged: ev(changed) },
-  runtime: { id: 'preview', getManifest: () => ({ version: '2.0.0' }), getURL: (u) => u, onMessage: ev(listeners),
+  runtime: { id: 'preview', onInstalled: ev(), getManifest: () => ({ version: '2.0.0' }), getURL: (u) => u, onMessage: ev(listeners),
     sendMessage: (msg) => new Promise((res) => { let kept = false; for (const f of listeners) if (f(msg, { id: 'preview', tab: { url: location.href } }, res) === true) kept = true; if (!kept) setTimeout(res, 50); }) },
-  commands: { onCommand: ev() }, notifications: { onClicked: ev(), onButtonClicked: ev(), async clear() {}, async create() {} }, tabs: { async create() {}, async query() { return []; } }, windows: {},
+  commands: { onCommand: ev(), getAll: async () => [['play-pause','Play or pause','⇧⌘8'],['previous-track','Previous track','⇧⌘7'],['next-track','Next track','⇧⌘9'],['like-track','Like the song playing',''],['loop-section','Repeat a section: start, end, stop','']].map(([name,description,shortcut]) => ({name,description,shortcut})) }, notifications: { onClicked: ev(), onButtonClicked: ev(), async clear() {}, async create() {} }, tabs: { async create() {}, async query() { return []; } }, windows: {},
   i18n: { detectLanguage: async (t) => { const d = await (await LanguageDetector.create()).detect(t); return { languages: d.slice(0, 2).map((x) => ({ language: x.detectedLanguage, percentage: x.confidence * 100 })) }; } } };
 window.__frost = { stores, listeners };
-const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textContent = "/*\n * Frost for YouTube Music.\n * Everything is scoped under html.frst-on, which the content script adds once\n * settings load, so turning Frost off restores the stock look without a reload.\n * Palette variables (--frst-bg, --frst-accent, ...) are written to <html> by script.\n */\n\n\n\n\n\n/* ---------- Tokens ---------- */\n\nhtml.frst-on {\n  --frst-ui: Roboto, 'Noto Naskh Arabic UI', Arial, sans-serif;\n  --frst-display: Roboto, Arial, sans-serif;\n  --frst-mono: ui-monospace, 'SF Mono', Menlo, monospace;\n  --frst-radius: 14px;\n  --frst-gap: 12px;\n  --frst-bar-h: 72px;\n  --frst-ease: cubic-bezier(0.22, 1, 0.36, 1);\n\n  /* Glass \"off\": solid surfaces. */\n  --frst-mat: var(--frst-surface);\n  --frst-mat-side: var(--frst-bg);\n  --frst-mat-raised: var(--frst-raised);\n  --frst-filter: none;\n  --frst-edge: inset 0 0 0 0.5px var(--frst-sep);\n  --frst-dock: var(--frst-surface);\n  --frst-bar-fill: var(--frst-bg);\n}\nhtml.frst-glass-regular {\n  --frst-mat: color-mix(in srgb, var(--frst-surface) 66%, transparent);\n  --frst-mat-side: color-mix(in srgb, var(--frst-bg) 55%, transparent);\n  --frst-mat-raised: color-mix(in srgb, var(--frst-raised) 78%, transparent);\n  --frst-filter: blur(30px) saturate(180%);\n  --frst-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px var(--frst-sep);\n  --frst-dock: color-mix(in srgb, var(--frst-surface) 84%, transparent);\n  --frst-bar-fill: color-mix(in srgb, var(--frst-bg) 86%, transparent);\n}\nhtml.frst-glass-clear {\n  --frst-mat: color-mix(in srgb, var(--frst-surface) 34%, transparent);\n  --frst-mat-side: color-mix(in srgb, var(--frst-bg) 30%, transparent);\n  --frst-mat-raised: color-mix(in srgb, var(--frst-raised) 55%, transparent);\n  --frst-filter: blur(24px) saturate(160%) brightness(0.85);\n  --frst-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);\n  --frst-dock: color-mix(in srgb, var(--frst-surface) 66%, transparent);\n  --frst-bar-fill: color-mix(in srgb, var(--frst-bg) 72%, transparent);\n}\n\nhtml.frst-type-system {\n  --frst-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;\n  --frst-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;\n}\nhtml.frst-type-editorial {\n  --frst-ui: 'Frost Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  --frst-display: 'Frost Fraunces', Georgia, serif;\n}\n\n/* ---------- Map YouTube Music's own variables onto the palette ---------- */\n\nhtml.frst-on,\nhtml.frst-on body,\nhtml.frst-on ytmusic-app {\n  --ytmusic-general-background-a: transparent !important;\n  --ytmusic-general-background-c: transparent !important;\n  --ytmusic-brand-background-solid: var(--frst-surface) !important;\n  --ytmusic-player-page-background: transparent !important;\n  --ytmusic-player-bar-background: transparent !important;\n  --ytmusic-nav-bar: var(--frst-mat-side) !important;\n  --ytmusic-search-background: var(--frst-mat-raised) !important;\n  --ytmusic-search-border: var(--frst-sep) !important;\n  --ytmusic-text-primary: var(--frst-text) !important;\n  --ytmusic-text-secondary: var(--frst-text2) !important;\n  --ytmusic-text-disabled: var(--frst-text3) !important;\n  --ytmusic-divider: var(--frst-sep) !important;\n  --ytmusic-call-to-action: var(--frst-accent) !important;\n  --ytmusic-themed-blue: var(--frst-accent) !important;\n  --ytmusic-brand-link-text: var(--frst-accent) !important;\n  --ytmusic-setting-item-toggle-active: var(--frst-accent) !important;\n  --ytmusic-detail-header: transparent !important;\n  --ytmusic-menu-item-focus-background-color: var(--frst-sep) !important;\n  scrollbar-color: color-mix(in srgb, var(--frst-text) 22%, transparent) transparent;\n}\n\nhtml.frst-on body {\n  background: var(--frst-bg) !important;\n  isolation: isolate;\n}\n\n/* ---------- Light appearance ---------- */\n/* YouTube Music only ships dark, so parts of it paint white directly; point those at the palette. */\n\nhtml.frst-light {\n  color-scheme: light;\n}\nhtml.frst-light,\nhtml.frst-light body,\nhtml.frst-light ytmusic-app {\n  --ytmusic-color-white1: var(--frst-text) !important;\n  --ytmusic-color-white1-alpha70: var(--frst-text2) !important;\n  --ytmusic-color-white1-alpha50: var(--frst-text2) !important;\n  --ytmusic-color-white1-alpha30: var(--frst-text3) !important;\n  --ytmusic-color-white1-alpha10: var(--frst-sep) !important;\n  --yt-spec-text-primary: var(--frst-text) !important;\n  --yt-spec-text-secondary: var(--frst-text2) !important;\n  --yt-spec-text-disabled: var(--frst-text3) !important;\n  --yt-spec-icon-active-other: var(--frst-text) !important;\n  --yt-spec-icon-inactive: var(--frst-text2) !important;\n  --yt-spec-icon-disabled: var(--frst-text3) !important;\n  --yt-spec-10-percent-layer: var(--frst-sep) !important;\n  --yt-spec-badge-chip-background: color-mix(in srgb, var(--frst-text) 6%, transparent) !important;\n  --yt-spec-menu-background: var(--frst-raised) !important;\n  --yt-spec-raised-background: var(--frst-raised) !important;\n  --yt-spec-general-background-a: var(--frst-bg) !important;\n  --iron-icon-fill-color: currentColor;\n}\nhtml.frst-light ytmusic-app {\n  color: var(--frst-text);\n}\n/* Parts YouTube Music paints white whatever its colours say. */\nhtml.frst-light .ytSpecButtonShapeNextMono:is(.ytSpecButtonShapeNextText, .ytSpecButtonShapeNextTonal, .ytSpecButtonShapeNextOutline),\nhtml.frst-light #guide-button yt-icon,\nhtml.frst-light ytmusic-menu-popup-renderer yt-icon {\n  color: var(--frst-text) !important;\n}\nhtml.frst-light .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline {\n  border-color: var(--frst-text3) !important;\n}\nhtml.frst-light .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {\n  background-color: color-mix(in srgb, var(--frst-text) 8%, transparent) !important;\n}\nhtml.frst-light ytmusic-navigation-button-renderer button {\n  background-color: color-mix(in srgb, var(--frst-text) 6%, transparent) !important;\n}\nhtml.frst-light ytmusic-carousel-shelf-renderer :is(.next-items-button, .previous-items-button) {\n  border-color: var(--frst-sep) !important;\n}\nhtml.frst-light ytmusic-responsive-list-item-renderer .index,\nhtml.frst-light yt-checkbox-renderer yt-icon {\n  color: var(--frst-text2) !important;\n}\n/* Album rows have no cover, so their play icon sits on the page itself. */\nhtml.frst-light .left-items:has(> .index) ytmusic-play-button-renderer .icon {\n  color: var(--frst-text) !important;\n}\nhtml.frst-light ytmusic-responsive-header-renderer ytmusic-play-button-renderer .icon {\n  color: var(--frst-bg) !important;\n}\n/* The logo is a picture with white lettering: lay dark lettering of the same shape over it. */\nhtml.frst-light ytmusic-logo a {\n  position: relative;\n}\nhtml.frst-light ytmusic-logo a::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(90deg, transparent 36%, var(--frst-text) 36%);\n  -webkit-mask: url('https://music.youtube.com/img/on_platform_logo_dark.svg') 0 0 / 100% 100% no-repeat;\n  mask: url('https://music.youtube.com/img/on_platform_logo_dark.svg') 0 0 / 100% 100% no-repeat;\n}\nhtml.frst-light.frst-glass-clear {\n  --frst-filter: blur(24px) saturate(160%) brightness(1.04);\n}\nhtml.frst-light.frst-glass-regular,\nhtml.frst-light.frst-glass-clear {\n  --frst-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 0.5px var(--frst-sep);\n}\n\nhtml.frst-type-system ytmusic-app,\nhtml.frst-type-system ytmusic-app *,\nhtml.frst-type-editorial ytmusic-app,\nhtml.frst-type-editorial ytmusic-app * {\n  font-family: var(--frst-ui) !important;\n}\nhtml.frst-type-system ytmusic-app {\n  -webkit-font-smoothing: antialiased;\n  letter-spacing: -0.005em;\n}\n\n/* ---------- Album backdrop (Frost's own layers) ---------- */\n\n#frst-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: -1;\n  pointer-events: none;\n  overflow: hidden;\n  display: none;\n}\nhtml.frst-on.frst-backdrop #frst-backdrop {\n  display: block;\n}\n/* A tiny canvas, blurred once by script and stretched to fit; see backdrop.ts. */\n.frst-bd-layer {\n  position: absolute;\n  left: -12%;\n  top: -12%;\n  width: 124%;\n  height: 124%;\n  object-fit: cover;\n  opacity: 0;\n  transition: opacity 1.4s var(--frst-ease, ease);\n}\n#frst-backdrop .frst-bd-layer.is-shown {\n  opacity: calc(var(--frst-bd-strength, 0.55) * 0.8);\n}\n#frst-backdrop::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  background:\n    linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 45%, transparent), color-mix(in srgb, var(--frst-bg) 82%, transparent) 80%);\n}\n/* The blurred cover drifts slowly, like Apple Music's animated art. */\n@media (prefers-reduced-motion: no-preference) {\n  html.frst-motion .frst-bd-layer {\n    animation: frst-drift 48s ease-in-out infinite alternate;\n  }\n  html.frst-motion .frst-bd-layer + .frst-bd-layer {\n    animation-duration: 56s;\n    animation-direction: alternate-reverse;\n  }\n  /* The light holds still with the music, and costs nothing while it does. Under the room it isn't seen at all. */\n  html:not(.frst-playing) .frst-bd-layer,\n  html.frst-room-open #frst-backdrop .frst-bd-layer {\n    animation-play-state: paused;\n  }\n}\nhtml.frst-page-open #frst-backdrop .frst-bd-layer.is-shown {\n  opacity: calc(var(--frst-bd-strength, 0.55) + 0.2);\n}\nhtml.frst-page-open #frst-backdrop::after {\n  background:\n    radial-gradient(90% 70% at 30% 45%, transparent, color-mix(in srgb, var(--frst-bg) 40%, transparent)),\n    linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 30%, transparent), color-mix(in srgb, var(--frst-bg) 70%, transparent));\n}\n\n/* ---------- App chrome: toolbar and sidebar ---------- */\n\nhtml.frst-on ytmusic-app-layout,\nhtml.frst-on #layout,\nhtml.frst-on ytmusic-browse-response,\nhtml.frst-on ytmusic-section-list-renderer,\nhtml.frst-on ytmusic-search-page,\nhtml.frst-on ytmusic-tabbed-search-results-renderer {\n  background: transparent !important;\n}\n/* YouTube Music's own top shade is half a window tall and repeats down the page, a hard line at every\n   repeat. Its solid page colour used to cover those. */\nhtml.frst-on ytmusic-browse-response .background-gradient {\n  background: none !important;\n}\nhtml.frst-on #background.immersive-background {\n  opacity: 0.4;\n  /* Its own fade ends in the page colour, which Frost makes transparent, so without this it stops in a hard edge. */\n  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);\n  mask-image: linear-gradient(to bottom, #000 30%, transparent);\n}\n/* Frost's album backdrop already fills this role; two blurred covers on top of each other look torn. */\nhtml.frst-on.frst-backdrop #background.immersive-background {\n  display: none !important;\n}\n\nhtml.frst-on #nav-bar-background,\nhtml.frst-on ytmusic-tabs.stuck {\n  background: var(--frst-bar-fill) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  opacity: 1 !important;\n}\nhtml.frst-on ytmusic-tabs.stuck {\n  box-shadow: 0 0.5px 0 var(--frst-sep);\n}\nhtml.frst-on ytmusic-tabs .tab {\n  text-transform: none !important;\n  letter-spacing: 0 !important;\n  font-weight: 600 !important;\n}\nhtml.frst-on #nav-bar-divider {\n  border-color: var(--frst-sep) !important;\n  opacity: 1 !important;\n}\nhtml.frst-on #guide-wrapper,\nhtml.frst-on #mini-guide-background,\nhtml.frst-on #guide-content {\n  background: var(--frst-mat-side) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-color: var(--frst-sep) !important;\n}\nhtml.frst-on ytmusic-guide-entry-renderer #endpoint,\nhtml.frst-on ytmusic-guide-entry-renderer tp-yt-paper-item {\n  border-radius: 10px !important;\n}\nhtml.frst-on ytmusic-guide-entry-renderer[active] tp-yt-paper-item,\nhtml.frst-on ytmusic-guide-entry-renderer[active] #endpoint {\n  background: color-mix(in srgb, var(--frst-accent) 16%, transparent) !important;\n}\n/* The play disc on a sidebar playlist: keep its icon visible against the disc in both appearances. */\nhtml.frst-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer {\n  --ytmusic-play-button-background-color: var(--frst-text) !important;\n  --ytmusic-play-button-active-background-color: var(--frst-text) !important;\n  --ytmusic-play-button-icon-color: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer :is(yt-icon, .icon, svg) {\n  color: var(--frst-bg) !important;\n  fill: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-search-box #input-box,\nhtml.frst-on ytmusic-search-box .search-box {\n  border-radius: 12px !important;\n}\n\n/* The sidebar's keyboard ring, in Frost's colour and with the entry's own corners. */\nhtml.frst-on tp-yt-paper-item.ytmusic-guide-entry-renderer:focus-visible::before {\n  border-color: var(--frst-accent) !important;\n  border-radius: 10px;\n}\n\n/* Menus, dialogs and dropdowns become glass sheets. */\nhtml.frst-on ytmusic-menu-popup-renderer,\nhtml.frst-on ytmusic-multi-page-menu-renderer,\nhtml.frst-on tp-yt-paper-dialog,\nhtml.frst-on ytmusic-search-suggestions-section {\n  background: var(--frst-mat-raised) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-radius: var(--frst-radius) !important;\n  box-shadow: var(--frst-edge), 0 24px 60px -12px rgba(0, 0, 0, 0.6) !important;\n  overflow: hidden;\n}\nhtml.frst-on tp-yt-paper-listbox {\n  background: transparent !important;\n}\n/* Except the search box's: it is the suggestion dropdown's own surface, and see-through it lets the page show behind the list. */\nhtml.frst-on ytmusic-search-box tp-yt-paper-listbox,\nhtml.frst-on ytmusic-search-box #suggestion-list {\n  background: color-mix(in srgb, var(--frst-raised) 94%, transparent) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-radius: 0 0 12px 12px !important;\n  overflow: hidden;\n}\nhtml.frst-on ytmusic-menu-navigation-item-renderer,\nhtml.frst-on ytmusic-menu-service-item-renderer,\nhtml.frst-on ytmusic-toggle-menu-service-item-renderer {\n  border-radius: 8px;\n  margin: 0 6px;\n}\n\n/* Accent on sliders, tabs and chips. */\nhtml.frst-on tp-yt-paper-slider {\n  --paper-slider-active-color: var(--frst-accent) !important;\n  --paper-slider-knob-color: var(--frst-accent) !important;\n  --paper-slider-knob-start-color: var(--frst-accent) !important;\n  --paper-slider-knob-start-border-color: var(--frst-accent) !important;\n  --paper-slider-pin-color: var(--frst-accent) !important;\n  --paper-slider-secondary-color: color-mix(in srgb, var(--frst-text) 26%, transparent) !important;\n  --paper-slider-container-color: color-mix(in srgb, var(--frst-text) 12%, transparent) !important;\n  --paper-progress-active-color: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-slider #primaryProgress {\n  background: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-slider .slider-knob-inner {\n  background: var(--frst-text) !important;\n  border-color: var(--frst-text) !important;\n}\nhtml.frst-on ytmusic-chip-cloud-chip-renderer a,\nhtml.frst-on ytmusic-chip-cloud-chip-renderer .gradient-box {\n  border-radius: 10px !important;\n}\n\n/* ---------- Cards and covers ---------- */\n\nhtml.frst-on ytmusic-two-row-item-renderer .image-wrapper,\nhtml.frst-on ytmusic-responsive-list-item-renderer ytmusic-thumbnail-renderer,\nhtml.frst-on ytmusic-player-queue-item .thumbnail,\nhtml.frst-on ytmusic-player-queue-item yt-img-shadow {\n  border-radius: 10px !important;\n  overflow: hidden;\n}\nhtml.frst-on ytmusic-two-row-item-renderer .image-wrapper {\n  position: relative;\n  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.8);\n  transform-style: preserve-3d;\n  will-change: transform;\n}\n/* Set by the tilt script on the hovered cover. */\nhtml.frst-on .frst-tilt {\n  transition: transform 140ms ease-out, box-shadow 200ms ease-out !important;\n  box-shadow: 0 22px 44px -18px var(--frst-glow), 0 8px 24px -12px rgba(0, 0, 0, 0.7) !important;\n}\nhtml.frst-on .frst-tilt::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  border-radius: inherit;\n  background: radial-gradient(circle at var(--frst-gx, 50%) var(--frst-gy, 0%), rgba(255, 255, 255, 0.28), transparent 55%);\n  mix-blend-mode: soft-light;\n}\nhtml.frst-on .frst-untilt {\n  transition: transform 520ms var(--frst-ease), box-shadow 520ms var(--frst-ease) !important;\n}\n\n/* ---------- Bottom player bar: a floating glass dock ----------\n * Only YouTube Music's own elements are restyled; nothing is replaced, so every\n * control keeps its native behaviour. */\n\nhtml.frst-on #player-bar-background {\n  display: none !important;\n}\nhtml.frst-on ytmusic-player-bar {\n  left: 10px !important;\n  right: 10px !important;\n  bottom: 10px !important;\n  width: auto !important;\n  border-radius: 18px !important;\n  background: var(--frst-dock) !important;\n  -webkit-backdrop-filter: blur(40px) saturate(180%);\n  backdrop-filter: blur(40px) saturate(180%);\n  box-shadow: var(--frst-edge), 0 16px 40px -14px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.25) !important;\n}\nhtml.frst-on.frst-glass-off ytmusic-player-bar {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}\n/* Keep the last row of every page clear of the floating dock. */\nhtml.frst-on ytmusic-browse-response,\nhtml.frst-on ytmusic-search-page,\nhtml.frst-on ytmusic-library-landing-page {\n  padding-bottom: 24px !important;\n}\n\n/* Progress: a thin line inside the dock's top edge, clear of the rounded corners.\n * The slider draws its line 17px in from its own box, hence the uneven insets. */\nhtml.frst-on ytmusic-player-bar #progress-bar {\n  left: 1px !important;\n  right: 35px !important;\n  width: auto !important;\n  /* Native offset is -16.5px; this puts the line 6px inside the dock's top edge. */\n  transform: translateY(-10.5px) !important;\n  --paper-progress-height: 3px;\n  --paper-slider-height: 3px;\n  --paper-progress-container-color: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n  --paper-progress-secondary-color: color-mix(in srgb, var(--frst-text) 22%, transparent) !important;\n  --paper-slider-container-color: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n  --paper-slider-secondary-color: color-mix(in srgb, var(--frst-text) 22%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar #progressContainer {\n  border-radius: 3px;\n  background: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar #secondaryProgress {\n  background: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar #primaryProgress {\n  background: var(--frst-accent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar .slider-knob-inner {\n  background: var(--frst-text) !important;\n  border-color: var(--frst-text) !important;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);\n  opacity: 0;\n  transition: opacity 160ms ease;\n}\nhtml.frst-on ytmusic-player-bar:hover #progress-bar .slider-knob-inner,\nhtml.frst-on ytmusic-player-bar #progress-bar.dragging .slider-knob-inner,\nhtml.frst-on ytmusic-player-bar #progress-bar:focus-within .slider-knob-inner {\n  opacity: 1;\n}\n\n/* Transport and actions: quiet icons with a soft hover disc. */\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button) {\n  border-radius: 999px !important;\n  transition: background 160ms ease;\n}\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button):hover {\n  background: color-mix(in srgb, var(--frst-text) 10%, transparent);\n}\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button) yt-icon {\n  color: var(--frst-text2);\n}\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button):hover yt-icon {\n  color: var(--frst-text);\n}\n\n/* Play / pause: a solid round button with the glyph at its natural size. */\nhtml.frst-on ytmusic-player-bar #play-pause-button {\n  width: 44px !important;\n  height: 44px !important;\n  padding: 0 !important;\n  margin: 0 8px !important;\n  border-radius: 50% !important;\n  background: var(--frst-text) !important;\n  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.6);\n  transition: transform 160ms var(--frst-ease);\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button #button {\n  width: 44px !important;\n  height: 44px !important;\n  padding: 0 !important;\n  display: grid !important;\n  place-items: center;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon,\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon span,\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon div,\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon svg {\n  width: 26px !important;\n  height: 26px !important;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon {\n  color: var(--frst-bg) !important;\n  fill: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button svg,\nhtml.frst-on ytmusic-player-bar #play-pause-button path {\n  fill: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button:hover {\n  transform: scale(1.05);\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button:active {\n  transform: scale(0.94);\n}\n\nhtml.frst-on ytmusic-player-bar .time-info {\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text2) !important;\n  font-size: 12px !important;\n}\nhtml.frst-on ytmusic-player-bar .thumbnail-image-wrapper {\n  border-radius: 8px !important;\n  overflow: hidden;\n  box-shadow: 0 0 0 0.5px var(--frst-sep);\n}\nhtml.frst-on ytmusic-player-bar .thumbnail-image-wrapper img {\n  border-radius: 8px !important;\n}\nhtml.frst-on ytmusic-player-bar .title {\n  font-weight: 600 !important;\n}\nhtml.frst-on ytmusic-player-bar .byline {\n  color: var(--frst-text2) !important;\n}\n\n/* Frost's own buttons in the bar: lyrics, mini player, Listening Room. */\n.frst-dock-btn {\n  all: unset;\n  box-sizing: border-box;\n  width: 40px;\n  height: 40px;\n  display: inline-grid;\n  place-items: center;\n  border-radius: 999px;\n  color: var(--frst-text2, #bbb);\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease;\n}\n.frst-dock-btn:hover {\n  background: color-mix(in srgb, var(--frst-text, #fff) 10%, transparent);\n  color: var(--frst-text, #fff);\n}\n.frst-dock-btn:focus-visible,\n.frst-chip:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 2px;\n}\n.frst-dock-btn svg {\n  width: 22px;\n  height: 22px;\n}\nhtml:not(.frst-on) .frst-dock-btn,\nhtml:not(.frst-lyrics-on) .frst-lyrics-btn {\n  display: none;\n}\n\n/* The line being sung, floating just above the dock. */\n#frst-caption {\n  all: unset;\n  box-sizing: border-box;\n  position: fixed;\n  left: 50%;\n  bottom: calc(var(--frst-bar-h, 72px) + 22px);\n  z-index: 10;\n  transform: translateX(-50%);\n  max-width: min(620px, calc(100vw - 48px));\n  padding: 8px 18px;\n  border-radius: 999px;\n  cursor: pointer;\n  font: 650 15px/1.3 var(--frst-display, -apple-system, sans-serif);\n  letter-spacing: -0.01em;\n  color: var(--frst-text);\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 14px 34px -14px rgba(0, 0, 0, 0.6);\n}\n#frst-caption span {\n  display: block;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n#frst-caption:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 2px;\n}\n#frst-caption[hidden],\nhtml:not(.frst-on) #frst-caption,\nhtml.frst-page-open #frst-caption,\nhtml.frst-room-open #frst-caption {\n  display: none;\n}\n\n/* Up next, above the next button. */\n#frst-peek {\n  position: fixed;\n  z-index: 2147482000;\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: 280px;\n  padding: 8px 14px 8px 8px;\n  border-radius: 14px;\n  pointer-events: none;\n  font: 13px/1.3 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text);\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 18px 40px -16px rgba(0, 0, 0, 0.65);\n}\n#frst-peek[hidden],\nhtml:not(.frst-on) #frst-peek {\n  display: none;\n}\n#frst-peek img {\n  flex: none;\n  width: 44px;\n  height: 44px;\n  border-radius: 8px;\n  object-fit: cover;\n  background: var(--frst-raised);\n}\n.frst-peek-text {\n  display: grid;\n  min-width: 0;\n}\n.frst-peek-text > * {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.frst-peek-text small {\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--frst-accent);\n}\n.frst-peek-text span {\n  color: var(--frst-text2);\n}\n\n/* Shown in the bar while a sleep timer, a speed or a repeating section is on; click to cancel. */\n.frst-chip {\n  all: unset;\n  box-sizing: border-box;\n  height: 28px;\n  margin-right: 4px;\n  padding: 0 10px 0 8px;\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  border-radius: 999px;\n  font: 600 12px/1 var(--frst-ui, Roboto, sans-serif);\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n  color: var(--frst-accent, #9db4ff);\n  background: color-mix(in srgb, var(--frst-accent, #9db4ff) 16%, transparent);\n  cursor: pointer;\n  transition: background 160ms ease;\n}\n.frst-chip[hidden] {\n  display: none;\n}\n.frst-chip:hover {\n  background: color-mix(in srgb, var(--frst-accent, #9db4ff) 26%, transparent);\n}\n.frst-chip svg {\n  width: 15px;\n  height: 15px;\n}\n\n/* ---------- Full-screen player page ---------- */\n\nhtml.frst-on ytmusic-player-page {\n  background: transparent !important;\n  /* Clear the floating dock (72px + 10px gap + 10px air). */\n  bottom: 92px !important;\n}\n\n/* The cover: rounded and softly lit by its own colour. No reflection. */\nhtml.frst-on ytmusic-player-page ytmusic-player#player {\n  border-radius: 18px !important;\n  overflow: hidden !important;\n  background: color-mix(in srgb, var(--frst-surface) 70%, transparent) !important;\n  box-shadow:\n    0 0 0 0.5px rgba(255, 255, 255, 0.08),\n    0 30px 80px -36px var(--frst-glow),\n    0 24px 50px -24px rgba(0, 0, 0, 0.7) !important;\n  transition: box-shadow 600ms ease;\n}\nhtml.frst-on ytmusic-player-page #song-image img {\n  border-radius: 18px;\n}\n\n/* YouTube Music's switches (Autoplay in Up next, Settings). Its off track is\n   black at 40%, which vanishes on dark themes and leaves a lone white knob. */\nhtml.frst-on tp-yt-paper-toggle-button {\n  --paper-toggle-button-unchecked-bar-color: color-mix(in srgb, var(--frst-text) 28%, transparent) !important;\n  --paper-toggle-button-unchecked-button-color: #fff !important;\n  --paper-toggle-button-unchecked-ink-color: var(--frst-text2) !important;\n  --paper-toggle-button-checked-bar-color: var(--frst-accent) !important;\n  --paper-toggle-button-checked-button-color: #fff !important;\n  --paper-toggle-button-checked-ink-color: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-toggle-button :is(#toggleBar, .toggle-bar) {\n  opacity: 1 !important;\n  background-color: color-mix(in srgb, var(--frst-text) 28%, transparent) !important;\n  box-shadow: inset 0 0 0 0.5px var(--frst-sep);\n}\nhtml.frst-on tp-yt-paper-toggle-button[checked] :is(#toggleBar, .toggle-bar) {\n  background-color: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-toggle-button :is(#toggleButton, .toggle-button) {\n  background-color: #fff !important;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;\n}\n\n/* Song / Video switch: a glass segmented control. */\nhtml.frst-on ytmusic-av-toggle .av-toggle {\n  background: color-mix(in srgb, var(--frst-text) 8%, transparent) !important;\n  box-shadow: var(--frst-edge);\n  border-radius: 10px !important;\n  padding: 2px !important;\n}\nhtml.frst-on ytmusic-av-toggle button {\n  border-radius: 8px !important;\n  font-weight: 600 !important;\n  background: transparent !important;\n  color: var(--frst-text2) !important;\n}\nhtml.frst-on ytmusic-av-toggle button[aria-pressed='true'] {\n  background: color-mix(in srgb, var(--frst-text) 16%, transparent) !important;\n  color: var(--frst-text) !important;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n}\n\n/* Right column: one glass card holding the tabs and their content. */\nhtml.frst-on ytmusic-player-page #side-panel {\n  background: var(--frst-mat) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-radius: 20px !important;\n  box-shadow: var(--frst-edge), 0 24px 60px -30px rgba(0, 0, 0, 0.7) !important;\n  overflow: hidden;\n  padding: 0 8px 8px !important;\n  box-sizing: border-box;\n  margin-bottom: 12px !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tabs {\n  margin: 10px 4px 6px;\n  border-radius: 10px;\n  background: color-mix(in srgb, var(--frst-text) 7%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tabs #selectionBar {\n  display: none !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab {\n  height: calc(100% - 6px);\n  margin: 3px;\n  border-radius: 8px;\n  text-transform: none !important;\n  letter-spacing: 0 !important;\n  font-weight: 600 !important;\n  color: var(--frst-text2) !important;\n  transition: background 200ms ease, color 200ms ease;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab .tab-content {\n  text-transform: none !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab.iron-selected {\n  color: var(--frst-text) !important;\n  background: color-mix(in srgb, var(--frst-text) 14%, transparent);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab[disabled] {\n  opacity: 0.4;\n}\n\n/* Queue rows, with \"Playing from\" above them on the same left and right edges. */\nhtml.frst-on ytmusic-player-page ytmusic-queue-header-renderer {\n  padding-inline: 8px !important;\n  box-sizing: border-box;\n}\nhtml.frst-on ytmusic-player-queue-item {\n  border-radius: 10px;\n  transition: background 160ms ease;\n}\nhtml.frst-on ytmusic-player-queue-item:hover {\n  background: color-mix(in srgb, var(--frst-text) 7%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-queue-item[selected] {\n  background: color-mix(in srgb, var(--frst-accent) 16%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-queue-item .song-title {\n  font-weight: 600 !important;\n}\nhtml.frst-on ytmusic-player-queue-item .duration {\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text3) !important;\n}\n\n/* Lyrics: readable lines with room to breathe, fading out at the panel edges. */\nhtml.frst-on ytmusic-player-page ytmusic-description-shelf-renderer {\n  padding: 8px 20px 40px !important;\n  box-sizing: border-box;\n}\nhtml.frst-on ytmusic-player-page ytmusic-description-shelf-renderer .description {\n  font-size: 19px !important;\n  line-height: 1.75 !important;\n  font-weight: 600 !important;\n  color: var(--frst-text) !important;\n  letter-spacing: -0.005em;\n  white-space: pre-wrap;\n}\nhtml.frst-on ytmusic-player-page ytmusic-description-shelf-renderer .footer {\n  color: var(--frst-text3) !important;\n  font-size: 12px !important;\n}\nhtml.frst-on ytmusic-player-page #tab-renderer {\n  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);\n  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);\n}\n\n/* Frost's synced lyrics standing in for YouTube Music's own in the Lyrics tab. */\nhtml.frst-on .frst-lyrics-host {\n  position: relative !important;\n  overflow: hidden !important;\n  min-height: 320px;\n}\nhtml.frst-on .frst-lyrics-host > :not(.frst-lyrics) {\n  display: none !important;\n}\nhtml.frst-on .frst-lyrics-host > .frst-lyrics {\n  position: absolute;\n  inset: 0;\n  --frst-ly-base: 30px;\n  padding-inline: 20px;\n}\n\n/* ---------- Synced lyrics (Lyrics tab and Listening Room) ---------- */\n\n.frst-lyrics {\n  --frst-ly-base: clamp(24px, 2.6vw, 40px);\n  --frst-ly-size: calc(var(--frst-ly-base) * var(--frst-ly-scale, 1));\n  position: relative;\n  box-sizing: border-box;\n  height: 100%;\n  color: var(--frst-text, #fff);\n  font-family: var(--frst-display, -apple-system, sans-serif);\n}\nhtml.frst-ly-size-small {\n  --frst-ly-scale: 0.78;\n}\nhtml.frst-ly-size-large {\n  --frst-ly-scale: 1.25;\n}\n.frst-ly-scroll {\n  /* Line offsets are measured from here when scrolling the sung line into place. */\n  position: relative;\n  height: 100%;\n  /* Room for the lit background to stick out past the words on both sides. */\n  margin-inline: calc(var(--frst-ly-size) * -0.35);\n  padding-inline: calc(var(--frst-ly-size) * 0.35);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  scrollbar-width: none;\n  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);\n  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);\n}\n.frst-ly-scroll::-webkit-scrollbar {\n  display: none;\n}\n.frst-ly-pad {\n  height: 36%;\n}\n.frst-ly-line {\n  all: unset;\n  box-sizing: border-box;\n  display: block;\n  width: calc(100% + 0.7em);\n  margin: 0 -0.35em 0.3em;\n  padding: 0.12em 0.35em;\n  border-radius: 0.3em;\n  font-size: var(--frst-ly-size);\n  font-weight: 700;\n  line-height: 1.22;\n  letter-spacing: -0.015em;\n  overflow-wrap: anywhere;\n  color: inherit;\n  opacity: 0.34;\n  filter: blur(calc(var(--frst-ly-d, 0) * 0.55px));\n  transform: scale(0.96);\n  transform-origin: left center;\n  cursor: pointer;\n  transition: opacity 450ms ease, filter 450ms ease, transform 550ms var(--frst-ease, ease), background 160ms ease;\n}\n.frst-ly-line > span {\n  display: block;\n}\n/* Latin letters and the translation, under the line they belong to. */\n.frst-ly-sub {\n  margin-top: 0.12em;\n  font-size: 0.52em;\n  font-weight: 600;\n  line-height: 1.3;\n  letter-spacing: 0;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.6));\n}\n.frst-ly-line.is-active .is-roman {\n  color: var(--frst-text, #fff);\n}\nhtml.frst-type-editorial .frst-ly-line {\n  font-weight: 560;\n  letter-spacing: -0.01em;\n}\n.frst-ly-line.is-past {\n  opacity: 0.24;\n}\n.frst-ly-line.is-active {\n  opacity: 1;\n  filter: none;\n  transform: none;\n  text-shadow: 0 0 28px color-mix(in srgb, var(--frst-glow, transparent) 60%, transparent);\n}\n.frst-ly-line:hover {\n  opacity: 0.8;\n  filter: none;\n  background: color-mix(in srgb, var(--frst-text, #fff) 7%, transparent);\n}\n.frst-ly-line:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 0;\n}\n.frst-lyrics.is-browsing .frst-ly-line {\n  filter: none;\n}\n.frst-ly-line.is-plain {\n  cursor: text;\n  user-select: text;\n  opacity: 0.92;\n  filter: none;\n  transform: none;\n  font-size: calc(var(--frst-ly-size) * 0.82);\n  font-weight: 600;\n  margin-bottom: 0.15em;\n}\n.frst-ly-line.is-plain:hover {\n  background: none;\n}\n.frst-ly-line.is-plain.is-gap {\n  height: 0.8em;\n}\n.frst-ly-line > .frst-ly-dots {\n  display: inline-flex;\n  gap: 0.22em;\n  padding: 0.3em 0;\n}\n.frst-ly-dots i {\n  width: 0.28em;\n  height: 0.28em;\n  border-radius: 50%;\n  background: currentColor;\n  opacity: 0.35;\n}\n.frst-ly-credit {\n  margin: 2em 0 0;\n  font: 500 12px/1.4 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text2, rgba(255, 255, 255, 0.6));\n}\n.frst-ly-note {\n  height: 100%;\n  display: grid;\n  place-content: center;\n  justify-items: center;\n  gap: 14px;\n  text-align: center;\n  font: 600 16px/1.4 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text2, rgba(255, 255, 255, 0.6));\n}\n.frst-ly-note p {\n  margin: 0;\n}\n.frst-ly-retry {\n  all: unset;\n  padding: 7px 16px;\n  border-radius: 999px;\n  cursor: pointer;\n  font-size: 13px;\n  color: var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-text, #fff) 12%, transparent);\n}\n.frst-ly-retry:hover {\n  background: color-mix(in srgb, var(--frst-text, #fff) 18%, transparent);\n}\n.frst-ly-skeleton {\n  height: calc(var(--frst-ly-size) * 0.8);\n  margin: 0 0 calc(var(--frst-ly-size) * 0.55);\n  border-radius: 10px;\n  background: color-mix(in srgb, var(--frst-text, #fff) 9%, transparent);\n}\n.frst-lyrics[data-kind='loading'] .frst-ly-scroll {\n  padding-top: 18%;\n}\n/* Reading and timing options: out of the way until you reach for them. */\n.frst-ly-tools {\n  position: absolute;\n  right: 12px;\n  bottom: 12px;\n  display: flex;\n  gap: 6px;\n  opacity: 0;\n  transition: opacity 200ms ease;\n}\n.frst-lyrics:hover .frst-ly-tools,\n.frst-ly-tools:focus-within {\n  opacity: 1;\n}\n.frst-ly-tool,\n#frst-room .frst-ly-tool {\n  all: unset;\n  box-sizing: border-box;\n  min-width: 32px;\n  height: 32px;\n  padding: 0 9px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  border-radius: 999px;\n  cursor: pointer;\n  font: 650 13px/1 var(--frst-ui, -apple-system, sans-serif);\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text, #fff);\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 8px 20px -10px rgba(0, 0, 0, 0.5);\n}\n.frst-ly-tool svg {\n  width: 17px;\n  height: 17px;\n}\n.frst-ly-tool:hover {\n  background: var(--frst-raised);\n}\n.frst-ly-tool[aria-pressed='true'],\n#frst-room .frst-ly-tool[aria-pressed='true'] {\n  color: var(--frst-on-accent);\n  background: var(--frst-accent);\n}\n.frst-ly-tool:disabled {\n  cursor: default;\n  color: var(--frst-text2);\n}\n.frst-ly-tool:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 2px;\n}\n.frst-ly-nudge {\n  display: inline-flex;\n  border-radius: 999px;\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 8px 20px -10px rgba(0, 0, 0, 0.5);\n}\n.frst-ly-nudge .frst-ly-tool,\n#frst-room .frst-ly-nudge .frst-ly-tool {\n  background: none;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  box-shadow: none;\n}\n.frst-ly-nudge .frst-ly-tool:not(:disabled):hover {\n  background: color-mix(in srgb, var(--frst-text) 12%, transparent);\n}\n.frst-ly-tool.is-value {\n  min-width: 62px;\n}\n\n/* ---------- Optional tidy-ups ---------- */\n\nhtml.frst-hide-upsell ytmusic-guide-entry-renderer:has(a[href*='music_premium']),\nhtml.frst-hide-upsell ytmusic-guide-entry-renderer:has(a[href*='SPunlimited']),\nhtml.frst-hide-upsell ytmusic-pivot-bar-item-renderer[tab-id='SPunlimited'],\nhtml.frst-hide-upsell ytmusic-mealbar-promo-renderer {\n  display: none !important;\n}\n\n/* ---------- Motion ---------- */\n\n@media (prefers-reduced-motion: no-preference) {\n  html.frst-motion ytmusic-browse-response #contents > ytmusic-section-list-renderer {\n    animation: frst-fade 360ms ease both;\n  }\n  html.frst-motion ytmusic-player-page #side-panel {\n    animation: frst-fade 420ms ease both;\n  }\n  html.frst-motion.frst-covers-flat ytmusic-two-row-item-renderer .image-wrapper {\n    transition: transform 260ms var(--frst-ease), box-shadow 260ms ease;\n  }\n  html.frst-motion.frst-covers-flat ytmusic-two-row-item-renderer:hover .image-wrapper {\n    transform: translateY(-3px);\n    box-shadow: 0 16px 32px -16px var(--frst-glow);\n  }\n}\n@keyframes frst-fade {\n  from {\n    opacity: 0;\n  }\n  to {\n    opacity: 1;\n  }\n}\n\n/* ---------- Listening Room ---------- */\n\n#frst-room {\n  --frst-cover: min(calc(100vh - 380px), 38vw, 560px);\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  color: var(--frst-text, #fff);\n  font-family: var(--frst-ui, -apple-system, sans-serif);\n  background: var(--frst-bg, #111);\n  overflow: hidden;\n  opacity: 0;\n  /* While it fades out, clicks already belong to the page behind it. */\n  pointer-events: none;\n  transition: opacity 380ms var(--frst-ease, ease);\n  -webkit-font-smoothing: antialiased;\n}\n#frst-room[hidden] {\n  display: none;\n}\n#frst-room.is-open {\n  opacity: 1;\n  pointer-events: auto;\n}\n/* No weight of its own, so each button's own look wins over it. */\n:where(#frst-room) button {\n  font: inherit;\n  color: inherit;\n}\n#frst-room :focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 3px;\n}\n#frst-room:focus,\n#frst-room:focus-visible {\n  outline: none;\n}\n.frst-room-bg {\n  position: absolute;\n  inset: 0;\n  overflow: hidden;\n}\n.frst-room-bg .frst-bd-layer.is-shown {\n  opacity: 0.85;\n}\n.frst-room-shade {\n  position: absolute;\n  inset: 0;\n  background:\n    radial-gradient(70% 60% at 50% 38%, transparent, color-mix(in srgb, var(--frst-bg) 70%, transparent)),\n    linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 20%, transparent), color-mix(in srgb, var(--frst-bg) 75%, transparent));\n}\n.frst-room-top {\n  position: absolute;\n  top: 20px;\n  left: 24px;\n  right: 24px;\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  z-index: 3;\n}\n.frst-room-close {\n  all: unset;\n  box-sizing: border-box;\n  width: 36px;\n  height: 36px;\n  display: grid;\n  place-items: center;\n  border-radius: 999px;\n  cursor: pointer;\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge);\n}\n.frst-room-close svg {\n  width: 18px;\n  height: 18px;\n}\n.frst-room-label {\n  font-weight: 600;\n  font-size: 13px;\n  letter-spacing: 0.01em;\n}\n.frst-room-keys {\n  margin-left: auto;\n  font-size: 12px;\n  color: var(--frst-text2);\n}\n.frst-stage {\n  position: absolute;\n  top: 70px;\n  left: 0;\n  right: 0;\n  bottom: 250px;\n  display: grid;\n  place-items: center;\n  perspective: 1600px;\n  z-index: 2;\n}\n.frst-stage > * {\n  grid-area: 1 / 1;\n}\n.frst-flow {\n  position: relative;\n  width: var(--frst-cover);\n  height: var(--frst-cover);\n  transform-style: preserve-3d;\n  transform: scale(0.94);\n  transition: transform 700ms var(--frst-ease);\n}\n#frst-room.is-open .frst-flow {\n  transform: none;\n}\n#frst-room[data-covers='vinyl'] .frst-flow {\n  margin-right: calc(var(--frst-cover) * 0.32);\n}\n.frst-cover {\n  all: unset;\n  position: absolute;\n  inset: 0;\n  cursor: pointer;\n  transform-style: preserve-3d;\n  transition: transform 700ms var(--frst-ease), filter 700ms ease, opacity 500ms ease;\n  filter: brightness(calc(1 - var(--frst-dim, 0)));\n}\n/* On its way in or out at the end of the row. */\n.frst-cover.is-away {\n  opacity: 0;\n}\n.frst-cover:not(.is-current):hover {\n  filter: brightness(1);\n}\n.frst-sleeve {\n  position: relative;\n  display: block;\n  width: 100%;\n  height: 100%;\n  border-radius: 18px;\n  overflow: hidden;\n  background: var(--frst-raised);\n  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 30px 60px -24px rgba(0, 0, 0, 0.8);\n  -webkit-box-reflect: below 14px linear-gradient(transparent 76%, rgba(255, 255, 255, 0.2));\n  transition: transform 220ms ease-out, box-shadow 600ms ease;\n  z-index: 1;\n}\n.frst-cover.is-current .frst-sleeve {\n  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 50px 110px -30px var(--frst-glow), 0 40px 70px -30px rgba(0, 0, 0, 0.85);\n}\n.frst-sleeve::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  background: radial-gradient(circle at var(--frst-gx, 30%) var(--frst-gy, 0%), rgba(255, 255, 255, 0.24), transparent 55%);\n  mix-blend-mode: soft-light;\n}\n.frst-sleeve img {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.frst-disc {\n  position: absolute;\n  inset: 3%;\n  border-radius: 50%;\n  z-index: 0;\n  transform: translateX(0);\n  transition: transform 1100ms var(--frst-ease) 200ms;\n}\n#frst-room.is-open .frst-disc {\n  transform: translateX(34%);\n}\n.frst-disc-spin {\n  position: absolute;\n  inset: 0;\n  border-radius: 50%;\n  background:\n    radial-gradient(circle, transparent 0 18%, rgba(0, 0, 0, 0) 18.5%),\n    repeating-radial-gradient(circle, #121214 0 1.2px, #1d1d21 1.6px 2.6px),\n    #111;\n  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.05);\n}\n.frst-disc-spin::before {\n  /* Label: the cover art, so the turning shows. */\n  content: '';\n  position: absolute;\n  inset: 32%;\n  border-radius: 50%;\n  background: var(--frst-label, var(--frst-accent)) center / cover;\n  box-shadow: 0 0 0 3px #0c0c0e;\n}\n.frst-disc-spin::after {\n  /* Spindle hole and a fixed sheen. */\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: 50%;\n  background:\n    radial-gradient(circle, #0c0c0e 0 1.6%, transparent 1.8%),\n    conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, 0.08) 12%, transparent 18% 58%, rgba(255, 255, 255, 0.06) 62%, transparent 68%);\n}\n.frst-room-dock {\n  position: absolute;\n  left: 50%;\n  bottom: 28px;\n  transform: translate(-50%, 16px);\n  width: min(720px, calc(100vw - 48px));\n  box-sizing: border-box;\n  padding: 20px 26px 16px;\n  border-radius: 28px;\n  background: var(--frst-mat);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 30px 80px -30px rgba(0, 0, 0, 0.8);\n  display: grid;\n  gap: 14px;\n  z-index: 3;\n  opacity: 0;\n  transition: transform 700ms var(--frst-ease) 80ms, opacity 500ms ease 80ms;\n}\n#frst-room.is-open .frst-room-dock {\n  transform: translate(-50%, 0);\n  opacity: 1;\n}\n.frst-room-meta {\n  min-width: 0;\n  text-align: center;\n}\n.frst-room-title {\n  margin: 0;\n  font-family: var(--frst-display);\n  font-size: clamp(22px, 2.3vw, 34px);\n  font-weight: 650;\n  letter-spacing: -0.02em;\n  line-height: 1.15;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\nhtml.frst-type-editorial .frst-room-title {\n  font-style: italic;\n  font-weight: 500;\n}\n.frst-room-sub {\n  margin: 4px 0 0;\n  font-size: 14px;\n  color: var(--frst-text2);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.frst-track {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n}\n.frst-time {\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text2);\n  min-width: 38px;\n}\n.frst-time:last-child {\n  text-align: right;\n}\n.frst-track-bar {\n  --fill: 0%;\n  -webkit-appearance: none;\n  appearance: none;\n  flex: 1;\n  min-width: 0;\n  height: 18px;\n  margin: 0;\n  background: transparent;\n  cursor: pointer;\n}\n.frst-track-bar:disabled {\n  cursor: default;\n}\n.frst-track-bar::-webkit-slider-runnable-track {\n  height: 4px;\n  border-radius: 4px;\n  background: linear-gradient(to right, var(--frst-accent) var(--fill), color-mix(in srgb, var(--frst-text) 16%, transparent) var(--fill));\n  transition: height 160ms var(--frst-ease);\n}\n.frst-track-bar:hover::-webkit-slider-runnable-track,\n.frst-track-bar:focus-visible::-webkit-slider-runnable-track {\n  height: 6px;\n}\n/* The repeating section stands out from the rest of the line. */\n.frst-track-bar.has-loop::-webkit-slider-runnable-track {\n  background:\n    linear-gradient(to right, transparent var(--from), color-mix(in srgb, var(--frst-text) 60%, transparent) var(--from) calc(var(--to) + 2px), transparent calc(var(--to) + 2px)),\n    linear-gradient(to right, var(--frst-accent) var(--fill), color-mix(in srgb, var(--frst-text) 16%, transparent) var(--fill));\n}\n.frst-track-bar::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  width: 14px;\n  height: 14px;\n  margin-top: -5px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);\n  transform: scale(0);\n  transition: transform 160ms var(--frst-ease);\n}\n.frst-track-bar:hover::-webkit-slider-thumb,\n.frst-track-bar:active::-webkit-slider-thumb,\n.frst-track-bar:focus-visible::-webkit-slider-thumb {\n  margin-top: -4px;\n  transform: none;\n}\n.frst-ctls {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  gap: 14px;\n}\n/* Like, repeat a section, speed and full screen: quieter than the transport between them. */\n.frst-ctl-small {\n  color: var(--frst-text2) !important;\n}\n.frst-ctl-small:hover {\n  color: var(--frst-text) !important;\n}\n.frst-ctl.frst-ctl-small svg {\n  width: 20px;\n  height: 20px;\n}\n.frst-ctl-small[aria-pressed='true'],\n.frst-ctl-speed.is-set {\n  color: var(--frst-accent) !important;\n}\n.frst-ctl-small:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n#frst-room .frst-ctl-speed {\n  font: 650 13px/1 var(--frst-ui);\n  letter-spacing: -0.02em;\n}\n.frst-ctl {\n  all: unset;\n  box-sizing: border-box;\n  width: 44px;\n  height: 44px;\n  display: grid;\n  place-items: center;\n  border-radius: 999px;\n  cursor: pointer;\n  transition: background 160ms ease, transform 160ms var(--frst-ease);\n}\n.frst-ctl:hover {\n  background: color-mix(in srgb, var(--frst-text) 10%, transparent);\n}\n.frst-ctl:active {\n  transform: scale(0.94);\n}\n.frst-ctl svg {\n  width: 24px;\n  height: 24px;\n}\n.frst-ctl-play {\n  width: 58px;\n  height: 58px;\n  background: var(--frst-text);\n  color: var(--frst-bg) !important;\n  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);\n}\n.frst-ctl-play:hover {\n  background: var(--frst-text);\n  transform: scale(1.05);\n}\n.frst-ctl-play svg {\n  width: 28px;\n  height: 28px;\n}\n\n/* Visualizer: bars rising from the floor, behind the cover. */\n.frst-viz {\n  position: absolute;\n  left: 0;\n  right: 0;\n  bottom: 200px;\n  width: 100%;\n  height: 34vh;\n  z-index: 1;\n  opacity: 0.55;\n  pointer-events: none;\n  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);\n  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);\n}\n.frst-viz[hidden] {\n  display: none;\n}\n\n/* Lyrics mode: the cover on the left, the words on the right. */\n.frst-room-pill {\n  all: unset;\n  box-sizing: border-box;\n  height: 32px;\n  padding: 0 14px 0 11px;\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  border-radius: 999px;\n  cursor: pointer;\n  font-size: 13px;\n  font-weight: 600;\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge);\n  transition: background 160ms ease, color 160ms ease;\n}\n.frst-room-pill[hidden] {\n  display: none;\n}\n.frst-room-pill svg {\n  width: 17px;\n  height: 17px;\n}\n.frst-room-pill[aria-pressed='true'] {\n  background: var(--frst-text);\n  color: var(--frst-bg);\n}\n#frst-room .frst-stage > .frst-lyrics {\n  display: none;\n}\n#frst-room.is-lyrics {\n  --frst-cover: min(calc(100vh - 400px), 30vw, 480px);\n}\n#frst-room.is-lyrics .frst-stage {\n  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);\n  column-gap: clamp(24px, 4vw, 72px);\n  grid-template-rows: minmax(0, 1fr);\n  padding: 0 clamp(24px, 6vw, 110px);\n  place-items: center stretch;\n}\n#frst-room.is-lyrics .frst-stage > .frst-flow {\n  grid-area: 1 / 1;\n  justify-self: end;\n  margin-right: 0;\n}\n#frst-room.is-lyrics .frst-stage > .frst-lyrics {\n  --frst-ly-base: clamp(30px, 3.4vw, 54px);\n  display: block;\n  grid-area: 1 / 2;\n  align-self: stretch;\n  max-width: 760px;\n}\n\n@media (prefers-reduced-motion: no-preference) {\n  .frst-lyrics[data-kind='loading'] .frst-ly-skeleton {\n    animation: frst-pulse 1.4s ease-in-out infinite alternate;\n  }\n  /* One dot after another fills over the length of the break. */\n  .frst-ly-line.is-active .frst-ly-dots i {\n    animation: frst-dot calc(var(--frst-gap, 6s) / 3) linear calc(var(--frst-gap-at, 0s) + var(--frst-gap, 6s) / 3 * var(--i, 0)) both;\n  }\n  html:not(.frst-playing) .frst-ly-dots i {\n    animation-play-state: paused;\n  }\n  .frst-ly-dots i:nth-child(2) {\n    --i: 1;\n  }\n  .frst-ly-dots i:nth-child(3) {\n    --i: 2;\n  }\n  #frst-room.is-playing .frst-disc-spin {\n    animation: frst-spin 1.8s linear infinite;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  #frst-room,\n  #frst-room * {\n    transition: none !important;\n  }\n}\n@media (prefers-reduced-motion: no-preference) {\n  #frst-caption span,\n  .frst-room-meta span {\n    animation: frst-rise 320ms var(--frst-ease, ease) both;\n  }\n  #frst-peek:not([hidden]) {\n    animation: frst-fade 160ms ease both;\n  }\n}\n@keyframes frst-rise {\n  from {\n    opacity: 0;\n    transform: translateY(6px);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n@keyframes frst-pulse {\n  from {\n    opacity: 0.35;\n  }\n  to {\n    opacity: 1;\n  }\n}\n@keyframes frst-dot {\n  from {\n    opacity: 0.35;\n    transform: none;\n  }\n  80% {\n    transform: scale(1.25);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n@keyframes frst-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n@keyframes frst-drift {\n  from {\n    transform: scale(1) translate(0, 0);\n  }\n  to {\n    transform: scale(1.12) translate(-3%, 2%);\n  }\n}\n@media (max-width: 760px) {\n  .frst-room-keys {\n    display: none;\n  }\n  .frst-room-pill {\n    margin-left: auto;\n  }\n  /* Too narrow for side by side: the words take the stage. */\n  #frst-room.is-lyrics .frst-stage {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  #frst-room.is-lyrics .frst-stage > .frst-flow {\n    display: none;\n  }\n  #frst-room.is-lyrics .frst-stage > .frst-lyrics {\n    grid-area: 1 / 1;\n  }\n}\n\n/* ---------- Listening Room: up next, and the quiet after you stop moving ---------- */\n\n.frst-room-meta span {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.frst-room-queue {\n  position: absolute;\n  top: 74px;\n  right: 24px;\n  bottom: 28px;\n  width: min(340px, calc(100vw - 48px));\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  border-radius: 24px;\n  overflow: hidden;\n  background: var(--frst-mat);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 30px 80px -30px rgba(0, 0, 0, 0.8);\n  z-index: 4;\n  opacity: 0;\n  visibility: hidden;\n  transform: translateX(24px);\n  transition: opacity 260ms ease, transform 420ms var(--frst-ease), visibility 0s 420ms;\n}\n#frst-room.is-queue .frst-room-queue {\n  opacity: 1;\n  visibility: visible;\n  transform: none;\n  transition: opacity 260ms ease, transform 420ms var(--frst-ease);\n}\n.frst-room-queue header {\n  display: flex;\n  align-items: baseline;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 18px 20px 10px;\n  font-size: 12px;\n  color: var(--frst-text2);\n}\n.frst-room-queue h3 {\n  margin: 0;\n  font: 700 17px/1.2 var(--frst-display);\n  letter-spacing: -0.01em;\n  color: var(--frst-text);\n}\n.frst-room-rows {\n  overflow-y: auto;\n  padding: 0 8px 12px;\n  scrollbar-width: thin;\n  scrollbar-color: color-mix(in srgb, var(--frst-text) 22%, transparent) transparent;\n}\n#frst-room .frst-room-rows button {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  display: grid;\n  grid-template-columns: 44px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 12px;\n  padding: 7px 12px 7px 8px;\n  border-radius: 12px;\n  cursor: pointer;\n  font: 14px/1.3 var(--frst-ui);\n}\n#frst-room .frst-room-rows button:hover {\n  background: color-mix(in srgb, var(--frst-text) 9%, transparent);\n}\n#frst-room .frst-room-rows button:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: -2px;\n}\n.frst-room-rows img {\n  width: 44px;\n  height: 44px;\n  border-radius: 8px;\n  object-fit: cover;\n  background: var(--frst-raised);\n}\n.frst-room-rows .frst-time {\n  min-width: 0;\n}\n/* Wide enough for both: the row of covers moves over instead of sitting under the list. */\n@media (min-width: 1100px) {\n  .frst-stage,\n  .frst-room-dock {\n    transition: right 520ms var(--frst-ease), left 520ms var(--frst-ease), transform 700ms var(--frst-ease) 80ms, opacity 500ms ease 80ms;\n  }\n  #frst-room.is-queue .frst-stage {\n    right: 372px;\n  }\n  #frst-room.is-queue .frst-room-dock {\n    left: calc(50% - 186px);\n  }\n}\n\n#frst-room.is-idle {\n  cursor: none;\n}\n.frst-room-top,\n.frst-ctls,\n.frst-track {\n  transition: opacity 600ms ease;\n}\n#frst-room.is-idle .frst-room-top,\n#frst-room.is-idle .frst-ctls,\n#frst-room.is-idle .frst-ly-tools {\n  opacity: 0;\n}\n#frst-room.is-idle .frst-track {\n  opacity: 0.55;\n}\n#frst-room.is-idle .frst-room-dock {\n  background: transparent;\n  box-shadow: none;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  transform: translate(-50%, 44px);\n}\n#frst-room.is-idle:not(.is-lyrics) .frst-flow {\n  transform: translateY(14px) scale(1.05);\n}\n\n/* ---------- A repeating section, drawn on the dock's progress line ---------- */\n\n.frst-loop-marks {\n  position: absolute;\n  /* The same line YouTube Music's slider draws, once Frost has moved it. */\n  left: 18px;\n  right: 18px;\n  top: 6px;\n  height: 3px;\n  pointer-events: none;\n}\n.frst-loop-marks[hidden],\nhtml:not(.frst-on) .frst-loop-marks {\n  display: none;\n}\n.frst-loop-marks i {\n  position: absolute;\n  top: -3px;\n  height: 9px;\n  left: calc(var(--from) * 100%);\n  width: calc((var(--to) - var(--from)) * 100%);\n  min-width: 2px;\n  box-sizing: border-box;\n  border-radius: 3px;\n  border-inline: 2px solid var(--frst-text);\n  background: color-mix(in srgb, var(--frst-text) 28%, transparent);\n}\n.frst-loop-marks.is-open i {\n  border-right: 0;\n  border-radius: 1px;\n}\n\n/* ---------- HUD: what a key press just did ---------- */\n\n#frst-hud {\n  position: fixed;\n  top: 84px;\n  left: 50%;\n  z-index: 2147483600;\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: calc(100vw - 48px);\n  min-height: 44px;\n  box-sizing: border-box;\n  padding: 8px 18px 8px 14px;\n  border-radius: 999px;\n  font: 600 14px/1.3 var(--frst-ui, -apple-system, sans-serif);\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text, #fff);\n  background: var(--frst-mat-raised, #2a2d38);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 20px 50px -18px rgba(0, 0, 0, 0.7);\n}\n#frst-hud[hidden] {\n  display: none;\n}\n#frst-hud svg {\n  flex: none;\n  width: 20px;\n  height: 20px;\n  color: var(--frst-accent, #9db4ff);\n}\n.frst-hud-meter {\n  width: 96px;\n  height: 5px;\n  border-radius: 5px;\n  overflow: hidden;\n  background: color-mix(in srgb, var(--frst-text) 18%, transparent);\n}\n.frst-hud-meter i {\n  display: block;\n  height: 100%;\n  border-radius: inherit;\n  background: var(--frst-text);\n  transform-origin: left;\n  transform: scaleX(var(--level, 0));\n}\n#frst-hud button {\n  all: unset;\n  flex: none;\n  padding: 6px 14px;\n  margin-right: -8px;\n  border-radius: 999px;\n  cursor: pointer;\n  font-size: 13px;\n  color: var(--frst-on-accent, #0b0d14);\n  background: var(--frst-accent, #9db4ff);\n}\n#frst-hud button:focus-visible {\n  outline: 2px solid var(--frst-text, #fff);\n  outline-offset: 2px;\n}\n\n/* ---------- Command bar ---------- */\n\n#frst-cmd {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483500;\n  display: grid;\n  justify-items: center;\n  align-items: start;\n  padding: min(18vh, 180px) 20px 20px;\n  background: color-mix(in srgb, var(--frst-bg) 30%, transparent);\n}\n#frst-cmd[hidden] {\n  display: none;\n}\n.frst-cmd-sheet {\n  width: min(620px, 100%);\n  max-height: 100%;\n  display: flex;\n  flex-direction: column;\n  border-radius: 22px;\n  overflow: hidden;\n  font: 15px/1.35 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text);\n  background: color-mix(in srgb, var(--frst-raised) 86%, transparent);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 40px 100px -24px rgba(0, 0, 0, 0.75), 0 8px 24px -8px rgba(0, 0, 0, 0.4);\n}\n.frst-cmd-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  padding: 20px 24px;\n  font: 400 21px/1.2 var(--frst-display, -apple-system, sans-serif);\n  letter-spacing: -0.01em;\n  color: var(--frst-text);\n  caret-color: var(--frst-accent);\n}\n.frst-cmd-input::placeholder {\n  color: var(--frst-text3);\n}\n.frst-cmd-list {\n  overflow-y: auto;\n  padding: 6px 8px 8px;\n  border-top: 0.5px solid var(--frst-sep);\n  scrollbar-width: none;\n}\n.frst-cmd-section {\n  padding: 10px 14px 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--frst-text2);\n}\n.frst-cmd-row {\n  display: grid;\n  grid-template-columns: 32px auto minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 12px;\n  min-height: 46px;\n  box-sizing: border-box;\n  padding: 6px 12px 6px 8px;\n  border-radius: 12px;\n  cursor: pointer;\n}\n.frst-cmd-row[aria-selected='true'] {\n  background: color-mix(in srgb, var(--frst-accent) 24%, transparent);\n}\n.frst-cmd-face {\n  width: 32px;\n  height: 32px;\n  display: grid;\n  place-items: center;\n  border-radius: 8px;\n  overflow: hidden;\n  color: var(--frst-text2);\n  background: color-mix(in srgb, var(--frst-text) 8%, transparent);\n}\n.frst-cmd-row[aria-selected='true'] .frst-cmd-face {\n  color: var(--frst-text);\n}\n.frst-cmd-face svg {\n  width: 18px;\n  height: 18px;\n}\n.frst-cmd-face img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.frst-cmd-title,\n.frst-cmd-detail {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.frst-cmd-title {\n  max-width: 360px;\n  font-weight: 550;\n}\n.frst-cmd-detail {\n  font-size: 13px;\n  color: var(--frst-text2);\n}\n.frst-cmd-row kbd {\n  grid-column: 4;\n  font: 500 12px/1 var(--frst-ui);\n  padding: 4px 7px;\n  border-radius: 6px;\n  color: var(--frst-text2);\n  background: color-mix(in srgb, var(--frst-text) 9%, transparent);\n}\n@media (prefers-reduced-motion: no-preference) {\n  #frst-hud:not([hidden]) {\n    animation: frst-drop 240ms var(--frst-ease, ease) both;\n  }\n  /* The colour fades rather than the whole layer: glass inside a fading layer can't see the page to blur it. */\n  #frst-cmd:not([hidden]) {\n    animation: frst-scrim 140ms ease;\n  }\n  #frst-cmd:not([hidden]) .frst-cmd-sheet {\n    animation: frst-sheet 260ms var(--frst-ease, ease) both;\n  }\n}\n@keyframes frst-scrim {\n  from {\n    background-color: transparent;\n  }\n}\n@keyframes frst-drop {\n  from {\n    opacity: 0;\n    transform: translate(-50%, -10px);\n  }\n  to {\n    opacity: 1;\n    transform: translate(-50%, 0);\n  }\n}\n@keyframes frst-sheet {\n  from {\n    opacity: 0;\n    transform: translateY(-8px) scale(0.98);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n\n/* ---------- What the system asks for ---------- */\n\n/* macOS \"Reduce transparency\": solid surfaces, whatever the Glass setting. */\n@media (prefers-reduced-transparency: reduce) {\n  html.frst-on.frst-on {\n    --frst-mat: var(--frst-surface);\n    --frst-mat-side: var(--frst-bg);\n    --frst-mat-raised: var(--frst-raised);\n    --frst-dock: var(--frst-surface);\n    --frst-bar-fill: var(--frst-bg);\n    --frst-filter: none;\n  }\n  html.frst-on ytmusic-player-bar {\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;\n  }\n  .frst-cmd-sheet {\n    background: var(--frst-raised);\n  }\n}\n/* macOS \"Increase contrast\": quiet text speaks up, and edges are drawn. */\n@media (prefers-contrast: more) {\n  html.frst-on {\n    --frst-text2: var(--frst-text) !important;\n    --frst-text3: var(--frst-text) !important;\n    --frst-sep: color-mix(in srgb, var(--frst-text) 45%, transparent) !important;\n  }\n  .frst-ly-line {\n    opacity: 0.75;\n    filter: none;\n  }\n}\n"; document.head.append(st);
+const st = document.createElement('style'); st.id = 'frst-preview-css'; st.textContent = "/*\n * The parts of Frost that move with the song, used on the page and again inside the mini player's own window:\n * the sung line, and the faces of the transport buttons.\n */\n\n/* A spring with a little give, for things you press. */\n:root {\n  --frst-pop: linear(0, 0.101, 0.329, 0.592, 0.826, 1, 1.105, 1.149, 1.148, 1.12, 1.08, 1.042, 1.011, 0.99, 0.979, 0.977, 0.979, 0.985, 0.991, 0.996, 1);\n}\n\n/* ---------- The sung line ---------- */\n\n.frst-sung {\n  position: relative;\n  isolation: isolate;\n  display: block;\n  transform-origin: 0 50%;\n}\n/* Light behind the words, in the song's own colour. */\n.frst-sung::before {\n  content: '';\n  position: absolute;\n  z-index: -1;\n  inset: -0.7em -1.4em;\n  border-radius: 50%;\n  background: radial-gradient(closest-side, color-mix(in srgb, var(--frst-glow, transparent) 46%, transparent), transparent);\n  opacity: 0;\n  pointer-events: none;\n}\n.frst-w {\n  position: relative;\n  display: inline-block;\n  max-width: 100%;\n}\n/* Backing vocals, as lyrics write them in brackets: quieter. */\n.frst-w.is-aside {\n  font-size: 0.86em;\n  font-weight: 500;\n}\n.frst-w i {\n  display: inline-block;\n  font-style: inherit;\n  white-space: pre;\n}\n/* Word by word: each word is a window onto a strip that is lit on the left and dim on the right, and singing slides the\n   strip along. At 100% the word is dim and at 0% it's lit, whatever its width. */\n.frst-sung.is-timed.is-singing .frst-w {\n  --edge: 0.55em;\n  /* Room for the glow of a held word inside the mask. */\n  padding: 0.3em 0.34em;\n  margin: -0.3em -0.34em;\n  -webkit-mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;\n  mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;\n}\n.frst-w[data-text]::after {\n  content: attr(data-text);\n  position: absolute;\n  inset: 0;\n  padding: inherit;\n  white-space: nowrap;\n  color: transparent;\n  text-shadow: 0 0 0.16em color-mix(in srgb, var(--frst-text, #fff) 70%, transparent), 0 0 0.6em var(--frst-glow, #fff);\n  opacity: 0;\n  pointer-events: none;\n}\n.frst-dots {\n  display: inline-flex;\n  gap: 0.24em;\n  padding: 0.34em 0.1em;\n}\n.frst-dots[hidden] {\n  display: none;\n}\n.frst-dots i {\n  width: 0.3em;\n  height: 0.3em;\n  border-radius: 50%;\n  background: currentColor;\n  opacity: 0.28;\n}\n/* One line at a time: the leaving line is taken out of the flow, so the place is the size of the new one. */\n.frst-live {\n  position: relative;\n  min-width: 0;\n}\n.frst-live .frst-sung {\n  transform-origin: 50% 50%;\n}\n\n/* ---------- Buttons ---------- */\n\n.frst-key {\n  --mx: 0.5;\n  --my: 0.5;\n  all: unset;\n  box-sizing: border-box;\n  position: relative;\n  isolation: isolate;\n  flex: none;\n  display: inline-grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  border-radius: 999px;\n  color: var(--frst-text, #fff);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n  transition: scale 620ms var(--frst-pop), color 200ms ease, border-radius 620ms var(--frst-pop), opacity 200ms ease;\n}\n/* Down fast, back up on the spring above. */\n.frst-key:active {\n  scale: 0.86;\n  transition: scale 90ms ease-out, color 200ms ease;\n}\n.frst-key[hidden] {\n  display: none;\n}\n.frst-key:disabled {\n  opacity: 0.35;\n  cursor: default;\n}\n.frst-key:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 3px;\n}\n/* Glass lit from wherever the pointer is. */\n.frst-key::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), color-mix(in srgb, var(--frst-text, #fff) 26%, transparent), color-mix(in srgb, var(--frst-text, #fff) 8%, transparent) 70%);\n  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--frst-text, #fff) 34%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--frst-text, #fff) 12%, transparent);\n  opacity: 0;\n  scale: 0.8;\n  transition: opacity 180ms ease, scale 420ms var(--frst-pop);\n}\n.frst-key:not(:disabled):hover::before,\n.frst-key:focus-visible::before {\n  opacity: 1;\n  scale: 1;\n}\n.frst-key > svg {\n  width: 22px;\n  height: 22px;\n  /* The face leans a little toward the pointer. */\n  translate: calc((var(--mx) - 0.5) * 3px) calc((var(--my) - 0.5) * 3px);\n  transition: translate 200ms ease-out;\n}\n.frst-key:not(:hover) > svg {\n  translate: 0 0;\n}\n.frst-ring {\n  position: absolute;\n  inset: 0;\n  z-index: -2;\n  border-radius: inherit;\n  box-shadow: inset 0 0 0 1.5px var(--frst-accent, #9db4ff), 0 0 16px var(--frst-glow, transparent);\n  opacity: 0;\n  pointer-events: none;\n}\n.frst-spark {\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: 5px;\n  height: 5px;\n  margin: -2.5px;\n  border-radius: 50%;\n  background: var(--frst-accent, #9db4ff);\n  pointer-events: none;\n}\n.frst-spark.is-small {\n  width: 3px;\n  height: 3px;\n  margin: -1.5px;\n  background: var(--frst-text, #fff);\n}\n\n/* Play: a lit button in the song's own colour. Round to start, and squarer while the music runs. */\n.frst-key.is-play {\n  width: 68px;\n  height: 68px;\n  border-radius: 34px;\n  color: var(--frst-on-accent, #0b0d14);\n  background: linear-gradient(180deg, color-mix(in srgb, var(--frst-accent, #9db4ff), #fff 26%), var(--frst-accent, #9db4ff) 58%, color-mix(in srgb, var(--frst-accent, #9db4ff), #000 10%));\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 10px 26px -8px var(--frst-glow, rgba(0, 0, 0, 0.5)), 0 6px 14px -8px rgba(0, 0, 0, 0.6);\n}\n.frst-key.is-play.is-on {\n  border-radius: 24px;\n}\n.frst-key.is-play::before {\n  z-index: 0;\n  scale: 1;\n  background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(255, 255, 255, 0.5), transparent 62%);\n  box-shadow: none;\n}\n.frst-key.is-play > svg {\n  position: relative;\n  width: 32px;\n  height: 32px;\n}\n.frst-key.is-skip {\n  width: 54px;\n  height: 54px;\n}\n.frst-key.is-skip > svg {\n  width: 32px;\n  height: 32px;\n}\n.frst-key.is-tool {\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-key.is-tool:not(:disabled):hover {\n  color: var(--frst-text, #fff);\n}\n.frst-key.is-tool:is([aria-pressed='true'], .is-on) {\n  color: var(--frst-accent, #9db4ff);\n}\n.frst-key.is-tool:is([aria-pressed='true'], .is-on)::before {\n  opacity: 1;\n  scale: 1;\n  background: color-mix(in srgb, var(--frst-accent, #9db4ff) 18%, transparent);\n  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frst-accent, #9db4ff) 34%, transparent);\n}\n\n.frst-glyph {\n  overflow: visible;\n  fill: currentColor;\n  stroke: currentColor;\n  stroke-width: 1.9;\n  stroke-linejoin: round;\n  stroke-linecap: round;\n}\n/* A triangle in two halves, and the two bars they turn into. */\n.frst-glyph.is-play path {\n  transition: d 420ms var(--frst-pop);\n}\n.is-on > .frst-glyph .is-l {\n  d: path('M7.6 5.6 L9.6 5.6 L9.6 18.4 L7.6 18.4 Z');\n}\n.is-on > .frst-glyph .is-r {\n  d: path('M14.4 5.6 L16.4 5.6 L16.4 18.4 L14.4 18.4 Z');\n}\n.frst-glyph.is-skip {\n  stroke-width: 1.7;\n}\n.frst-glyph.is-back {\n  scale: -1 1;\n}\n.frst-glyph .is-0 {\n  transform: translate(8.1px, 12px);\n  opacity: 0;\n}\n.frst-glyph .is-1 {\n  transform: translate(8.1px, 12px);\n}\n.frst-glyph .is-2 {\n  transform: translate(15.6px, 12px);\n}\n.frst-glyph.is-heart {\n  stroke-width: 1.8;\n}\n.frst-glyph .is-line {\n  fill: none;\n}\n.frst-glyph .is-fill {\n  transform-box: fill-box;\n  transform-origin: 50% 55%;\n  scale: 0;\n  opacity: 0;\n  transition: scale 420ms var(--frst-pop), opacity 120ms ease;\n}\n[aria-pressed='true'] > .frst-glyph .is-fill {\n  scale: 1;\n  opacity: 1;\n}\n.frst-glyph .is-c {\n  fill: none;\n  transform-box: fill-box;\n  transform-origin: 50% 50%;\n  transition: rotate 520ms var(--frst-pop);\n}\n.is-on > .frst-glyph .is-c {\n  rotate: 180deg;\n}\n\n/* ---------- The song as a line ---------- */\n\n.frst-seek {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 14px;\n}\n.frst-seek .frst-time {\n  min-width: 34px;\n  font-size: 12.5px;\n  font-weight: 600;\n  letter-spacing: 0;\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-seek .frst-time:last-child {\n  text-align: right;\n}\n.frst-seek-bar {\n  position: relative;\n  display: block;\n  height: 22px;\n}\n.frst-seek-rail {\n  position: absolute;\n  left: 0;\n  right: 0;\n  top: 50%;\n  height: 6px;\n  translate: 0 -50%;\n  border-radius: 99px;\n  overflow: hidden;\n  background: color-mix(in srgb, var(--frst-text, #fff) 17%, transparent);\n  transition: height 420ms var(--frst-pop);\n}\n.frst-seek-bar:hover .frst-seek-rail,\n.frst-seek-bar:has(:focus-visible) .frst-seek-rail {\n  height: 12px;\n}\n.frst-seek-run,\n.frst-seek-fill {\n  position: absolute;\n  inset: 0;\n}\n.frst-seek-fill {\n  border-radius: inherit;\n  translate: -100% 0;\n  /* Brightest at the playhead. */\n  background: linear-gradient(90deg, color-mix(in srgb, var(--frst-accent, #9db4ff) 72%, transparent), var(--frst-accent, #9db4ff) 60%, color-mix(in srgb, var(--frst-accent, #9db4ff), #fff 42%));\n}\n.frst-seek-input {\n  -webkit-appearance: none;\n  appearance: none;\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  margin: 0;\n  opacity: 0;\n  cursor: pointer;\n}\n.frst-seek-input::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  width: 1px;\n  height: 22px;\n}\n.frst-seek-input:disabled {\n  cursor: default;\n}\n.frst-seek-bar:has(:focus-visible) {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 2px;\n  border-radius: 8px;\n}\n/* The section that repeats, between its two flags. */\n.frst-seek-section {\n  position: absolute;\n  top: 0;\n  bottom: 0;\n  min-width: 2px;\n  box-sizing: border-box;\n  border-inline: 2px solid var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-text, #fff) 14%, transparent);\n  border-radius: 4px;\n  pointer-events: none;\n}\n.frst-seek-section[hidden] {\n  display: none;\n}\n.frst-seek-section.is-open {\n  border-right: 0;\n  border-radius: 1px;\n}\n.frst-seek-section b {\n  position: absolute;\n  bottom: calc(100% + 1px);\n  font-size: 10px;\n  font-weight: 800;\n  line-height: 1;\n  color: var(--frst-text, #fff);\n}\n.frst-seek-section b:first-child {\n  left: -4px;\n}\n.frst-seek-section b:last-child {\n  right: -4px;\n}\n.frst-seek-section.is-open b:last-child {\n  display: none;\n}\n.frst-seek-tip {\n  position: absolute;\n  left: 0;\n  bottom: calc(100% + 9px);\n  translate: -50% 0;\n  display: grid;\n  justify-items: center;\n  gap: 1px;\n  width: max-content;\n  max-width: 300px;\n  padding: 7px 13px 8px;\n  border-radius: 13px;\n  color: var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-raised, #262a36) 94%, transparent);\n  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frst-text, #fff) 14%, transparent), 0 14px 34px -12px rgba(0, 0, 0, 0.7);\n  pointer-events: none;\n}\n.frst-seek-tip[hidden] {\n  display: none;\n}\n.frst-seek-tip b {\n  font-size: 13px;\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n}\n.frst-seek-tip span {\n  max-width: 100%;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-seek-tip span:empty {\n  display: none;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .frst-key,\n  .frst-key *,\n  .frst-key::before,\n  .frst-seek-rail {\n    transition: none !important;\n  }\n  .frst-key:active {\n    scale: 1;\n    opacity: 0.7;\n  }\n}\n/*\n * Frost for YouTube Music.\n * Everything is scoped under html.frst-on, which the content script adds once\n * settings load, so turning Frost off restores the stock look without a reload.\n * Palette variables (--frst-bg, --frst-accent, ...) are written to <html> by script.\n */\n\n\n\n\n\n/* ---------- Tokens ---------- */\n\nhtml.frst-on {\n  --frst-ui: Roboto, 'Noto Naskh Arabic UI', Arial, sans-serif;\n  --frst-display: Roboto, Arial, sans-serif;\n  /* The Listening Room and the lyrics speak in a face of their own. */\n  --frst-voice: 'Frost Figtree', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;\n  --frst-mono: ui-monospace, 'SF Mono', Menlo, monospace;\n  --frst-radius: 14px;\n  --frst-gap: 12px;\n  --frst-bar-h: 72px;\n  --frst-ease: cubic-bezier(0.22, 1, 0.36, 1);\n\n  /* Glass \"off\": solid surfaces. */\n  --frst-mat: var(--frst-surface);\n  --frst-mat-side: var(--frst-bg);\n  --frst-mat-raised: var(--frst-raised);\n  --frst-filter: none;\n  --frst-edge: inset 0 0 0 0.5px var(--frst-sep);\n  --frst-dock: var(--frst-surface);\n  --frst-bar-fill: var(--frst-bg);\n}\nhtml.frst-glass-regular {\n  --frst-mat: color-mix(in srgb, var(--frst-surface) 66%, transparent);\n  --frst-mat-side: color-mix(in srgb, var(--frst-bg) 55%, transparent);\n  --frst-mat-raised: color-mix(in srgb, var(--frst-raised) 78%, transparent);\n  --frst-filter: blur(30px) saturate(180%);\n  --frst-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px var(--frst-sep);\n  --frst-dock: color-mix(in srgb, var(--frst-surface) 84%, transparent);\n  --frst-bar-fill: color-mix(in srgb, var(--frst-bg) 86%, transparent);\n}\nhtml.frst-glass-clear {\n  --frst-mat: color-mix(in srgb, var(--frst-surface) 34%, transparent);\n  --frst-mat-side: color-mix(in srgb, var(--frst-bg) 30%, transparent);\n  --frst-mat-raised: color-mix(in srgb, var(--frst-raised) 55%, transparent);\n  --frst-filter: blur(24px) saturate(160%) brightness(0.85);\n  --frst-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);\n  --frst-dock: color-mix(in srgb, var(--frst-surface) 66%, transparent);\n  --frst-bar-fill: color-mix(in srgb, var(--frst-bg) 72%, transparent);\n}\n\nhtml.frst-type-system {\n  --frst-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;\n  --frst-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;\n}\nhtml.frst-type-editorial {\n  --frst-ui: 'Frost Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  --frst-display: 'Frost Fraunces', Georgia, serif;\n  --frst-voice: 'Frost Fraunces', Georgia, serif;\n}\n\n/* ---------- Map YouTube Music's own variables onto the palette ---------- */\n\nhtml.frst-on,\nhtml.frst-on body,\nhtml.frst-on ytmusic-app {\n  --ytmusic-general-background-a: transparent !important;\n  --ytmusic-general-background-c: transparent !important;\n  --ytmusic-brand-background-solid: var(--frst-surface) !important;\n  --ytmusic-player-page-background: transparent !important;\n  --ytmusic-player-bar-background: transparent !important;\n  --ytmusic-nav-bar: var(--frst-mat-side) !important;\n  --ytmusic-search-background: var(--frst-mat-raised) !important;\n  --ytmusic-search-border: var(--frst-sep) !important;\n  --ytmusic-text-primary: var(--frst-text) !important;\n  --ytmusic-text-secondary: var(--frst-text2) !important;\n  --ytmusic-text-disabled: var(--frst-text3) !important;\n  --ytmusic-divider: var(--frst-sep) !important;\n  --ytmusic-call-to-action: var(--frst-accent) !important;\n  --ytmusic-themed-blue: var(--frst-accent) !important;\n  --ytmusic-brand-link-text: var(--frst-accent) !important;\n  --ytmusic-setting-item-toggle-active: var(--frst-accent) !important;\n  --ytmusic-detail-header: transparent !important;\n  --ytmusic-menu-item-focus-background-color: var(--frst-sep) !important;\n  scrollbar-color: color-mix(in srgb, var(--frst-text) 22%, transparent) transparent;\n}\n\nhtml.frst-on body {\n  background: var(--frst-bg) !important;\n  isolation: isolate;\n}\n\n/* ---------- Light appearance ---------- */\n/* YouTube Music only ships dark, so parts of it paint white directly; point those at the palette. */\n\nhtml.frst-light {\n  color-scheme: light;\n}\nhtml.frst-light,\nhtml.frst-light body,\nhtml.frst-light ytmusic-app {\n  --ytmusic-color-white1: var(--frst-text) !important;\n  --ytmusic-color-white1-alpha70: var(--frst-text2) !important;\n  --ytmusic-color-white1-alpha50: var(--frst-text2) !important;\n  --ytmusic-color-white1-alpha30: var(--frst-text3) !important;\n  --ytmusic-color-white1-alpha10: var(--frst-sep) !important;\n  --yt-spec-text-primary: var(--frst-text) !important;\n  --yt-spec-text-secondary: var(--frst-text2) !important;\n  --yt-spec-text-disabled: var(--frst-text3) !important;\n  --yt-spec-icon-active-other: var(--frst-text) !important;\n  --yt-spec-icon-inactive: var(--frst-text2) !important;\n  --yt-spec-icon-disabled: var(--frst-text3) !important;\n  --yt-spec-10-percent-layer: var(--frst-sep) !important;\n  --yt-spec-badge-chip-background: color-mix(in srgb, var(--frst-text) 6%, transparent) !important;\n  --yt-spec-menu-background: var(--frst-raised) !important;\n  --yt-spec-raised-background: var(--frst-raised) !important;\n  --yt-spec-general-background-a: var(--frst-bg) !important;\n  --iron-icon-fill-color: currentColor;\n}\nhtml.frst-light ytmusic-app {\n  color: var(--frst-text);\n}\n/* Parts YouTube Music paints white whatever its colours say. */\nhtml.frst-light .ytSpecButtonShapeNextMono:is(.ytSpecButtonShapeNextText, .ytSpecButtonShapeNextTonal, .ytSpecButtonShapeNextOutline),\nhtml.frst-light #guide-button yt-icon,\nhtml.frst-light ytmusic-menu-popup-renderer yt-icon {\n  color: var(--frst-text) !important;\n}\nhtml.frst-light .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline {\n  border-color: var(--frst-text3) !important;\n}\nhtml.frst-light .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {\n  background-color: color-mix(in srgb, var(--frst-text) 8%, transparent) !important;\n}\nhtml.frst-light ytmusic-navigation-button-renderer button {\n  background-color: color-mix(in srgb, var(--frst-text) 6%, transparent) !important;\n}\nhtml.frst-light ytmusic-carousel-shelf-renderer :is(.next-items-button, .previous-items-button) {\n  border-color: var(--frst-sep) !important;\n}\nhtml.frst-light ytmusic-responsive-list-item-renderer .index,\nhtml.frst-light yt-checkbox-renderer yt-icon {\n  color: var(--frst-text2) !important;\n}\n/* Album rows have no cover, so their play icon sits on the page itself. */\nhtml.frst-light .left-items:has(> .index) ytmusic-play-button-renderer .icon {\n  color: var(--frst-text) !important;\n}\nhtml.frst-light ytmusic-responsive-header-renderer ytmusic-play-button-renderer .icon {\n  color: var(--frst-bg) !important;\n}\n/* The logo is a picture with white lettering: lay dark lettering of the same shape over it. */\nhtml.frst-light ytmusic-logo a {\n  position: relative;\n}\nhtml.frst-light ytmusic-logo a::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(90deg, transparent 36%, var(--frst-text) 36%);\n  -webkit-mask: url('https://music.youtube.com/img/on_platform_logo_dark.svg') 0 0 / 100% 100% no-repeat;\n  mask: url('https://music.youtube.com/img/on_platform_logo_dark.svg') 0 0 / 100% 100% no-repeat;\n}\nhtml.frst-light.frst-glass-clear {\n  --frst-filter: blur(24px) saturate(160%) brightness(1.04);\n}\nhtml.frst-light.frst-glass-regular,\nhtml.frst-light.frst-glass-clear {\n  --frst-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 0.5px var(--frst-sep);\n}\n\nhtml.frst-type-system ytmusic-app,\nhtml.frst-type-system ytmusic-app *,\nhtml.frst-type-editorial ytmusic-app,\nhtml.frst-type-editorial ytmusic-app * {\n  font-family: var(--frst-ui) !important;\n}\nhtml.frst-type-system ytmusic-app {\n  -webkit-font-smoothing: antialiased;\n  letter-spacing: -0.005em;\n}\n\n/* ---------- Album backdrop (Frost's own layers) ---------- */\n\n#frst-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: -1;\n  pointer-events: none;\n  overflow: hidden;\n  display: none;\n}\nhtml.frst-on.frst-backdrop #frst-backdrop {\n  display: block;\n}\n/* A tiny canvas, blurred once by script and stretched to fit; see backdrop.ts. */\n.frst-bd-layer {\n  position: absolute;\n  left: -12%;\n  top: -12%;\n  width: 124%;\n  height: 124%;\n  object-fit: cover;\n  opacity: 0;\n  transition: opacity 1.4s var(--frst-ease, ease);\n}\n#frst-backdrop .frst-bd-layer.is-shown {\n  opacity: calc(var(--frst-bd-strength, 0.55) * 0.8);\n}\n#frst-backdrop::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  background:\n    linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 45%, transparent), color-mix(in srgb, var(--frst-bg) 82%, transparent) 80%);\n}\n/* The blurred cover drifts slowly, like Apple Music's animated art. */\n@media (prefers-reduced-motion: no-preference) {\n  html.frst-motion .frst-bd-layer {\n    animation: frst-drift 48s ease-in-out infinite alternate;\n  }\n  html.frst-motion .frst-bd-layer + .frst-bd-layer {\n    animation-duration: 56s;\n    animation-direction: alternate-reverse;\n  }\n  /* The light holds still with the music, and costs nothing while it does. Under the room it isn't seen at all. */\n  html:not(.frst-playing) .frst-bd-layer,\n  html.frst-room-open #frst-backdrop .frst-bd-layer {\n    animation-play-state: paused;\n  }\n}\nhtml.frst-page-open #frst-backdrop .frst-bd-layer.is-shown {\n  opacity: calc(var(--frst-bd-strength, 0.55) + 0.2);\n}\nhtml.frst-page-open #frst-backdrop::after {\n  background:\n    radial-gradient(90% 70% at 30% 45%, transparent, color-mix(in srgb, var(--frst-bg) 40%, transparent)),\n    linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 30%, transparent), color-mix(in srgb, var(--frst-bg) 70%, transparent));\n}\n\n/* ---------- App chrome: toolbar and sidebar ---------- */\n\nhtml.frst-on ytmusic-app-layout,\nhtml.frst-on #layout,\nhtml.frst-on ytmusic-browse-response,\nhtml.frst-on ytmusic-section-list-renderer,\nhtml.frst-on ytmusic-search-page,\nhtml.frst-on ytmusic-tabbed-search-results-renderer {\n  background: transparent !important;\n}\n/* YouTube Music's own top shade is half a window tall and repeats down the page, a hard line at every\n   repeat. Its solid page colour used to cover those. */\nhtml.frst-on ytmusic-browse-response .background-gradient {\n  background: none !important;\n}\nhtml.frst-on #background.immersive-background {\n  opacity: 0.4;\n  /* Its own fade ends in the page colour, which Frost makes transparent, so without this it stops in a hard edge. */\n  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);\n  mask-image: linear-gradient(to bottom, #000 30%, transparent);\n}\n/* Frost's album backdrop already fills this role; two blurred covers on top of each other look torn. */\nhtml.frst-on.frst-backdrop #background.immersive-background {\n  display: none !important;\n}\n\nhtml.frst-on #nav-bar-background,\nhtml.frst-on ytmusic-tabs.stuck {\n  background: var(--frst-bar-fill) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  opacity: 1 !important;\n}\nhtml.frst-on ytmusic-tabs.stuck {\n  box-shadow: 0 0.5px 0 var(--frst-sep);\n}\nhtml.frst-on ytmusic-tabs .tab {\n  text-transform: none !important;\n  letter-spacing: 0 !important;\n  font-weight: 600 !important;\n}\nhtml.frst-on #nav-bar-divider {\n  border-color: var(--frst-sep) !important;\n  opacity: 1 !important;\n}\nhtml.frst-on #guide-wrapper,\nhtml.frst-on #mini-guide-background,\nhtml.frst-on #guide-content {\n  background: var(--frst-mat-side) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-color: var(--frst-sep) !important;\n}\nhtml.frst-on ytmusic-guide-entry-renderer #endpoint,\nhtml.frst-on ytmusic-guide-entry-renderer tp-yt-paper-item {\n  border-radius: 10px !important;\n}\nhtml.frst-on ytmusic-guide-entry-renderer[active] tp-yt-paper-item,\nhtml.frst-on ytmusic-guide-entry-renderer[active] #endpoint {\n  background: color-mix(in srgb, var(--frst-accent) 16%, transparent) !important;\n}\n/* The play disc on a sidebar playlist: keep its icon visible against the disc in both appearances. */\nhtml.frst-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer {\n  --ytmusic-play-button-background-color: var(--frst-text) !important;\n  --ytmusic-play-button-active-background-color: var(--frst-text) !important;\n  --ytmusic-play-button-icon-color: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-guide-entry-renderer ytmusic-play-button-renderer :is(yt-icon, .icon, svg) {\n  color: var(--frst-bg) !important;\n  fill: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-search-box #input-box,\nhtml.frst-on ytmusic-search-box .search-box {\n  border-radius: 12px !important;\n}\n\n/* The sidebar's keyboard ring, in Frost's colour and with the entry's own corners. */\nhtml.frst-on tp-yt-paper-item.ytmusic-guide-entry-renderer:focus-visible::before {\n  border-color: var(--frst-accent) !important;\n  border-radius: 10px;\n}\n\n/* Menus, dialogs and dropdowns become glass sheets. */\nhtml.frst-on ytmusic-menu-popup-renderer,\nhtml.frst-on ytmusic-multi-page-menu-renderer,\nhtml.frst-on tp-yt-paper-dialog,\nhtml.frst-on ytmusic-search-suggestions-section {\n  background: var(--frst-mat-raised) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-radius: var(--frst-radius) !important;\n  box-shadow: var(--frst-edge), 0 24px 60px -12px rgba(0, 0, 0, 0.6) !important;\n  overflow: hidden;\n}\nhtml.frst-on tp-yt-paper-listbox {\n  background: transparent !important;\n}\n/* Except the search box's: it is the suggestion dropdown's own surface, and see-through it lets the page show behind the list. */\nhtml.frst-on ytmusic-search-box tp-yt-paper-listbox,\nhtml.frst-on ytmusic-search-box #suggestion-list {\n  background: color-mix(in srgb, var(--frst-raised) 94%, transparent) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-radius: 0 0 12px 12px !important;\n  overflow: hidden;\n}\nhtml.frst-on ytmusic-menu-navigation-item-renderer,\nhtml.frst-on ytmusic-menu-service-item-renderer,\nhtml.frst-on ytmusic-toggle-menu-service-item-renderer {\n  border-radius: 8px;\n  margin: 0 6px;\n}\n\n/* Accent on sliders, tabs and chips. */\nhtml.frst-on tp-yt-paper-slider {\n  --paper-slider-active-color: var(--frst-accent) !important;\n  --paper-slider-knob-color: var(--frst-accent) !important;\n  --paper-slider-knob-start-color: var(--frst-accent) !important;\n  --paper-slider-knob-start-border-color: var(--frst-accent) !important;\n  --paper-slider-pin-color: var(--frst-accent) !important;\n  --paper-slider-secondary-color: color-mix(in srgb, var(--frst-text) 26%, transparent) !important;\n  --paper-slider-container-color: color-mix(in srgb, var(--frst-text) 12%, transparent) !important;\n  --paper-progress-active-color: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-slider #primaryProgress {\n  background: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-slider .slider-knob-inner {\n  background: var(--frst-text) !important;\n  border-color: var(--frst-text) !important;\n}\nhtml.frst-on ytmusic-chip-cloud-chip-renderer a,\nhtml.frst-on ytmusic-chip-cloud-chip-renderer .gradient-box {\n  border-radius: 10px !important;\n}\n\n/* ---------- Cards and covers ---------- */\n\nhtml.frst-on ytmusic-two-row-item-renderer .image-wrapper,\nhtml.frst-on ytmusic-responsive-list-item-renderer ytmusic-thumbnail-renderer,\nhtml.frst-on ytmusic-player-queue-item .thumbnail,\nhtml.frst-on ytmusic-player-queue-item yt-img-shadow {\n  border-radius: 10px !important;\n  overflow: hidden;\n}\nhtml.frst-on ytmusic-two-row-item-renderer .image-wrapper {\n  position: relative;\n  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.8);\n  transform-style: preserve-3d;\n  will-change: transform;\n}\n/* Set by the tilt script on the hovered cover. */\nhtml.frst-on .frst-tilt {\n  transition: transform 140ms ease-out, box-shadow 200ms ease-out !important;\n  box-shadow: 0 22px 44px -18px var(--frst-glow), 0 8px 24px -12px rgba(0, 0, 0, 0.7) !important;\n}\nhtml.frst-on .frst-tilt::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  border-radius: inherit;\n  background: radial-gradient(circle at var(--frst-gx, 50%) var(--frst-gy, 0%), rgba(255, 255, 255, 0.28), transparent 55%);\n  mix-blend-mode: soft-light;\n}\nhtml.frst-on .frst-untilt {\n  transition: transform 520ms var(--frst-ease), box-shadow 520ms var(--frst-ease) !important;\n}\n\n/* ---------- Bottom player bar: a floating glass dock ----------\n * Only YouTube Music's own elements are restyled; nothing is replaced, so every\n * control keeps its native behaviour. */\n\nhtml.frst-on #player-bar-background {\n  display: none !important;\n}\nhtml.frst-on ytmusic-player-bar {\n  left: 10px !important;\n  right: 10px !important;\n  bottom: 10px !important;\n  width: auto !important;\n  border-radius: 18px !important;\n  background: var(--frst-dock) !important;\n  -webkit-backdrop-filter: blur(40px) saturate(180%);\n  backdrop-filter: blur(40px) saturate(180%);\n  box-shadow: var(--frst-edge), 0 16px 40px -14px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.25) !important;\n}\nhtml.frst-on.frst-glass-off ytmusic-player-bar {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}\n/* Keep the last row of every page clear of the floating dock. */\nhtml.frst-on ytmusic-browse-response,\nhtml.frst-on ytmusic-search-page,\nhtml.frst-on ytmusic-library-landing-page {\n  padding-bottom: 24px !important;\n}\n\n/* Progress: a thin line inside the dock's top edge, clear of the rounded corners.\n * The slider draws its line 17px in from its own box, hence the uneven insets. */\nhtml.frst-on ytmusic-player-bar #progress-bar {\n  left: 1px !important;\n  right: 35px !important;\n  width: auto !important;\n  /* Native offset is -16.5px; this puts the line 6px inside the dock's top edge. */\n  transform: translateY(-10.5px) !important;\n  --paper-progress-height: 3px;\n  --paper-slider-height: 3px;\n  --paper-progress-container-color: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n  --paper-progress-secondary-color: color-mix(in srgb, var(--frst-text) 22%, transparent) !important;\n  --paper-slider-container-color: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n  --paper-slider-secondary-color: color-mix(in srgb, var(--frst-text) 22%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar #progressContainer {\n  border-radius: 3px;\n  background: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar #secondaryProgress {\n  background: color-mix(in srgb, var(--frst-text) 14%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar #primaryProgress {\n  background: var(--frst-accent) !important;\n}\nhtml.frst-on ytmusic-player-bar #progress-bar .slider-knob-inner {\n  background: var(--frst-text) !important;\n  border-color: var(--frst-text) !important;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);\n  opacity: 0;\n  transition: opacity 160ms ease;\n}\nhtml.frst-on ytmusic-player-bar:hover #progress-bar .slider-knob-inner,\nhtml.frst-on ytmusic-player-bar #progress-bar.dragging .slider-knob-inner,\nhtml.frst-on ytmusic-player-bar #progress-bar:focus-within .slider-knob-inner {\n  opacity: 1;\n}\n\n/* Transport and actions: quiet icons with a soft hover disc. */\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button) {\n  border-radius: 999px !important;\n  transition: background 160ms ease;\n}\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button):hover {\n  background: color-mix(in srgb, var(--frst-text) 10%, transparent);\n}\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button) yt-icon {\n  color: var(--frst-text2);\n}\nhtml.frst-on ytmusic-player-bar yt-icon-button:not(#play-pause-button):hover yt-icon {\n  color: var(--frst-text);\n}\n\n/* Play / pause: a solid round button with the glyph at its natural size. */\nhtml.frst-on ytmusic-player-bar #play-pause-button {\n  width: 44px !important;\n  height: 44px !important;\n  padding: 0 !important;\n  margin: 0 8px !important;\n  border-radius: 50% !important;\n  background: var(--frst-text) !important;\n  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.6);\n  transition: transform 160ms var(--frst-ease);\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button #button {\n  width: 44px !important;\n  height: 44px !important;\n  padding: 0 !important;\n  display: grid !important;\n  place-items: center;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon,\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon span,\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon div,\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon svg {\n  width: 26px !important;\n  height: 26px !important;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button yt-icon {\n  color: var(--frst-bg) !important;\n  fill: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button svg,\nhtml.frst-on ytmusic-player-bar #play-pause-button path {\n  fill: var(--frst-bg) !important;\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button:hover {\n  transform: scale(1.05);\n}\nhtml.frst-on ytmusic-player-bar #play-pause-button:active {\n  transform: scale(0.94);\n}\n\nhtml.frst-on ytmusic-player-bar .time-info {\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text2) !important;\n  font-size: 12px !important;\n}\nhtml.frst-on ytmusic-player-bar .thumbnail-image-wrapper {\n  border-radius: 8px !important;\n  overflow: hidden;\n  box-shadow: 0 0 0 0.5px var(--frst-sep);\n}\nhtml.frst-on ytmusic-player-bar .thumbnail-image-wrapper img {\n  border-radius: 8px !important;\n}\nhtml.frst-on ytmusic-player-bar .title {\n  font-weight: 600 !important;\n}\nhtml.frst-on ytmusic-player-bar .byline {\n  color: var(--frst-text2) !important;\n}\n\n/* Frost's own buttons in the bar: lyrics, mini player, Listening Room. */\n.frst-dock-btn {\n  all: unset;\n  box-sizing: border-box;\n  width: 40px;\n  height: 40px;\n  display: inline-grid;\n  place-items: center;\n  border-radius: 999px;\n  color: var(--frst-text2, #bbb);\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease;\n}\n.frst-dock-btn:hover {\n  background: color-mix(in srgb, var(--frst-text, #fff) 10%, transparent);\n  color: var(--frst-text, #fff);\n}\n.frst-dock-btn:focus-visible,\n.frst-chip:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 2px;\n}\n.frst-dock-btn svg {\n  width: 22px;\n  height: 22px;\n}\nhtml:not(.frst-on) .frst-dock-btn,\nhtml:not(.frst-lyrics-on) .frst-lyrics-btn {\n  display: none;\n}\n\n/* The line being sung, floating just above the dock. */\n#frst-caption {\n  all: unset;\n  box-sizing: border-box;\n  position: fixed;\n  left: 50%;\n  bottom: calc(var(--frst-bar-h, 72px) + 22px);\n  z-index: 10;\n  transform: translateX(-50%);\n  width: max-content;\n  max-width: min(680px, calc(100vw - 48px));\n  padding: 10px 22px 11px;\n  border-radius: 23px;\n  /* The pill is narrower than its new line for a moment while it stretches. */\n  overflow: clip;\n  cursor: pointer;\n  font: 700 17px/1.3 var(--frst-voice, -apple-system, sans-serif);\n  letter-spacing: -0.012em;\n  text-align: center;\n  color: var(--frst-text);\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 14px 34px -14px rgba(0, 0, 0, 0.6);\n}\n#frst-caption .frst-live {\n  display: grid;\n  justify-content: center;\n}\n#frst-caption .frst-sung {\n  width: max-content;\n  max-width: min(636px, calc(100vw - 92px));\n  text-wrap: balance;\n}\n#frst-caption:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 2px;\n}\n#frst-caption[hidden],\nhtml:not(.frst-on) #frst-caption,\nhtml.frst-page-open #frst-caption,\nhtml.frst-room-open #frst-caption {\n  display: none;\n}\n\n/* Up next, above the next button. */\n#frst-peek {\n  position: fixed;\n  z-index: 2147482000;\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: 280px;\n  padding: 8px 14px 8px 8px;\n  border-radius: 14px;\n  pointer-events: none;\n  font: 13px/1.3 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text);\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 18px 40px -16px rgba(0, 0, 0, 0.65);\n}\n#frst-peek[hidden],\nhtml:not(.frst-on) #frst-peek {\n  display: none;\n}\n#frst-peek img {\n  flex: none;\n  width: 44px;\n  height: 44px;\n  border-radius: 8px;\n  object-fit: cover;\n  background: var(--frst-raised);\n}\n.frst-peek-text {\n  display: grid;\n  min-width: 0;\n}\n.frst-peek-text > * {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.frst-peek-text small {\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--frst-accent);\n}\n.frst-peek-text span {\n  color: var(--frst-text2);\n}\n\n/* Shown in the bar while a sleep timer, a speed or a repeating section is on; click to cancel. */\n.frst-chip {\n  all: unset;\n  box-sizing: border-box;\n  height: 28px;\n  margin-right: 4px;\n  padding: 0 10px 0 8px;\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  border-radius: 999px;\n  font: 600 12px/1 var(--frst-ui, Roboto, sans-serif);\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n  color: var(--frst-accent, #9db4ff);\n  background: color-mix(in srgb, var(--frst-accent, #9db4ff) 16%, transparent);\n  cursor: pointer;\n  transition: background 160ms ease;\n}\n.frst-chip[hidden] {\n  display: none;\n}\n.frst-chip:hover {\n  background: color-mix(in srgb, var(--frst-accent, #9db4ff) 26%, transparent);\n}\n.frst-chip svg {\n  width: 15px;\n  height: 15px;\n}\n\n/* ---------- Full-screen player page ---------- */\n\nhtml.frst-on ytmusic-player-page {\n  background: transparent !important;\n  /* Clear the floating dock (72px + 10px gap + 10px air). */\n  bottom: 92px !important;\n}\n\n/* The cover: rounded and softly lit by its own colour. No reflection. */\nhtml.frst-on ytmusic-player-page ytmusic-player#player {\n  border-radius: 18px !important;\n  overflow: hidden !important;\n  background: color-mix(in srgb, var(--frst-surface) 70%, transparent) !important;\n  box-shadow:\n    0 0 0 0.5px rgba(255, 255, 255, 0.08),\n    0 30px 80px -36px var(--frst-glow),\n    0 24px 50px -24px rgba(0, 0, 0, 0.7) !important;\n  transition: box-shadow 600ms ease;\n}\nhtml.frst-on ytmusic-player-page #song-image img {\n  border-radius: 18px;\n}\n\n/* YouTube Music's switches (Autoplay in Up next, Settings). Its off track is\n   black at 40%, which vanishes on dark themes and leaves a lone white knob. */\nhtml.frst-on tp-yt-paper-toggle-button {\n  --paper-toggle-button-unchecked-bar-color: color-mix(in srgb, var(--frst-text) 28%, transparent) !important;\n  --paper-toggle-button-unchecked-button-color: #fff !important;\n  --paper-toggle-button-unchecked-ink-color: var(--frst-text2) !important;\n  --paper-toggle-button-checked-bar-color: var(--frst-accent) !important;\n  --paper-toggle-button-checked-button-color: #fff !important;\n  --paper-toggle-button-checked-ink-color: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-toggle-button :is(#toggleBar, .toggle-bar) {\n  opacity: 1 !important;\n  background-color: color-mix(in srgb, var(--frst-text) 28%, transparent) !important;\n  box-shadow: inset 0 0 0 0.5px var(--frst-sep);\n}\nhtml.frst-on tp-yt-paper-toggle-button[checked] :is(#toggleBar, .toggle-bar) {\n  background-color: var(--frst-accent) !important;\n}\nhtml.frst-on tp-yt-paper-toggle-button :is(#toggleButton, .toggle-button) {\n  background-color: #fff !important;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;\n}\n\n/* Song / Video switch: a glass segmented control. */\nhtml.frst-on ytmusic-av-toggle .av-toggle {\n  background: color-mix(in srgb, var(--frst-text) 8%, transparent) !important;\n  box-shadow: var(--frst-edge);\n  border-radius: 10px !important;\n  padding: 2px !important;\n}\nhtml.frst-on ytmusic-av-toggle button {\n  border-radius: 8px !important;\n  font-weight: 600 !important;\n  background: transparent !important;\n  color: var(--frst-text2) !important;\n}\nhtml.frst-on ytmusic-av-toggle button[aria-pressed='true'] {\n  background: color-mix(in srgb, var(--frst-text) 16%, transparent) !important;\n  color: var(--frst-text) !important;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n}\n\n/* Right column: one glass card holding the tabs and their content. */\nhtml.frst-on ytmusic-player-page #side-panel {\n  background: var(--frst-mat) !important;\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  border-radius: 20px !important;\n  box-shadow: var(--frst-edge), 0 24px 60px -30px rgba(0, 0, 0, 0.7) !important;\n  overflow: hidden;\n  padding: 0 8px 8px !important;\n  box-sizing: border-box;\n  margin-bottom: 12px !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tabs {\n  margin: 10px 4px 6px;\n  border-radius: 10px;\n  background: color-mix(in srgb, var(--frst-text) 7%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tabs #selectionBar {\n  display: none !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab {\n  height: calc(100% - 6px) !important;\n  margin: 3px;\n  border-radius: 8px;\n  text-transform: none !important;\n  letter-spacing: 0 !important;\n  font-weight: 600 !important;\n  color: var(--frst-text2) !important;\n  transition: background 200ms ease, color 200ms ease;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab .tab-content {\n  text-transform: none !important;\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab.iron-selected {\n  color: var(--frst-text) !important;\n  background: color-mix(in srgb, var(--frst-text) 14%, transparent);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n}\nhtml.frst-on ytmusic-player-page tp-yt-paper-tab[disabled] {\n  opacity: 0.4;\n}\n\n/* Queue rows, with \"Playing from\" above them on the same left and right edges. */\nhtml.frst-on ytmusic-player-page ytmusic-queue-header-renderer {\n  padding-inline: 8px !important;\n  box-sizing: border-box;\n}\nhtml.frst-on ytmusic-player-queue-item {\n  border-radius: 10px;\n  transition: background 160ms ease;\n}\nhtml.frst-on ytmusic-player-queue-item:hover {\n  background: color-mix(in srgb, var(--frst-text) 7%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-queue-item[selected] {\n  background: color-mix(in srgb, var(--frst-accent) 16%, transparent) !important;\n}\nhtml.frst-on ytmusic-player-queue-item .song-title {\n  font-weight: 600 !important;\n}\nhtml.frst-on ytmusic-player-queue-item .duration {\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text3) !important;\n}\n\n/* Lyrics: readable lines with room to breathe, fading out at the panel edges. */\nhtml.frst-on ytmusic-player-page ytmusic-description-shelf-renderer {\n  padding: 8px 20px 40px !important;\n  box-sizing: border-box;\n}\nhtml.frst-on ytmusic-player-page ytmusic-description-shelf-renderer .description {\n  font-size: 19px !important;\n  line-height: 1.75 !important;\n  font-weight: 600 !important;\n  color: var(--frst-text) !important;\n  letter-spacing: -0.005em;\n  white-space: pre-wrap;\n}\nhtml.frst-on ytmusic-player-page ytmusic-description-shelf-renderer .footer {\n  color: var(--frst-text3) !important;\n  font-size: 12px !important;\n}\nhtml.frst-on ytmusic-player-page #tab-renderer {\n  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);\n  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 28px), transparent);\n}\n\n/* Frost's synced lyrics standing in for YouTube Music's own in the Lyrics tab. */\nhtml.frst-on .frst-lyrics-host {\n  position: relative !important;\n  overflow: hidden !important;\n  min-height: 320px;\n}\nhtml.frst-on .frst-lyrics-host > :not(.frst-lyrics) {\n  display: none !important;\n}\nhtml.frst-on .frst-lyrics-host > .frst-lyrics {\n  position: absolute;\n  inset: 0;\n  --frst-ly-base: 30px;\n  padding-inline: 20px;\n}\n\n/* ---------- Synced lyrics (Lyrics tab and Listening Room) ---------- */\n\n.frst-lyrics {\n  --frst-ly-base: clamp(24px, 2.6vw, 40px);\n  --frst-ly-size: calc(var(--frst-ly-base) * var(--frst-ly-scale, 1));\n  position: relative;\n  box-sizing: border-box;\n  height: 100%;\n  color: var(--frst-text, #fff);\n  font-family: var(--frst-voice, -apple-system, sans-serif);\n}\nhtml.frst-ly-size-small {\n  --frst-ly-scale: 0.78;\n}\nhtml.frst-ly-size-large {\n  --frst-ly-scale: 1.25;\n}\n.frst-ly-scroll {\n  /* Line offsets are measured from here when scrolling the sung line into place. */\n  position: relative;\n  height: 100%;\n  /* Room for the lit background to stick out past the words on both sides. */\n  margin-inline: calc(var(--frst-ly-size) * -0.35);\n  padding-inline: calc(var(--frst-ly-size) * 0.35);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  scrollbar-width: none;\n  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 78%, transparent);\n  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 78%, transparent);\n}\n.frst-ly-scroll::-webkit-scrollbar {\n  display: none;\n}\n.frst-ly-pad {\n  height: 36%;\n}\n.frst-ly-line {\n  all: unset;\n  box-sizing: border-box;\n  display: block;\n  width: calc(100% + 0.7em);\n  margin: 0 -0.35em 0.34em;\n  padding: 0.12em 0.35em;\n  border-radius: 0.3em;\n  font-size: var(--frst-ly-size);\n  font-weight: 780;\n  line-height: 1.2;\n  letter-spacing: -0.024em;\n  overflow-wrap: anywhere;\n  color: inherit;\n  filter: blur(calc(var(--frst-ly-d, 0) * 0.5px));\n  transform: scale(0.955);\n  transform-origin: left center;\n  cursor: pointer;\n  transition: filter 520ms ease, transform 760ms var(--frst-pop, ease), background 160ms ease;\n}\n.frst-ly-line > span {\n  display: block;\n}\n/* The words carry their own brightness, so the ones already sung can be lit while the rest of the line waits. */\n.frst-ly-line > .frst-sung {\n  opacity: 0.34;\n  text-wrap: pretty;\n  transition: opacity 620ms ease;\n}\n.frst-ly-line.is-past > .frst-sung {\n  opacity: 0.22;\n}\n.frst-ly-line.is-active > .frst-sung {\n  opacity: 1;\n  transition: none;\n}\n/* Latin letters and the translation, under the line they belong to. */\n.frst-ly-sub {\n  margin-top: 0.16em;\n  font-size: 0.5em;\n  font-weight: 600;\n  line-height: 1.3;\n  letter-spacing: -0.005em;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.6));\n  opacity: 0.5;\n  transition: opacity 520ms ease;\n}\n.frst-ly-line.is-active .frst-ly-sub {\n  opacity: 1;\n}\n.frst-ly-line.is-active .is-roman {\n  color: var(--frst-text, #fff);\n}\nhtml.frst-type-editorial .frst-ly-line {\n  font-weight: 580;\n  letter-spacing: -0.012em;\n}\n.frst-ly-line.is-active {\n  filter: none;\n  transform: none;\n}\n.frst-ly-line:hover {\n  filter: none;\n  background: color-mix(in srgb, var(--frst-text, #fff) 7%, transparent);\n}\n.frst-ly-line:not(.is-active):hover > .frst-sung {\n  opacity: 0.8;\n}\n.frst-ly-line:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 0;\n}\n.frst-lyrics.is-browsing .frst-ly-line {\n  filter: none;\n}\n.frst-ly-line.is-gap .frst-dots {\n  padding: 0.24em 0.1em;\n}\n.frst-ly-line.is-plain {\n  cursor: text;\n  user-select: text;\n  opacity: 0.92;\n  filter: none;\n  transform: none;\n  font-size: calc(var(--frst-ly-size) * 0.82);\n  font-weight: 600;\n  margin-bottom: 0.15em;\n}\n.frst-ly-line.is-plain:hover {\n  background: none;\n}\n.frst-ly-line.is-plain.is-gap {\n  height: 0.8em;\n}\n.frst-ly-credit {\n  margin: 2em 0 0;\n  font: 500 12px/1.4 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text2, rgba(255, 255, 255, 0.6));\n}\n.frst-ly-note {\n  height: 100%;\n  display: grid;\n  place-content: center;\n  justify-items: center;\n  gap: 14px;\n  text-align: center;\n  font: 600 16px/1.4 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text2, rgba(255, 255, 255, 0.6));\n}\n.frst-ly-note p {\n  margin: 0;\n}\n.frst-ly-retry {\n  all: unset;\n  padding: 7px 16px;\n  border-radius: 999px;\n  cursor: pointer;\n  font-size: 13px;\n  color: var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-text, #fff) 12%, transparent);\n}\n.frst-ly-retry:hover {\n  background: color-mix(in srgb, var(--frst-text, #fff) 18%, transparent);\n}\n.frst-ly-skeleton {\n  height: calc(var(--frst-ly-size) * 0.8);\n  margin: 0 0 calc(var(--frst-ly-size) * 0.55);\n  border-radius: 10px;\n  background: color-mix(in srgb, var(--frst-text, #fff) 9%, transparent);\n}\n.frst-lyrics[data-kind='loading'] .frst-ly-scroll {\n  padding-top: 18%;\n}\n/* Reading and timing options: out of the way until you reach for them. */\n.frst-ly-tools {\n  position: absolute;\n  right: 12px;\n  bottom: 12px;\n  display: flex;\n  gap: 6px;\n  opacity: 0;\n  transition: opacity 200ms ease;\n}\n.frst-lyrics:hover .frst-ly-tools,\n.frst-ly-tools:focus-within {\n  opacity: 1;\n}\n.frst-ly-tool,\n#frst-room .frst-ly-tool {\n  all: unset;\n  box-sizing: border-box;\n  min-width: 32px;\n  height: 32px;\n  padding: 0 9px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  border-radius: 999px;\n  cursor: pointer;\n  font: 650 13px/1 var(--frst-ui, -apple-system, sans-serif);\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text, #fff);\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 8px 20px -10px rgba(0, 0, 0, 0.5);\n}\n.frst-ly-tool svg {\n  width: 17px;\n  height: 17px;\n}\n.frst-ly-tool:hover {\n  background: var(--frst-raised);\n}\n.frst-ly-tool[aria-pressed='true'],\n#frst-room .frst-ly-tool[aria-pressed='true'] {\n  color: var(--frst-on-accent);\n  background: var(--frst-accent);\n}\n.frst-ly-tool:disabled {\n  cursor: default;\n  color: var(--frst-text2);\n}\n.frst-ly-tool:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 2px;\n}\n.frst-ly-nudge {\n  display: inline-flex;\n  border-radius: 999px;\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 8px 20px -10px rgba(0, 0, 0, 0.5);\n}\n.frst-ly-nudge .frst-ly-tool,\n#frst-room .frst-ly-nudge .frst-ly-tool {\n  background: none;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n  box-shadow: none;\n}\n.frst-ly-nudge .frst-ly-tool:not(:disabled):hover {\n  background: color-mix(in srgb, var(--frst-text) 12%, transparent);\n}\n.frst-ly-tool.is-value {\n  min-width: 62px;\n}\n\n/* ---------- Optional tidy-ups ---------- */\n\nhtml.frst-hide-upsell ytmusic-guide-entry-renderer:has(a[href*='music_premium']),\nhtml.frst-hide-upsell ytmusic-guide-entry-renderer:has(a[href*='SPunlimited']),\nhtml.frst-hide-upsell ytmusic-pivot-bar-item-renderer[tab-id='SPunlimited'],\nhtml.frst-hide-upsell ytmusic-mealbar-promo-renderer {\n  display: none !important;\n}\n\n/* ---------- Motion ---------- */\n\n@media (prefers-reduced-motion: no-preference) {\n  html.frst-motion ytmusic-browse-response #contents > ytmusic-section-list-renderer {\n    animation: frst-fade 360ms ease both;\n  }\n  html.frst-motion ytmusic-player-page #side-panel {\n    animation: frst-fade 420ms ease both;\n  }\n  html.frst-motion.frst-covers-flat ytmusic-two-row-item-renderer .image-wrapper {\n    transition: transform 260ms var(--frst-ease), box-shadow 260ms ease;\n  }\n  html.frst-motion.frst-covers-flat ytmusic-two-row-item-renderer:hover .image-wrapper {\n    transform: translateY(-3px);\n    box-shadow: 0 16px 32px -16px var(--frst-glow);\n  }\n}\n@keyframes frst-fade {\n  from {\n    opacity: 0;\n  }\n  to {\n    opacity: 1;\n  }\n}\n\n/* ---------- Listening Room ---------- */\n\n#frst-room {\n  /* What the covers leave for the sung line and the controls. */\n  --frst-deck-h: 148px;\n  --frst-line-h: 92px;\n  --frst-cover: min(calc(100vh - var(--frst-deck-h) - var(--frst-line-h) - 150px), 38vw, 580px);\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  color: var(--frst-text, #fff);\n  font-family: var(--frst-voice, -apple-system, sans-serif);\n  background: var(--frst-bg, #111);\n  overflow: hidden;\n  opacity: 0;\n  /* While it fades out, clicks already belong to the page behind it. */\n  pointer-events: none;\n  transition: opacity 380ms var(--frst-ease, ease);\n  -webkit-font-smoothing: antialiased;\n}\n#frst-room[hidden] {\n  display: none;\n}\n#frst-room.is-open {\n  opacity: 1;\n  pointer-events: auto;\n}\n/* No weight of its own, so each button's own look wins over it. */\n:where(#frst-room) button {\n  font: inherit;\n  color: inherit;\n}\n#frst-room :focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 3px;\n}\n#frst-room:focus,\n#frst-room:focus-visible {\n  outline: none;\n}\n.frst-room-bg {\n  position: absolute;\n  inset: 0;\n  overflow: hidden;\n}\n.frst-room-bg .frst-bd-layer.is-shown {\n  opacity: 0.85;\n}\n.frst-room-shade {\n  position: absolute;\n  inset: 0;\n  background:\n    radial-gradient(70% 60% at 50% 38%, transparent, color-mix(in srgb, var(--frst-bg) 70%, transparent)),\n    linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 20%, transparent), color-mix(in srgb, var(--frst-bg) 75%, transparent));\n}\n.frst-room-top {\n  position: absolute;\n  top: 20px;\n  left: 24px;\n  right: 24px;\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  z-index: 3;\n}\n.frst-key.is-round {\n  width: 36px;\n  height: 36px;\n  background: var(--frst-mat-raised);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge);\n}\n.frst-key.is-round > svg {\n  width: 18px;\n  height: 18px;\n}\n.frst-key.is-round:last-child {\n  margin-left: auto;\n}\n.frst-key.is-round:last-child > svg {\n  width: 22px;\n  height: 22px;\n}\n.frst-room-label {\n  font-weight: 600;\n  font-size: 13px;\n  letter-spacing: 0;\n}\n.frst-stage {\n  position: absolute;\n  top: 64px;\n  left: 0;\n  right: 0;\n  bottom: calc(var(--frst-deck-h) + var(--frst-line-h) + 44px);\n  display: grid;\n  place-items: center;\n  perspective: 1600px;\n  z-index: 2;\n}\n.frst-stage > * {\n  grid-area: 1 / 1;\n}\n.frst-flow {\n  position: relative;\n  width: var(--frst-cover);\n  height: var(--frst-cover);\n  transform-style: preserve-3d;\n  transform: scale(0.94);\n  transition: transform 700ms var(--frst-ease);\n}\n#frst-room.is-open .frst-flow {\n  transform: none;\n}\n#frst-room[data-covers='vinyl'] .frst-flow {\n  margin-right: calc(var(--frst-cover) * 0.32);\n}\n.frst-cover {\n  all: unset;\n  position: absolute;\n  inset: 0;\n  cursor: pointer;\n  transform-style: preserve-3d;\n  transition: transform 700ms var(--frst-ease), filter 700ms ease, opacity 500ms ease;\n  filter: brightness(calc(1 - var(--frst-dim, 0)));\n}\n/* On its way in or out at the end of the row. */\n.frst-cover.is-away {\n  opacity: 0;\n}\n.frst-cover:not(.is-current):hover {\n  filter: brightness(1);\n}\n.frst-sleeve {\n  position: relative;\n  display: block;\n  width: 100%;\n  height: 100%;\n  border-radius: 18px;\n  overflow: hidden;\n  background: var(--frst-raised);\n  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 30px 60px -24px rgba(0, 0, 0, 0.8);\n  -webkit-box-reflect: below 14px linear-gradient(transparent 76%, rgba(255, 255, 255, 0.2));\n  transition: transform 220ms ease-out, box-shadow 600ms ease;\n  z-index: 1;\n}\n.frst-cover.is-current .frst-sleeve {\n  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 50px 110px -30px var(--frst-glow), 0 40px 70px -30px rgba(0, 0, 0, 0.85);\n}\n.frst-sleeve::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  background: radial-gradient(circle at var(--frst-gx, 30%) var(--frst-gy, 0%), rgba(255, 255, 255, 0.24), transparent 55%);\n  mix-blend-mode: soft-light;\n}\n.frst-sleeve img {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.frst-disc {\n  position: absolute;\n  inset: 3%;\n  border-radius: 50%;\n  z-index: 0;\n  transform: translateX(0);\n  transition: transform 1100ms var(--frst-ease) 200ms;\n}\n#frst-room.is-open .frst-disc {\n  transform: translateX(34%);\n}\n.frst-disc-spin {\n  position: absolute;\n  inset: 0;\n  border-radius: 50%;\n  background:\n    radial-gradient(circle, transparent 0 18%, rgba(0, 0, 0, 0) 18.5%),\n    repeating-radial-gradient(circle, #121214 0 1.2px, #1d1d21 1.6px 2.6px),\n    #111;\n  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.05);\n}\n.frst-disc-spin::before {\n  /* Label: the cover art, so the turning shows. */\n  content: '';\n  position: absolute;\n  inset: 32%;\n  border-radius: 50%;\n  background: var(--frst-label, var(--frst-accent)) center / cover;\n  box-shadow: 0 0 0 3px #0c0c0e;\n}\n.frst-disc-spin::after {\n  /* Spindle hole and a fixed sheen. */\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: 50%;\n  background:\n    radial-gradient(circle, #0c0c0e 0 1.6%, transparent 1.8%),\n    conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, 0.08) 12%, transparent 18% 58%, rgba(255, 255, 255, 0.06) 62%, transparent 68%);\n}\n/* The line being sung, between the covers and the controls. */\n.frst-room-line {\n  all: unset;\n  position: absolute;\n  left: 50%;\n  bottom: calc(var(--frst-deck-h) + 40px);\n  z-index: 3;\n  width: min(1040px, calc(100vw - 64px));\n  height: var(--frst-line-h);\n  transform: translateX(-50%);\n  display: grid;\n  align-items: center;\n  justify-items: center;\n  text-align: center;\n  cursor: pointer;\n  font-size: clamp(24px, 2.5vw, 38px);\n  font-weight: 780;\n  line-height: 1.14;\n  letter-spacing: -0.026em;\n}\nhtml.frst-type-editorial .frst-room-line {\n  font-weight: 580;\n  letter-spacing: -0.012em;\n}\n.frst-room-line .frst-sung {\n  text-wrap: balance;\n}\n#frst-room:not(.has-line) .frst-room-line,\n#frst-room.is-lyrics .frst-room-line {\n  pointer-events: none;\n}\n\n.frst-room-dock {\n  position: absolute;\n  left: 50%;\n  bottom: 26px;\n  transform: translate(-50%, 20px);\n  width: min(1060px, calc(100vw - 48px));\n  container-type: inline-size;\n  z-index: 3;\n  opacity: 0;\n  transition: transform 700ms var(--frst-ease) 80ms, opacity 500ms ease 80ms;\n}\n#frst-room.is-open .frst-room-dock {\n  transform: translate(-50%, 0);\n  opacity: 1;\n}\n.frst-deck {\n  position: relative;\n  box-sizing: border-box;\n  min-height: var(--frst-deck-h);\n  padding: 16px 26px 14px 28px;\n  display: grid;\n  grid-template: 'now keys tools' 1fr 'seek seek seek' auto / minmax(0, 1fr) auto minmax(0, 1fr);\n  align-items: center;\n  gap: 8px 30px;\n  border-radius: 36px;\n  /* A breath of the song's colour along the top edge, as glass picks up what's above it. */\n  background: radial-gradient(90% 130% at 50% -70%, color-mix(in srgb, var(--frst-accent) 24%, transparent), transparent 70%), var(--frst-mat);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent), 0 44px 90px -40px rgba(0, 0, 0, 0.85), 0 14px 34px -20px rgba(0, 0, 0, 0.55);\n  transition: background-color 600ms ease, box-shadow 600ms ease;\n}\n.frst-deck-now {\n  grid-area: now;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.frst-deck-words {\n  min-width: 0;\n}\n.frst-deck-title,\n.frst-deck-sub {\n  margin: 0;\n  position: relative;\n  overflow: hidden;\n  white-space: nowrap;\n}\n.frst-deck-title > span,\n.frst-deck-sub > span {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n/* The words on their way out leave no gap behind. */\n.frst-deck-title > [aria-hidden],\n.frst-deck-sub > [aria-hidden] {\n  position: absolute;\n  inset: 0;\n}\n.frst-deck-title {\n  font-family: var(--frst-voice);\n  font-size: 23px;\n  font-weight: 780;\n  letter-spacing: -0.028em;\n  line-height: 1.22;\n}\nhtml.frst-type-editorial .frst-deck-title {\n  font-style: italic;\n  font-weight: 560;\n  letter-spacing: -0.012em;\n}\n.frst-deck-sub {\n  margin-top: 1px;\n  font-size: 14px;\n  font-weight: 500;\n  line-height: 1.35;\n  color: var(--frst-text2);\n}\n.frst-deck-keys {\n  grid-area: keys;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n}\n.frst-deck-tools {\n  grid-area: tools;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 4px;\n}\n.frst-deck > .frst-seek {\n  grid-area: seek;\n}\n/* A and B with the stretch between them: a dot runs it while a section repeats. */\n.frst-key.is-section {\n  width: 66px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 13px;\n  font-weight: 800;\n  line-height: 1;\n}\n.frst-key.is-section b {\n  font-weight: inherit;\n}\n.frst-ab {\n  position: relative;\n  width: 15px;\n  height: 2px;\n  border-radius: 2px;\n  background: color-mix(in srgb, currentColor 45%, transparent);\n}\n.frst-ab i {\n  position: absolute;\n  left: 0;\n  top: -1.5px;\n  width: 5px;\n  height: 5px;\n  border-radius: 50%;\n  background: currentColor;\n}\n.frst-key.is-section.is-waiting b:last-child {\n  opacity: 0.4;\n}\n.frst-key.is-speed {\n  width: 50px;\n  font-size: 14px;\n  font-weight: 750;\n  letter-spacing: -0.02em;\n  font-variant-numeric: tabular-nums;\n}\n.frst-roll {\n  position: relative;\n  display: block;\n}\n.frst-roll > span {\n  display: block;\n}\n.frst-roll > [aria-hidden] {\n  position: absolute;\n  inset: 0;\n}\n@media (prefers-reduced-motion: no-preference) {\n  /* A title longer than its place glides along to its end, waits, and comes back. */\n  .frst-deck-title.is-long {\n    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);\n    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);\n  }\n  .frst-deck-title.is-long > span:last-child {\n    width: max-content;\n    overflow: visible;\n    padding-right: 26px;\n    animation: frst-glide var(--glide, 8s) ease-in-out 2.5s infinite alternate;\n  }\n  .frst-key.is-section[aria-pressed='true']:not(.is-waiting) .frst-ab i {\n    animation: frst-run 1.5s cubic-bezier(0.5, 0, 0.5, 1) infinite;\n  }\n  .frst-key.is-section.is-waiting .frst-ab i,\n  .frst-key.is-section.is-waiting b:last-child {\n    animation: frst-wait 900ms ease-in-out infinite alternate;\n  }\n}\n@keyframes frst-glide {\n  0%,\n  18% {\n    transform: none;\n  }\n  82%,\n  100% {\n    transform: translateX(calc(var(--over, 0px) - 26px));\n  }\n}\n@keyframes frst-run {\n  0% {\n    transform: none;\n    opacity: 0;\n  }\n  15%,\n  85% {\n    opacity: 1;\n  }\n  100% {\n    transform: translateX(10px);\n    opacity: 0;\n  }\n}\n@keyframes frst-wait {\n  from {\n    opacity: 0.25;\n  }\n  to {\n    opacity: 1;\n  }\n}\n/* Less room, with the list open or a small window: the words get a row to themselves. */\n@container (max-width: 820px) {\n  .frst-deck {\n    grid-template: 'now now' auto 'seek seek' auto 'keys tools' auto / auto minmax(0, 1fr);\n    gap: 6px 16px;\n    padding: 14px 20px 12px 22px;\n  }\n}\n@container (max-width: 520px) {\n  .frst-deck {\n    grid-template: 'now' auto 'seek' auto 'keys' auto 'tools' auto / minmax(0, 1fr);\n  }\n  .frst-deck-keys,\n  .frst-deck-tools {\n    justify-content: center;\n  }\n}\n\n/* Visualizer: bars rising from the floor, behind the cover. */\n.frst-viz {\n  position: absolute;\n  left: 0;\n  right: 0;\n  bottom: calc(var(--frst-deck-h) + 34px);\n  width: 100%;\n  height: 34vh;\n  z-index: 1;\n  opacity: 0.55;\n  pointer-events: none;\n  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);\n  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);\n}\n.frst-viz[hidden] {\n  display: none;\n}\n\n/* Lyrics mode: the cover on the left, the words on the right. */\n#frst-room .frst-stage > .frst-lyrics {\n  display: none;\n}\n#frst-room.is-lyrics {\n  --frst-line-h: 0px;\n  --frst-cover: min(calc(100vh - 340px), 32vw, 540px);\n}\n#frst-room.is-lyrics .frst-stage {\n  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);\n  column-gap: clamp(24px, 4vw, 72px);\n  grid-template-rows: minmax(0, 1fr);\n  padding: 0 clamp(24px, 6vw, 110px);\n  place-items: center stretch;\n}\n#frst-room.is-lyrics .frst-stage > .frst-flow {\n  grid-area: 1 / 1;\n  justify-self: end;\n  margin-right: 0;\n}\n#frst-room.is-lyrics .frst-stage > .frst-lyrics {\n  --frst-ly-base: clamp(32px, 3.5vw, 58px);\n  display: block;\n  grid-area: 1 / 2;\n  align-self: stretch;\n  max-width: 820px;\n}\n\n@media (prefers-reduced-motion: no-preference) {\n  .frst-lyrics[data-kind='loading'] .frst-ly-skeleton {\n    animation: frst-pulse 1.4s ease-in-out infinite alternate;\n  }\n  #frst-room.is-playing .frst-disc-spin {\n    animation: frst-spin 1.8s linear infinite;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  #frst-room,\n  #frst-room * {\n    transition: none !important;\n  }\n}\n@media (prefers-reduced-motion: no-preference) {\n  #frst-peek:not([hidden]) {\n    animation: frst-fade 160ms ease both;\n  }\n}\n@keyframes frst-pulse {\n  from {\n    opacity: 0.35;\n  }\n  to {\n    opacity: 1;\n  }\n}\n@keyframes frst-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n@keyframes frst-drift {\n  from {\n    transform: scale(1) translate(0, 0);\n  }\n  to {\n    transform: scale(1.12) translate(-3%, 2%);\n  }\n}\n@media (max-width: 760px) {\n  /* Too narrow for side by side: the words take the stage. */\n  #frst-room.is-lyrics .frst-stage {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  #frst-room.is-lyrics .frst-stage > .frst-flow {\n    display: none;\n  }\n  #frst-room.is-lyrics .frst-stage > .frst-lyrics {\n    grid-area: 1 / 1;\n  }\n}\n\n/* ---------- Listening Room: up next, and the quiet after you stop moving ---------- */\n\n.frst-room-queue {\n  position: absolute;\n  top: 74px;\n  right: 24px;\n  bottom: 28px;\n  width: min(340px, calc(100vw - 48px));\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  border-radius: 24px;\n  overflow: hidden;\n  background: var(--frst-mat);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 30px 80px -30px rgba(0, 0, 0, 0.8);\n  z-index: 4;\n  opacity: 0;\n  visibility: hidden;\n  transform: translateX(24px);\n  transition: opacity 260ms ease, transform 420ms var(--frst-ease), visibility 0s 420ms;\n}\n#frst-room.is-queue .frst-room-queue {\n  opacity: 1;\n  visibility: visible;\n  transform: none;\n  transition: opacity 260ms ease, transform 420ms var(--frst-ease);\n}\n.frst-room-queue header {\n  display: flex;\n  align-items: baseline;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 18px 20px 10px;\n  font-size: 12px;\n  color: var(--frst-text2);\n}\n.frst-room-queue h3 {\n  margin: 0;\n  font: 700 17px/1.2 var(--frst-display);\n  letter-spacing: -0.01em;\n  color: var(--frst-text);\n}\n.frst-room-rows {\n  overflow-y: auto;\n  padding: 0 8px 12px;\n  scrollbar-width: thin;\n  scrollbar-color: color-mix(in srgb, var(--frst-text) 22%, transparent) transparent;\n}\n#frst-room .frst-room-rows button {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  display: grid;\n  grid-template-columns: 44px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 12px;\n  padding: 7px 12px 7px 8px;\n  border-radius: 12px;\n  cursor: pointer;\n  font: 14px/1.3 var(--frst-ui);\n}\n#frst-room .frst-room-rows button:hover {\n  background: color-mix(in srgb, var(--frst-text) 9%, transparent);\n}\n#frst-room .frst-room-rows button:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: -2px;\n}\n.frst-room-rows img {\n  width: 44px;\n  height: 44px;\n  border-radius: 8px;\n  object-fit: cover;\n  background: var(--frst-raised);\n}\n.frst-room-rows .frst-time {\n  min-width: 0;\n}\n.frst-room-line {\n  transition: left 520ms var(--frst-ease), width 520ms var(--frst-ease);\n}\n/* Wide enough for both: the row of covers moves over instead of sitting under the list. */\n@media (min-width: 1100px) {\n  .frst-stage,\n  .frst-room-dock {\n    transition: right 520ms var(--frst-ease), left 520ms var(--frst-ease), transform 700ms var(--frst-ease) 80ms, opacity 500ms ease 80ms;\n  }\n  #frst-room.is-queue .frst-stage {\n    right: 372px;\n  }\n  #frst-room.is-queue :is(.frst-room-dock, .frst-room-line) {\n    left: calc(50% - 186px);\n    width: min(1060px, calc(100vw - 420px));\n  }\n}\n\n#frst-room.is-idle {\n  cursor: none;\n}\n.frst-room-top,\n.frst-deck-keys,\n.frst-deck-tools,\n.frst-deck .is-like,\n.frst-deck .frst-seek {\n  transition: opacity 600ms ease;\n}\n#frst-room.is-idle :is(.frst-room-top, .frst-deck-keys, .frst-deck-tools, .is-like, .frst-ly-tools) {\n  opacity: 0;\n}\n#frst-room.is-idle .frst-seek {\n  opacity: 0.6;\n}\n/* Only the name of the song and its line are left, as if on the glass of the screen itself. */\n#frst-room.is-idle .frst-deck {\n  background: transparent;\n  box-shadow: none;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}\n#frst-room.is-idle:not(.is-lyrics) .frst-flow {\n  transform: translateY(14px) scale(1.05);\n}\n\n/* ---------- A repeating section, drawn on the dock's progress line ---------- */\n\n.frst-loop-marks {\n  position: absolute;\n  /* The same line YouTube Music's slider draws, once Frost has moved it. */\n  left: 18px;\n  right: 18px;\n  top: 6px;\n  height: 3px;\n  pointer-events: none;\n}\n.frst-loop-marks[hidden],\nhtml:not(.frst-on) .frst-loop-marks {\n  display: none;\n}\n.frst-loop-marks i {\n  position: absolute;\n  top: -3px;\n  height: 9px;\n  left: calc(var(--from) * 100%);\n  width: calc((var(--to) - var(--from)) * 100%);\n  min-width: 2px;\n  box-sizing: border-box;\n  border-radius: 3px;\n  border-inline: 2px solid var(--frst-text);\n  background: color-mix(in srgb, var(--frst-text) 28%, transparent);\n}\n.frst-loop-marks.is-open i {\n  border-right: 0;\n  border-radius: 1px;\n}\n\n/* ---------- HUD: what a key press just did ---------- */\n\n#frst-hud {\n  position: fixed;\n  top: 84px;\n  left: 50%;\n  z-index: 2147483600;\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: calc(100vw - 48px);\n  min-height: 44px;\n  box-sizing: border-box;\n  padding: 8px 18px 8px 14px;\n  border-radius: 999px;\n  font: 600 14px/1.3 var(--frst-ui, -apple-system, sans-serif);\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text, #fff);\n  background: var(--frst-mat-raised, #2a2d38);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 20px 50px -18px rgba(0, 0, 0, 0.7);\n}\n#frst-hud[hidden] {\n  display: none;\n}\n#frst-hud svg {\n  flex: none;\n  width: 20px;\n  height: 20px;\n  color: var(--frst-accent, #9db4ff);\n}\n.frst-hud-meter {\n  width: 96px;\n  height: 5px;\n  border-radius: 5px;\n  overflow: hidden;\n  background: color-mix(in srgb, var(--frst-text) 18%, transparent);\n}\n.frst-hud-meter i {\n  display: block;\n  height: 100%;\n  border-radius: inherit;\n  background: var(--frst-text);\n  transform-origin: left;\n  transform: scaleX(var(--level, 0));\n}\n#frst-hud button {\n  all: unset;\n  flex: none;\n  padding: 6px 14px;\n  margin-right: -8px;\n  border-radius: 999px;\n  cursor: pointer;\n  font-size: 13px;\n  color: var(--frst-on-accent, #0b0d14);\n  background: var(--frst-accent, #9db4ff);\n}\n#frst-hud button:focus-visible {\n  outline: 2px solid var(--frst-text, #fff);\n  outline-offset: 2px;\n}\n\n/* ---------- Command bar ---------- */\n\n#frst-cmd {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483500;\n  display: grid;\n  justify-items: center;\n  align-items: start;\n  padding: min(18vh, 180px) 20px 20px;\n  background: color-mix(in srgb, var(--frst-bg) 30%, transparent);\n}\n#frst-cmd[hidden] {\n  display: none;\n}\n.frst-cmd-sheet {\n  width: min(620px, 100%);\n  max-height: 100%;\n  display: flex;\n  flex-direction: column;\n  border-radius: 22px;\n  overflow: hidden;\n  font: 15px/1.35 var(--frst-ui, -apple-system, sans-serif);\n  color: var(--frst-text);\n  background: color-mix(in srgb, var(--frst-raised) 86%, transparent);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 40px 100px -24px rgba(0, 0, 0, 0.75), 0 8px 24px -8px rgba(0, 0, 0, 0.4);\n}\n.frst-cmd-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  padding: 20px 24px;\n  font: 400 21px/1.2 var(--frst-display, -apple-system, sans-serif);\n  letter-spacing: -0.01em;\n  color: var(--frst-text);\n  caret-color: var(--frst-accent);\n}\n.frst-cmd-input::placeholder {\n  color: var(--frst-text3);\n}\n.frst-cmd-list {\n  overflow-y: auto;\n  padding: 6px 8px 8px;\n  border-top: 0.5px solid var(--frst-sep);\n  scrollbar-width: none;\n}\n.frst-cmd-section {\n  padding: 10px 14px 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--frst-text2);\n}\n.frst-cmd-row {\n  display: grid;\n  grid-template-columns: 32px auto minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 12px;\n  min-height: 46px;\n  box-sizing: border-box;\n  padding: 6px 12px 6px 8px;\n  border-radius: 12px;\n  cursor: pointer;\n}\n.frst-cmd-row[aria-selected='true'] {\n  background: color-mix(in srgb, var(--frst-accent) 24%, transparent);\n}\n.frst-cmd-face {\n  width: 32px;\n  height: 32px;\n  display: grid;\n  place-items: center;\n  border-radius: 8px;\n  overflow: hidden;\n  color: var(--frst-text2);\n  background: color-mix(in srgb, var(--frst-text) 8%, transparent);\n}\n.frst-cmd-row[aria-selected='true'] .frst-cmd-face {\n  color: var(--frst-text);\n}\n.frst-cmd-face svg {\n  width: 18px;\n  height: 18px;\n}\n.frst-cmd-face img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n.frst-cmd-title,\n.frst-cmd-detail {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.frst-cmd-title {\n  max-width: 360px;\n  font-weight: 550;\n}\n.frst-cmd-detail {\n  font-size: 13px;\n  color: var(--frst-text2);\n}\n.frst-cmd-row kbd {\n  grid-column: 4;\n  font: 500 12px/1 var(--frst-ui);\n  padding: 4px 7px;\n  border-radius: 6px;\n  color: var(--frst-text2);\n  background: color-mix(in srgb, var(--frst-text) 9%, transparent);\n}\n@media (prefers-reduced-motion: no-preference) {\n  #frst-hud:not([hidden]) {\n    animation: frst-drop 240ms var(--frst-ease, ease) both;\n  }\n  /* The colour fades rather than the whole layer: glass inside a fading layer can't see the page to blur it. */\n  #frst-cmd:not([hidden]) {\n    animation: frst-scrim 140ms ease;\n  }\n  #frst-cmd:not([hidden]) .frst-cmd-sheet {\n    animation: frst-sheet 260ms var(--frst-ease, ease) both;\n  }\n}\n@keyframes frst-scrim {\n  from {\n    background-color: transparent;\n  }\n}\n@keyframes frst-drop {\n  from {\n    opacity: 0;\n    transform: translate(-50%, -10px);\n  }\n  to {\n    opacity: 1;\n    transform: translate(-50%, 0);\n  }\n}\n@keyframes frst-sheet {\n  from {\n    opacity: 0;\n    transform: translateY(-8px) scale(0.98);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n\n/* ---------- Shortcut sheet ---------- */\n\n#frst-keys {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483500;\n  display: grid;\n  place-items: center;\n  padding: 24px;\n  color: var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-bg, #111) 40%, transparent);\n}\n#frst-keys[hidden] {\n  display: none;\n}\n.frst-keys-sheet {\n  box-sizing: border-box;\n  width: min(980px, 100%);\n  max-height: 100%;\n  overflow-y: auto;\n  padding: 24px 30px 30px;\n  border-radius: 28px;\n  font: 500 14px/1.35 var(--frst-voice, -apple-system, sans-serif);\n  background: color-mix(in srgb, var(--frst-raised, #262a36) 88%, transparent);\n  -webkit-backdrop-filter: var(--frst-filter);\n  backdrop-filter: var(--frst-filter);\n  box-shadow: var(--frst-edge), 0 40px 100px -24px rgba(0, 0, 0, 0.75), 0 8px 24px -8px rgba(0, 0, 0, 0.4);\n}\n.frst-keys-sheet header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  margin-bottom: 14px;\n}\n.frst-keys-sheet :is(h2, h3, dl, dd) {\n  margin: 0;\n}\n.frst-keys-sheet h2 {\n  font-size: 23px;\n  font-weight: 780;\n  letter-spacing: -0.026em;\n}\n.frst-keys-sheet h3 {\n  padding-bottom: 6px;\n  font-size: 13px;\n  font-weight: 650;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-keys-groups {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));\n  gap: 24px 34px;\n}\n.frst-keys-groups > div > section + section {\n  margin-top: 22px;\n}\n.frst-keys-sheet dl > div {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n  min-height: 38px;\n  border-top: 0.5px solid var(--frst-sep);\n}\n.frst-keys-sheet dd {\n  flex: none;\n  display: flex;\n  gap: 10px;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-caps {\n  display: inline-flex;\n  gap: 3px;\n}\n.frst-caps kbd {\n  box-sizing: border-box;\n  min-width: 25px;\n  height: 25px;\n  padding: 0 7px;\n  display: inline-grid;\n  place-items: center;\n  border-radius: 7px;\n  font: 600 12.5px/1 var(--frst-voice, -apple-system, sans-serif);\n  color: var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-text, #fff) 11%, transparent);\n  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--frst-text, #fff) 12%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--frst-text, #fff) 14%, transparent);\n}\n.frst-keys-close,\n.frst-keys-edit {\n  all: unset;\n  cursor: pointer;\n  border-radius: 999px;\n}\n.frst-keys-close {\n  width: 32px;\n  height: 32px;\n  display: grid;\n  place-items: center;\n}\n.frst-keys-close:hover {\n  background: color-mix(in srgb, var(--frst-text, #fff) 10%, transparent);\n}\n.frst-keys-close svg {\n  width: 18px;\n  height: 18px;\n  fill: currentColor;\n}\n.frst-keys-edit {\n  margin-top: 10px;\n  font-weight: 650;\n  color: var(--frst-accent, #9db4ff);\n}\n.frst-keys-edit:hover {\n  text-decoration: underline;\n}\n.frst-keys-close:focus-visible,\n.frst-keys-edit:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 2px;\n}\n@media (prefers-reduced-motion: no-preference) {\n  #frst-keys:not([hidden]) {\n    animation: frst-scrim 140ms ease;\n  }\n  #frst-keys:not([hidden]) .frst-keys-sheet {\n    animation: frst-sheet 260ms var(--frst-ease, ease) both;\n  }\n}\n\n/* ---------- What the system asks for ---------- */\n\n/* macOS \"Reduce transparency\": solid surfaces, whatever the Glass setting. */\n@media (prefers-reduced-transparency: reduce) {\n  html.frst-on.frst-on {\n    --frst-mat: var(--frst-surface);\n    --frst-mat-side: var(--frst-bg);\n    --frst-mat-raised: var(--frst-raised);\n    --frst-dock: var(--frst-surface);\n    --frst-bar-fill: var(--frst-bg);\n    --frst-filter: none;\n  }\n  html.frst-on ytmusic-player-bar {\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;\n  }\n  .frst-cmd-sheet,\n  .frst-keys-sheet {\n    background: var(--frst-raised);\n  }\n}\n/* macOS \"Increase contrast\": quiet text speaks up, and edges are drawn. */\n@media (prefers-contrast: more) {\n  html.frst-on {\n    --frst-text2: var(--frst-text) !important;\n    --frst-text3: var(--frst-text) !important;\n    --frst-sep: color-mix(in srgb, var(--frst-text) 45%, transparent) !important;\n  }\n  .frst-ly-line {\n    filter: none;\n  }\n  .frst-ly-line:not(.is-active) > .frst-sung {\n    opacity: 0.75;\n  }\n}\n"; document.head.append(st);
 const defs = {"background/index.ts":(exports,__r)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const art_ts_1 = __r("shared/art.ts");
@@ -65,6 +88,7 @@ async function seedsFor(url) {
 const LRCLIB = 'https://lrclib.net/api/search';
 const CLIENT = `Frost for YouTube Music v${chrome.runtime.getManifest().version}`;
 let onDisk = null;
+chrome.runtime.onInstalled.addListener(() => void chrome.storage.local.remove(lyrics_cache_ts_1.OLD_LYRICS_KEY));
 const lyricsCache = () => (onDisk ??= chrome.storage.local
     .get(lyrics_cache_ts_1.LYRICS_KEY)
     .then((got) => (0, lyrics_cache_ts_1.parseCache)(got[lyrics_cache_ts_1.LYRICS_KEY]))
@@ -181,6 +205,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
             void chrome.tabs.create({ url: chrome.runtime.getURL('replay.html') });
         return;
     }
+    if (msg?.type === player_ts_1.MSG.editKeys) {
+        if (fromOurPage(sender))
+            void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+        return;
+    }
+    if (msg?.type === player_ts_1.MSG.keys) {
+        globalShortcuts()
+            .then((keys) => reply({ keys }))
+            .catch(() => reply({ keys: [] }));
+        return true;
+    }
     if (msg?.type === player_ts_1.MSG.seeds) {
         if (!fromOurPage(sender) || typeof msg.url !== 'string' || !art_ts_1.ART_HOSTS.test(msg.url)) {
             reply({ seeds: null });
@@ -209,6 +244,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return true;
     }
 });
+async function globalShortcuts() {
+    const order = Object.keys(player_ts_1.COMMANDS);
+    const all = await chrome.commands.getAll();
+    return all
+        .filter((c) => c.name && c.description)
+        .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
+        .map((c) => ({ does: c.description, keys: c.shortcut ?? '' }));
+}
 chrome.commands.onCommand.addListener((name) => {
     const control = player_ts_1.COMMANDS[name];
     if (!control)
@@ -406,23 +449,26 @@ function pickSeeds(data) {
 },
 "shared/lyrics.ts":(exports,__r)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.nudged = exports.songKey = exports.NUDGE_STEP = exports.NUDGES_KEY = exports.DURATION_TOLERANCE = void 0;
+exports.nudged = exports.songKey = exports.NUDGE_STEP = exports.NUDGES_KEY = exports.lineEnd = exports.DURATION_TOLERANCE = void 0;
 exports.parseLrc = parseLrc;
 exports.lineAt = lineAt;
-exports.withIntro = withIntro;
-exports.lineLength = lineLength;
+exports.withBreaks = withBreaks;
 exports.parseNudges = parseNudges;
 exports.withNudge = withNudge;
 exports.cleanTitle = cleanTitle;
 exports.sameArtist = sameArtist;
 exports.primaryArtist = primaryArtist;
 exports.parseRecords = parseRecords;
+exports.sameTiming = sameTiming;
 exports.pickLyrics = pickLyrics;
 exports.parseQuery = parseQuery;
 exports.parseLyrics = parseLyrics;
 exports.totalFromTimeInfo = totalFromTimeInfo;
+const lyricsfile_ts_1 = __r("shared/lyricsfile.ts");
 exports.DURATION_TOLERANCE = 3;
 const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+const WORD_STAMP = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/;
+const seconds = (min, sec, frac) => Number(min) * 60 + Number(sec) + (frac ? Number(`0.${frac}`) : 0);
 function parseLrc(lrc) {
     const offsetTag = /^\[offset:\s*([+-]?\d+)\s*\]/im.exec(lrc);
     const shift = offsetTag ? Number(offsetTag[1]) / 1000 : 0;
@@ -431,18 +477,41 @@ function parseLrc(lrc) {
         const stamps = [...raw.matchAll(STAMP)];
         if (!stamps.length)
             continue;
-        const text = raw
-            .replace(STAMP, '')
-            .replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-        for (const m of stamps) {
-            const time = Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(`0.${m[3]}`) : 0) - shift;
-            out.push({ time: Math.max(0, time), text });
+        const body = raw.replace(STAMP, '');
+        const times = stamps.map((m) => Math.max(0, seconds(m[1], m[2], m[3]) - shift));
+        const { text, words, end } = parseWords(body, times[0], shift);
+        for (const time of times) {
+            if (words && stamps.length === 1)
+                out.push({ time, text, ...(end === undefined ? {} : { end }), words });
+            else
+                out.push({ time, text });
         }
     }
     out.sort((a, b) => a.time - b.time);
     return out.filter((l, i) => l.text || (i > 0 && out[i - 1].text));
+}
+function parseWords(body, start, shift) {
+    const tidy = (s) => s.replace(/\s+/g, ' ');
+    const pieces = body.split(WORD_STAMP);
+    const text = tidy(pieces.filter((_, i) => i % 4 === 0).join('')).trim();
+    if (pieces.length === 1 || !text)
+        return { text };
+    const words = [];
+    let at = start;
+    let end;
+    for (let i = 0; i < pieces.length; i += 4) {
+        if (i)
+            at = Math.max(0, seconds(pieces[i - 3], pieces[i - 2], pieces[i - 1]) - shift);
+        const said = tidy(pieces[i]);
+        const last = words.at(-1);
+        if (last && last.end === undefined)
+            last.end = at;
+        if (said.trim())
+            words.push({ text: words.length ? said : said.trimStart(), start: at });
+        else if (i === pieces.length - 1 && i)
+            end = at;
+    }
+    return { text, words, end };
 }
 function lineAt(lines, t) {
     let lo = 0;
@@ -460,12 +529,19 @@ function lineAt(lines, t) {
     return found;
 }
 const INTRO = 4;
-function withIntro(lines) {
-    return lines.length && lines[0].time > INTRO ? [{ time: 0, text: '' }, ...lines] : [...lines];
-}
-function lineLength(lines, i) {
-    const [now, next] = [lines[i], lines[i + 1]];
-    return now && next ? next.time - now.time : null;
+const REST = 5;
+const lineEnd = (l) => l.words?.at(-1)?.end ?? l.end ?? null;
+exports.lineEnd = lineEnd;
+function withBreaks(lines) {
+    const out = lines.length && lines[0].time > INTRO ? [{ time: 0, text: '' }] : [];
+    lines.forEach((l, i) => {
+        out.push(l);
+        const end = (0, exports.lineEnd)(l);
+        const next = lines[i + 1];
+        if (end !== null && l.text && next?.text && next.time - end > REST)
+            out.push({ time: end + 0.4, text: '' });
+    });
+    return out;
 }
 exports.NUDGES_KEY = 'frost:nudges';
 exports.NUDGE_STEP = 0.25;
@@ -506,7 +582,7 @@ function primaryArtist(artist) {
     return artist.split(/\s*(?:,|&|\bx\b|\band\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)[0].trim() || artist.trim();
 }
 const str = (v) => (typeof v === 'string' ? v : '');
-const lyricText = (v) => (typeof v === 'string' && v.trim() ? v.slice(0, 100_000) : null);
+const lyricText = (v, max = 100_000) => (typeof v === 'string' && v.trim() ? v.slice(0, max) : null);
 function parseRecords(json) {
     if (!Array.isArray(json))
         return [];
@@ -522,20 +598,67 @@ function parseRecords(json) {
             instrumental: o.instrumental === true,
             plainLyrics: lyricText(o.plainLyrics),
             syncedLyrics: lyricText(o.syncedLyrics),
+            lyricsfile: typeof o.lyricsfile === 'string' && o.lyricsfile.length < 600_000 ? lyricText(o.lyricsfile, 600_000) : null,
         });
     }
     return out;
+}
+function pickLines(versions) {
+    let best = null;
+    for (const v of versions) {
+        const byWord = v.file ? soundWords((0, lyricsfile_ts_1.parseLyricsfile)(v.file) ?? []) : [];
+        const lrc = v.lrc ? soundWords(parseLrc(v.lrc)) : [];
+        const lines = [byWord, lrc].find((ls) => ls.some((l) => l.words)) ?? [lrc, byWord].find((ls) => ls.some((l) => l.text));
+        if (!lines)
+            continue;
+        const timed = lines.some((l) => l.words);
+        if (timed && (!best || v.gap <= best.gap + 0.5 || sameTiming(best.lines, lines)))
+            return lines;
+        best ??= { gap: v.gap, lines };
+    }
+    return best?.lines ?? null;
+}
+function soundWords(lines) {
+    return lines.map((l, i) => {
+        if (!l.words)
+            return l;
+        const until = lines.slice(i + 1).find((n) => n.time > l.time)?.time ?? Infinity;
+        let last = l.time - 0.5;
+        const sound = l.words.every((w) => {
+            const ok = w.start >= last && w.start < until + 2 && (w.end === undefined || w.end >= w.start);
+            last = w.start;
+            return ok;
+        });
+        if (sound && l.words.length)
+            return l;
+        const { words: _, ...rest } = l;
+        return rest;
+    });
+}
+const bare = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function sameTiming(a, b) {
+    const off = [];
+    let from = 0;
+    for (const l of a) {
+        const text = bare(l.text);
+        if (!text)
+            continue;
+        const at = b.findIndex((o, i) => i >= from && bare(o.text) === text);
+        if (at < 0)
+            continue;
+        off.push(Math.abs(b[at].time - l.time));
+        from = at + 1;
+    }
+    off.sort((x, y) => x - y);
+    return off.length >= 3 && off[off.length >> 1] <= 0.6;
 }
 function pickLyrics(records, duration, artist) {
     const fits = (r) => !duration || !r.duration || Math.abs(r.duration - duration) <= exports.DURATION_TOLERANCE;
     const gap = (r) => (duration && r.duration ? Math.abs(r.duration - duration) : 0);
     const near = records.filter(fits).sort((a, b) => gap(a) - gap(b));
-    const synced = near.find((r) => r.syncedLyrics);
-    if (synced) {
-        const lines = parseLrc(synced.syncedLyrics);
-        if (lines.some((l) => l.text))
-            return { kind: 'synced', lines };
-    }
+    const lines = pickLines(near.map((r) => ({ gap: gap(r), lrc: r.syncedLyrics, file: r.lyricsfile })));
+    if (lines)
+        return { kind: 'synced', lines };
     const lead = primaryArtist(artist);
     const plain = near.find((r) => r.plainLyrics) ?? records.find((r) => r.plainLyrics && sameArtist(primaryArtist(r.artistName), lead));
     if (plain)
@@ -555,6 +678,10 @@ function parseQuery(v) {
     const d = typeof o.duration === 'number' && Number.isFinite(o.duration) && o.duration > 0 && o.duration < 36_000 ? o.duration : 0;
     return { title, artist, album: str(o.album).trim().slice(0, 300), duration: d };
 }
+const isWord = (w) => {
+    const o = w;
+    return !!o && typeof o === 'object' && typeof o.text === 'string' && typeof o.start === 'number' && (o.end === undefined || typeof o.end === 'number');
+};
 function parseLyrics(v) {
     if (!v || typeof v !== 'object')
         return { kind: 'error' };
@@ -567,7 +694,12 @@ function parseLyrics(v) {
                 kind: 'synced',
                 lines: o.lines
                     .filter((l) => !!l && typeof l === 'object' && typeof l.time === 'number' && typeof l.text === 'string')
-                    .map((l) => ({ time: l.time, text: l.text })),
+                    .map((l) => ({
+                    time: l.time,
+                    text: l.text,
+                    ...(typeof l.end === 'number' ? { end: l.end } : {}),
+                    ...(Array.isArray(l.words) && l.words.length && l.words.every(isWord) ? { words: l.words.map(({ text, start, end }) => ({ text, start, ...(end === undefined ? {} : { end }) })) } : {}),
+                })),
             };
         case 'plain':
             return typeof o.text === 'string' ? { kind: 'plain', text: o.text } : { kind: 'error' };
@@ -586,14 +718,106 @@ function totalFromTimeInfo(text) {
 }
 
 },
+"shared/lyricsfile.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseLyricsfile = parseLyricsfile;
+function parseLyricsfile(yaml) {
+    const rows = yaml.split(/\r?\n/);
+    if (!rows.some((r) => /^version:\s*(['"]?)1\.0\1\s*$/.test(r)))
+        return null;
+    const from = rows.findIndex((r) => /^lines:\s*$/.test(r));
+    if (from < 0)
+        return null;
+    const lines = [];
+    let line = null;
+    let word = null;
+    let lineDash = -1;
+    let wordDash = -1;
+    for (const row of rows.slice(from + 1)) {
+        if (!row.trim())
+            continue;
+        const m = /^( *)(- +)?([a-z_]+):(?: (.*))?$/.exec(row);
+        if (!m)
+            return null;
+        const [, pad, dash, key, raw = ''] = m;
+        const indent = pad.length;
+        if (!dash && indent === 0)
+            break;
+        if (dash) {
+            if (lineDash < 0)
+                lineDash = indent;
+            if (indent === lineDash) {
+                line = {};
+                word = null;
+                lines.push(line);
+            }
+            else {
+                if (!line || indent < lineDash)
+                    return null;
+                wordDash = indent;
+                word = {};
+                (line.words ??= []).push(word);
+            }
+        }
+        else if (indent <= wordDash)
+            word = null;
+        if (!line)
+            return null;
+        const into = word ?? line;
+        if (key === 'text') {
+            const text = scalar(raw);
+            if (text === null)
+                return null;
+            into.text = text;
+        }
+        else if (key === 'start_ms' || key === 'end_ms') {
+            if (raw === 'null' || raw === '~' || raw === '')
+                continue;
+            if (!/^\d+$/.test(raw))
+                return null;
+            if (key === 'end_ms')
+                into.end = Number(raw) / 1000;
+            else if (word)
+                word.start = Number(raw) / 1000;
+            else
+                line.time = Number(raw) / 1000;
+        }
+    }
+    const whole = lines.filter((l) => Number.isFinite(l.time) && typeof l.text === 'string');
+    if (!whole.length)
+        return null;
+    for (const l of whole) {
+        l.text = l.text.replace(/\s+/g, ' ').trim();
+        if (l.words && !l.words.every((w) => typeof w.text === 'string' && Number.isFinite(w.start)))
+            delete l.words;
+    }
+    return whole.sort((a, b) => a.time - b.time);
+}
+function scalar(raw) {
+    const s = raw.trimEnd();
+    if (s.startsWith("'"))
+        return s.length > 1 && s.endsWith("'") ? s.slice(1, -1).replaceAll("''", "'") : null;
+    if (s.startsWith('"')) {
+        try {
+            return JSON.parse(s);
+        }
+        catch {
+            return null;
+        }
+    }
+    return /^[|>&*!]/.test(s) ? null : s;
+}
+
+},
 "shared/lyrics-cache.ts":(exports,__r)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LYRICS_KEY = void 0;
+exports.OLD_LYRICS_KEY = exports.LYRICS_KEY = void 0;
 exports.parseCache = parseCache;
 exports.fromCache = fromCache;
 exports.withLyrics = withLyrics;
 const lyrics_ts_1 = __r("shared/lyrics.ts");
-exports.LYRICS_KEY = 'frost:lyrics';
+exports.LYRICS_KEY = 'frost:lyrics-2';
+exports.OLD_LYRICS_KEY = 'frost:lyrics';
 const DAY = 86_400_000;
 const MAX = 200;
 const MISS_DAYS = 2;
@@ -646,6 +870,8 @@ exports.MSG = {
     replay: 'frost:replay',
     seeds: 'frost:seeds',
     notify: 'frost:notify',
+    keys: 'frost:keys',
+    editKeys: 'frost:edit-keys',
 };
 function parseNotice(v) {
     if (!v || typeof v !== 'object')
@@ -801,6 +1027,7 @@ const art_ts_1 = __r("shared/art.ts");
 const player_ts_1 = __r("shared/player.ts");
 const practice_ts_1 = __r("shared/practice.ts");
 const settings_ts_1 = __r("shared/settings.ts");
+const shortcuts_ts_1 = __r("shared/shortcuts.ts");
 const sleep_ts_1 = __r("shared/sleep.ts");
 const themes_ts_1 = __r("shared/themes.ts");
 const backdrop_ts_1 = __r("content/backdrop.ts");
@@ -814,6 +1041,7 @@ const mini_ts_1 = __r("content/mini.ts");
 const practice_ts_2 = __r("content/practice.ts");
 const replay_ts_1 = __r("content/replay.ts");
 const room_ts_1 = __r("content/room.ts");
+const shortcut_sheet_ts_1 = __r("content/shortcut-sheet.ts");
 const sleep_ts_2 = __r("content/sleep.ts");
 const tilt_ts_1 = __r("content/tilt.ts");
 const track_ts_1 = __r("content/track.ts");
@@ -824,7 +1052,8 @@ const backdrop = new backdrop_ts_1.Backdrop({ id: 'frst-backdrop' });
 const lyrics = new lyrics_ts_1.LyricsStore();
 const practice = new practice_ts_2.Practice(() => room.practiceState());
 const saveReadings = (r) => change({ ...r });
-const room = new room_ts_1.Room(lyrics, saveReadings, practice);
+const shortcuts = new shortcut_sheet_ts_1.ShortcutSheet(async () => (0, shortcuts_ts_1.parseGlobals)((await tell({ type: player_ts_1.MSG.keys }, 'list the shortcuts'))?.keys), () => void tell({ type: player_ts_1.MSG.editKeys }, 'open the shortcut settings'));
+const room = new room_ts_1.Room(lyrics, saveReadings, practice, () => shortcuts.open());
 const mini = new mini_ts_1.MiniPlayer(lyrics);
 const sleep = new sleep_ts_2.SleepTimer(() => renderSleepChip());
 const recorder = new replay_ts_1.Recorder();
@@ -840,6 +1069,7 @@ const commands = new command_bar_ts_1.CommandBar(() => (0, commands_ts_1.buildCo
     change,
     openRoom,
     toggleMini: mini_ts_1.MiniPlayer.supported ? toggleMini : null,
+    openShortcuts: () => shortcuts.open(),
     openReplay: () => void tell({ type: player_ts_1.MSG.replay }, 'open Replay'),
     setSpeed,
     markLoop,
@@ -912,6 +1142,8 @@ function applyClasses() {
             room.close();
         if (commands.isOpen)
             commands.close();
+        if (shortcuts.isOpen)
+            shortcuts.close();
         if (practice.speed !== 1)
             practice.setSpeed(1);
         if (practice.loop.a !== null)
@@ -1457,6 +1689,43 @@ function paletteToCss(p) {
 }
 
 },
+"shared/shortcuts.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.caps = exports.miniShortcuts = exports.roomShortcuts = exports.pageShortcuts = void 0;
+exports.parseGlobals = parseGlobals;
+const chord = (mac, key) => (mac ? ['⌥', '⇧', key] : ['Alt', 'Shift', key]);
+const pageShortcuts = (mac) => [
+    { does: 'Command bar', keys: [[mac ? '⌘' : 'Ctrl', 'K']] },
+    { does: 'Listening Room', keys: [chord(mac, 'L')] },
+    { does: 'Mini player', keys: [chord(mac, 'M')] },
+    { does: 'Repeat a section: start, end, stop', keys: [chord(mac, 'R')] },
+    { does: 'Slower or faster', keys: [chord(mac, ','), chord(mac, '.')] },
+];
+exports.pageShortcuts = pageShortcuts;
+const roomShortcuts = (mac) => [
+    { does: 'Play or pause', keys: [['Space']] },
+    { does: 'Previous or next song', keys: [['←'], ['→']] },
+    { does: 'Back or ahead 5 seconds', keys: [[mac ? '⇧' : 'Shift', '←'], [mac ? '⇧' : 'Shift', '→']] },
+    { does: 'Lyrics', keys: [['L']] },
+    { does: 'Up next', keys: [['Q']] },
+    { does: 'Full screen', keys: [['F']] },
+    { does: 'This list', keys: [['I']] },
+    { does: 'Close', keys: [['Esc']] },
+];
+exports.roomShortcuts = roomShortcuts;
+exports.miniShortcuts = [
+    { does: 'Play or pause', keys: [['Space']] },
+    { does: 'Previous or next song', keys: [['←'], ['→']] },
+];
+const caps = (shortcut) => (shortcut.includes('+') && shortcut.length > 1 ? shortcut.split('+') : [...shortcut.matchAll(/[⌘⌥⇧⌃]|[^⌘⌥⇧⌃]+/gu)].map((m) => m[0]));
+exports.caps = caps;
+function parseGlobals(v) {
+    if (!Array.isArray(v))
+        return [];
+    return v.filter((s) => !!s && typeof s === 'object' && typeof s.does === 'string' && typeof s.keys === 'string');
+}
+
+},
 "content/backdrop.ts":(exports,__r)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Backdrop = void 0;
@@ -1554,6 +1823,7 @@ exports.ICONS = {
     lyrics: 'M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6A1.1 1.1 0 0 1 4 18.76V5.5ZM7.5 7a1 1 0 0 0 0 2h9a1 1 0 1 0 0-2h-9Zm0 3.5a1 1 0 1 0 0 2h5.5a1 1 0 1 0 0-2H7.5Z',
     mini: 'M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v4.25a1 1 0 1 1-2 0V6.5a.5.5 0 0 0-.5-.5h-13a.5.5 0 0 0-.5.5v11c0 .28.22.5.5.5H9a1 1 0 1 1 0 2H5.5A2.5 2.5 0 0 1 3 17.5v-11ZM13 14.5a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-4Z',
     moon: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
+    info: 'M12 10.2a1.1 1.1 0 0 1 1.1 1.1v5.6a1.1 1.1 0 0 1-2.2 0v-5.6a1.1 1.1 0 0 1 1.1-1.1Zm0-4.5a1.45 1.45 0 1 1 0 2.9 1.45 1.45 0 0 1 0-2.9Z',
     close: 'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z',
     room: 'M3 6.5A2.5 2.5 0 0 1 5.5 4h7A2.5 2.5 0 0 1 15 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 17.5v-11Zm2.5-.5a.5.5 0 0 0-.5.5v11c0 .28.22.5.5.5h7a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5h-7ZM16.5 6.6a6 6 0 0 1 0 10.8v-2.3a4 4 0 0 0 0-6.2V6.6Zm0 3.9a1.5 1.5 0 0 1 0 3v-3Z',
     search: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
@@ -1858,6 +2128,7 @@ function buildCommands(r) {
     if (r.toggleMini)
         out.push({ title: 'Mini player', also: 'picture in picture pip floating window', section: 'Open', icon: dom_ts_1.ICONS.mini, keys: (0, exports.altShift)('M'), upfront: true, run: r.toggleMini });
     out.push({ title: 'Frost Replay', also: 'stats history top songs minutes', section: 'Open', icon: dom_ts_1.ICONS.replay, upfront: true, run: () => r.openReplay() });
+    out.push({ title: 'Keyboard shortcuts', also: 'keys help hotkeys', section: 'Open', icon: dom_ts_1.ICONS.info, run: () => r.openShortcuts() });
     items.forEach((q, i) => {
         if (i !== current && q.title)
             out.push({ title: q.title, also: q.artist, detail: q.artist, section: 'Up next', art: q.art, icon: dom_ts_1.ICONS.queue, upfront: i > current && i <= current + 3, run: () => (0, track_ts_1.playEntry)(q) });
@@ -2014,35 +2285,44 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Caption = void 0;
 exports.watchPeek = watchPeek;
 const art_ts_1 = __r("shared/art.ts");
+const spring_ts_1 = __r("shared/spring.ts");
 const dom_ts_1 = __r("content/dom.ts");
-const lyrics_ts_1 = __r("content/lyrics.ts");
+const live_line_ts_1 = __r("content/live-line.ts");
+const sung_line_ts_1 = __r("content/sung-line.ts");
 const track_ts_1 = __r("content/track.ts");
+const STRETCH = (0, spring_ts_1.spring)(230, 24);
 class Caption {
-    store;
     el;
     enabled = false;
-    shown = '';
+    text = '';
+    width = 0;
+    line;
     constructor(store, onOpen) {
-        this.store = store;
         this.el = (0, dom_ts_1.h)('button', { id: 'frst-caption', type: 'button', title: 'Open lyrics', hidden: true });
+        this.line = new live_line_ts_1.LiveLine(store, (now) => this.say(now));
+        this.el.append(this.line.el);
         this.el.addEventListener('click', onOpen);
-        document.addEventListener('timeupdate', () => this.tick(), true);
-        document.addEventListener('pause', () => this.tick(), true);
-        store.subscribe(() => this.tick());
+        for (const e of ['play', 'pause', 'ended'])
+            document.addEventListener(e, () => this.sync(), true);
     }
     setEnabled(on) {
         this.enabled = on;
-        this.tick();
+        this.line.setOn(on);
+        this.sync();
     }
-    tick() {
-        const now = this.enabled && (0, track_ts_1.isPlaying)() ? ((0, lyrics_ts_1.currentLines)(this.store)?.now ?? '') : '';
-        const text = now === '♪' ? '' : now;
-        this.el.hidden = !text;
-        if (!text || text === this.shown)
+    sync() {
+        this.el.hidden = !this.text || !this.enabled || !(0, track_ts_1.isPlaying)();
+    }
+    say(text) {
+        const from = this.el.hidden ? 0 : this.width;
+        this.text = text;
+        this.sync();
+        if (!text)
             return;
-        this.shown = text;
-        this.el.replaceChildren((0, dom_ts_1.h)('span', {}, text));
         this.el.setAttribute('aria-label', `Lyrics: ${text}. Open lyrics`);
+        this.width = this.el.offsetWidth;
+        if (from && this.width && from !== this.width && !(0, sung_line_ts_1.calm)())
+            this.el.animate({ width: [`${from}px`, `${this.width}px`] }, { duration: STRETCH.ms, easing: STRETCH.easing });
     }
 }
 exports.Caption = Caption;
@@ -2085,17 +2365,522 @@ function watchPeek(isOn) {
 }
 
 },
+"shared/spring.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.springAt = springAt;
+exports.spring = spring;
+function springAt(t, stiffness, damping) {
+    const w = Math.sqrt(stiffness);
+    const z = damping / (2 * w);
+    if (z >= 1)
+        return 1 - Math.exp(-w * t) * (1 + w * t);
+    const wd = w * Math.sqrt(1 - z * z);
+    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t));
+}
+const POINTS = 36;
+function spring(stiffness, damping) {
+    const w = Math.sqrt(stiffness);
+    const seconds = 5.8 / (Math.min(1, damping / (2 * w)) * w);
+    const at = Array.from({ length: POINTS - 1 }, (_, i) => Number(springAt((i / (POINTS - 1)) * seconds, stiffness, damping).toFixed(4)));
+    return { easing: `linear(${[...at, 1].join(', ')})`, ms: Math.round(seconds * 1000) };
+}
+
+},
+"content/live-line.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LiveLine = void 0;
+const phrase_ts_1 = __r("shared/phrase.ts");
+const clock_ts_1 = __r("content/clock.ts");
+const dom_ts_1 = __r("content/dom.ts");
+const sung_line_ts_1 = __r("content/sung-line.ts");
+const track_ts_1 = __r("content/track.ts");
+const STALE = 12;
+const OVER = 1.2;
+const LOOK = 1000;
+class LiveLine {
+    store;
+    changed;
+    el = (0, dom_ts_1.h)('div', { class: 'frst-live' });
+    on = true;
+    line = null;
+    source = null;
+    timer = 0;
+    constructor(store, changed = () => { }) {
+        this.store = store;
+        this.changed = changed;
+        (0, clock_ts_1.onSong)(() => this.follow());
+        store.subscribe(() => this.follow(true));
+    }
+    setOn(on) {
+        if (on === this.on)
+            return;
+        this.on = on;
+        this.follow();
+    }
+    follow(anew = false) {
+        window.clearTimeout(this.timer);
+        const { state } = this.store;
+        const phrases = this.on && state.kind === 'synced' ? state.phrases : [];
+        const song = this.store.song();
+        const i = (0, phrase_ts_1.phraseAt)(phrases, song.t);
+        const now = i >= 0 && !this.done(phrases[i], song.t) ? phrases[i] : null;
+        if (now !== this.source || anew)
+            this.show(now, now && this.wording(now, i), i + 1 < phrases.length ? this.wording(phrases[i + 1], i + 1).text : '');
+        this.line?.follow(song);
+        if (phrases.length && (0, track_ts_1.isPlaying)())
+            this.timer = window.setTimeout(() => this.follow(), this.untilChange(phrases, i, song));
+    }
+    wording(p, i) {
+        const latin = this.store.readings.romanize ? this.store.roman?.[i] : null;
+        return latin ? (0, phrase_ts_1.reworded)(p, latin) : p;
+    }
+    done(p, t) {
+        return !p.text || t > (p.end !== null ? p.end + OVER : p.cue + STALE);
+    }
+    untilChange(phrases, i, song) {
+        const next = phrases[i + 1];
+        return next && song.running ? Math.max(8, Math.min(LOOK, ((next.cue - song.t) / song.rate) * 1000)) : LOOK;
+    }
+    show(source, phrase, next) {
+        this.source = source;
+        if (phrase && this.line?.phrase.text === phrase.text && this.line.phrase.cue === phrase.cue)
+            return;
+        if (!phrase && !this.line)
+            return this.changed('', next);
+        this.leave(this.line?.el ?? null);
+        this.line = phrase && new sung_line_ts_1.SungLine(phrase, true);
+        if (this.line) {
+            this.el.append(this.line.el);
+            this.line.perform();
+        }
+        this.el.classList.toggle('is-empty', !this.line);
+        this.changed(phrase?.text ?? '', next);
+    }
+    leave(old) {
+        if (!old)
+            return;
+        if ((0, sung_line_ts_1.calm)() || !old.offsetWidth)
+            return old.remove();
+        const [w, x, y] = [old.offsetWidth, old.offsetLeft, old.offsetTop];
+        Object.assign(old.style, { position: 'absolute', width: `${w}px`, left: `${x}px`, top: `${y}px` });
+        old.setAttribute('aria-hidden', 'true');
+        const a = old.animate({ opacity: [1, 0], translate: ['0 0', '0 -0.6em'], filter: ['blur(0)', 'blur(3px)'] }, { duration: 260, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+        a.onfinish = () => old.remove();
+    }
+}
+exports.LiveLine = LiveLine;
+
+},
+"shared/phrase.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LEAD = void 0;
+exports.score = score;
+exports.reworded = reworded;
+exports.phraseAt = phraseAt;
+const lyrics_ts_1 = __r("shared/lyrics.ts");
+exports.LEAD = 0.2;
+const WORD_LEAD = 0.05;
+const HOLD = 0.75;
+function score(source) {
+    const lines = (0, lyrics_ts_1.withBreaks)(source);
+    const cues = [];
+    lines.forEach((l, i) => {
+        const before = i ? (0, lyrics_ts_1.lineEnd)(lines[i - 1]) : null;
+        const early = Math.max(l.time - exports.LEAD, Math.min(l.time, before ?? -Infinity));
+        cues.push(Math.max(0, cues.at(-1) ?? 0, early));
+    });
+    return lines.map((l, i) => {
+        const cue = cues[i];
+        const length = i + 1 < lines.length ? cues[i + 1] - cue : Infinity;
+        const base = { time: l.time, cue, length, end: (0, lyrics_ts_1.lineEnd)(l), text: l.text };
+        if (!l.text)
+            return { ...base, units: [], timed: false, swell: 0 };
+        const timed = l.words ? timedUnits(l, cue, cue + length) : null;
+        return timed ? { ...base, units: timed, timed: true, swell: 0 } : { ...base, units: wave(l.text, length), timed: false, swell: swellOf(l.text, length) };
+    });
+}
+function reworded(p, text) {
+    if (!p.text || text === p.text)
+        return p;
+    const said = split(text);
+    if (p.timed && said.length === p.units.length)
+        return { ...p, text, units: p.units.map((u, i) => ({ ...u, text: said[i], steps: undefined })) };
+    return { ...p, text, units: wave(text, p.length), timed: false, swell: swellOf(text, p.length) };
+}
+function phraseAt(phrases, t) {
+    let lo = 0;
+    let hi = phrases.length - 1;
+    let found = -1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (phrases[mid].cue <= t) {
+            found = mid;
+            lo = mid + 1;
+        }
+        else
+            hi = mid - 1;
+    }
+    return found;
+}
+function split(text) {
+    const bySpace = text.match(/\S+\s*/g) ?? [];
+    if (!bySpace.some((w) => w.length > 3 && UNSPACED.test(w)) || typeof Intl.Segmenter !== 'function')
+        return bySpace;
+    const cut = new Intl.Segmenter(undefined, { granularity: 'word' });
+    return bySpace.flatMap((w) => {
+        if (!UNSPACED.test(w))
+            return [w];
+        const out = [];
+        for (const s of cut.segment(w))
+            if (s.isWordLike || !out.length)
+                out.push(s.segment);
+            else
+                out[out.length - 1] += s.segment;
+        return out;
+    });
+}
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}]/u;
+const RTL = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
+function wave(text, length) {
+    const words = RTL.test(text) ? [text] : split(text);
+    const span = Number.isFinite(length) ? length : 4;
+    const len = clamp(span * 0.26, 0.24, 0.85);
+    const gap = words.length > 1 ? clamp((Math.min(span * 0.5, 1.5) - len) / (words.length - 1), 0, 0.075) : 0;
+    return asides(words).map(({ text: w, aside }, i) => ({ text: w, at: i * gap, len, hold: 0, aside }));
+}
+function swellOf(text, length) {
+    if (!Number.isFinite(length))
+        return 0;
+    return clamp((Math.min(length, 8) / Math.max(5, [...text].length) - 0.14) / 0.3, 0, 1);
+}
+function timedUnits(l, cue, until) {
+    const parts = l.words;
+    if (RTL.test(l.text))
+        return null;
+    const rel = (t) => Math.max(0, t - cue - WORD_LEAD);
+    const words = [];
+    let open = null;
+    parts.forEach((w, i) => {
+        const next = parts[i + 1]?.start;
+        const natural = w.start + clamp([...w.text.trim()].length * 0.09, 0.3, 1.2);
+        const end = Math.max(w.start + 0.06, w.end ?? next ?? Math.min(natural, Math.max(until, w.start + 0.3)));
+        if (/^\s/.test(w.text))
+            open = null;
+        const pieces = split(w.text.trimStart());
+        const letters = pieces.reduce((n, p) => n + p.trim().length, 0);
+        let at = w.start;
+        for (const p of pieces) {
+            const to = at + ((end - w.start) * p.trim().length) / letters;
+            if (!open)
+                words.push((open = []));
+            open.push({ text: p, start: at, end: to });
+            at = to;
+            if (/\s$/.test(p) || UNSPACED.test(p))
+                open = null;
+        }
+    });
+    if (!words.length)
+        return null;
+    let from = 0;
+    const texts = words.map((w) => {
+        const said = w.map((p) => p.text).join('').trimEnd();
+        const here = l.text.indexOf(said, from);
+        if (here < 0)
+            return `${said} `;
+        from = here + said.length;
+        return l.text[from] === ' ' ? `${said} ` : said;
+    });
+    return asides(texts).map(({ text, aside }, i) => {
+        const w = words[i];
+        const at = rel(w[0].start);
+        const len = Math.max(0.06, rel(w.at(-1).end) - at);
+        const total = text.trimEnd().length;
+        const steps = [];
+        let done = 0;
+        if (w.length > 1) {
+            for (const p of w) {
+                steps.push({ at: rel(p.start), share: done / total });
+                done += p.text.trim().length;
+                steps.push({ at: rel(p.end), share: done / total });
+            }
+        }
+        return { text, at, len, ...(steps.length ? { steps } : {}), hold: total <= 14 ? clamp((len - HOLD) / 1.6 + 0.25, 0, 1) * (len >= HOLD ? 1 : 0) : 0, aside };
+    });
+}
+function asides(words) {
+    let inside = false;
+    return words.map((text) => {
+        if (/^[^)]*[(（]/.test(text))
+            inside = true;
+        const aside = inside;
+        if (/[)）][^(]*$/.test(text))
+            inside = false;
+        return { text, aside };
+    });
+}
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+},
+"content/clock.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.readSong = readSong;
+exports.onSong = onSong;
+const track_ts_1 = __r("content/track.ts");
+function readSong() {
+    const m = (0, track_ts_1.media)();
+    return {
+        t: m?.currentTime ?? 0,
+        at: performance.now(),
+        rate: m?.playbackRate || 1,
+        running: !!m && !m.paused && !m.ended && !m.seeking && m.readyState > 2,
+    };
+}
+const TURNS = ['play', 'playing', 'pause', 'seeking', 'seeked', 'ratechange', 'waiting', 'stalled', 'emptied', 'ended', 'timeupdate'];
+function onSong(fn) {
+    for (const e of TURNS)
+        document.addEventListener(e, fn, true);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden)
+            fn();
+    });
+}
+
+},
+"content/sung-line.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SungLine = exports.calm = void 0;
+const spring_ts_1 = __r("shared/spring.ts");
+const dom_ts_1 = __r("content/dom.ts");
+const timeline_ts_1 = __r("content/timeline.ts");
+const UNLIT = 0.34;
+const HOP = (0, spring_ts_1.spring)(260, 17);
+const RISE = (0, spring_ts_1.spring)(210, 21);
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.documentElement.classList.contains('frst-motion');
+exports.calm = calm;
+const LOOSE = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]+$/u;
+class SungLine {
+    phrase;
+    arriving;
+    el;
+    words;
+    time = new timeline_ts_1.Timeline();
+    constructor(phrase, arriving = false) {
+        this.phrase = phrase;
+        this.arriving = arriving;
+        this.words = phrase.units.map(word);
+        this.el = (0, dom_ts_1.h)('span', { class: `frst-sung${phrase.timed ? ' is-timed' : ''}`, dir: 'auto' });
+        if (!phrase.text)
+            this.el.append((0, dom_ts_1.h)('span', { class: 'frst-dots', hidden: !Number.isFinite(phrase.length) }, (0, dom_ts_1.h)('i'), (0, dom_ts_1.h)('i'), (0, dom_ts_1.h)('i')));
+        phrase.units.forEach((u, i) => {
+            this.el.append(this.words[i]);
+            if (u.text.endsWith(' '))
+                this.el.append(' ');
+        });
+    }
+    perform() {
+        this.rest();
+        const still = (0, exports.calm)();
+        this.el.classList.add('is-singing');
+        if (!this.phrase.text)
+            return this.countDown(still);
+        this.phrase.units.forEach((u, i) => {
+            if (this.phrase.timed)
+                this.sing(this.words[i], u, still);
+            else
+                this.bloom(this.words[i], u, still);
+        });
+        if (this.phrase.timed && this.arriving)
+            this.time.add(this.el, { opacity: [0, 1], translate: still ? ['0 0', '0 0'] : ['0 0.5em', '0 0'] }, 0, RISE.ms, RISE.easing);
+        if (!still)
+            this.shine();
+    }
+    follow(song) {
+        this.time.follow({ ...song, t: song.t - this.phrase.cue });
+    }
+    rest() {
+        const raised = this.phrase.timed && !this.time.empty && !(0, exports.calm)();
+        this.time.clear();
+        this.el.classList.remove('is-singing');
+        if (raised)
+            for (const w of this.words)
+                w.animate({ translate: [LIFT, '0 0'] }, { duration: 420, easing: 'ease-out' });
+    }
+    bloom(el, u, still) {
+        if (still)
+            return this.time.add(el, { opacity: [this.arriving ? 0 : UNLIT, 1] }, 0, 240);
+        if (this.arriving) {
+            this.time.add(el, { opacity: [0, 1] }, u.at, u.len * 700, 'ease-out');
+            this.time.add(el, { translate: ['0 0.55em', '0 0'], scale: ['0.94', '1'] }, u.at, RISE.ms, RISE.easing);
+            return;
+        }
+        this.time.add(el, { opacity: [UNLIT, 1] }, u.at, u.len * 1000, 'cubic-bezier(0.3, 0, 0.2, 1)');
+        const up = u.len * 380;
+        const ms = up + HOP.ms;
+        this.time.add(el, [{ translate: '0 0', easing: 'cubic-bezier(0.3, 0, 0.4, 1)' }, { translate: '0 -0.13em', offset: up / ms, easing: HOP.easing }, { translate: '0 0' }], u.at, ms);
+    }
+    sing(el, u, still) {
+        const ms = u.len * 1000;
+        const place = (share) => `${((1 - share) * 100).toFixed(2)}% 0`;
+        const sweep = (u.steps ?? [{ at: u.at, share: 0 }, { at: u.at + u.len, share: 1 }]).map((s) => {
+            const at = place(s.share);
+            return { offset: Math.min(1, Math.max(0, (s.at - u.at) / u.len)), maskPosition: at, webkitMaskPosition: at };
+        });
+        this.time.add(el, sweep, u.at, ms);
+        if (still)
+            return;
+        this.time.add(el, { translate: ['0 0', LIFT] }, u.at, Math.max(ms, 380), 'cubic-bezier(0.3, 0, 0.2, 1)');
+        if (!u.hold)
+            return;
+        const grow = 1 + 0.13 * u.hold;
+        const letters = el.children.length ? [...el.children] : [el];
+        const each = ms * (letters.length > 1 ? 0.7 : 1);
+        letters.forEach((l, i) => {
+            const at = u.at + ((ms - each) * i) / Math.max(1, letters.length - 1) / 1000;
+            this.time.add(l, { scale: ['1', String(grow), '1'], ...(l === el ? {} : { translate: ['0 0', `0 ${-0.07 * u.hold}em`, '0 0'] }) }, at, each, 'ease-in-out');
+        });
+        this.time.add(el, { opacity: [0, 0.35 + 0.55 * u.hold, 0] }, u.at, ms, 'ease-in-out', '::after');
+    }
+    shine() {
+        const { length, swell } = this.phrase;
+        if (!Number.isFinite(length))
+            return this.time.add(this.el, { opacity: [0, 1] }, 0, 700, 'ease-out', '::before');
+        const ms = length * 1000;
+        const rise = Math.min(0.3, 450 / ms);
+        const fall = Math.max(0.6, 1 - 500 / ms);
+        this.time.add(this.el, { opacity: [0, 1, 0.75, 0], offset: [0, rise, fall, 1] }, 0, ms, 'linear', '::before');
+        if (swell > 0.05)
+            this.time.add(this.el, { scale: ['1', String(1 + 0.07 * swell), '1'] }, 0, ms, 'cubic-bezier(0.4, 0, 0.3, 1)');
+    }
+    countDown(still) {
+        const { length } = this.phrase;
+        if (!Number.isFinite(length))
+            return;
+        const dots = this.el.firstElementChild;
+        const last = Math.min(0.9, length * 0.25);
+        const third = (length - last) / 3;
+        [...dots.children].forEach((d, i) => this.time.add(d, { opacity: [0.28, 1] }, i * third, third * 1000));
+        if (still)
+            return;
+        const ms = length * 1000;
+        const wait = (length - last) / length;
+        const breaths = Math.max(1, Math.round((length - last) / 2.4));
+        const frames = [];
+        for (let i = 0; i <= breaths * 2; i++)
+            frames.push({ offset: (wait * i) / (breaths * 2), scale: i % 2 ? '1.14' : '1', opacity: 1, easing: 'ease-in-out' });
+        frames.push({ offset: wait + (1 - wait) * 0.45, scale: '1.32', opacity: 1, easing: 'ease-in' }, { offset: 1, scale: '0.5', opacity: 0 });
+        this.time.add(dots, frames, 0, ms);
+    }
+}
+exports.SungLine = SungLine;
+const LIFT = '0 -0.07em';
+function word(u) {
+    const text = u.text.trimEnd();
+    const loose = u.hold > 0 && LOOSE.test(text);
+    return (0, dom_ts_1.h)('span', { class: `frst-w${u.aside ? ' is-aside' : ''}`, 'data-text': u.hold ? text : undefined }, ...(loose ? [...text].map((c) => (0, dom_ts_1.h)('i', {}, c)) : [text]));
+}
+
+},
+"content/timeline.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Timeline = void 0;
+const clock_ts_1 = __r("shared/clock.ts");
+class Timeline {
+    moves = [];
+    placed = null;
+    get empty() {
+        return this.moves.length === 0;
+    }
+    add(el, frames, at, ms, easing = 'linear', pseudoElement) {
+        const a = el.animate(frames, { delay: at * 1000, duration: Math.max(1, ms), easing, fill: 'both', pseudoElement });
+        a.pause();
+        this.moves.push(a);
+    }
+    follow(here) {
+        if (this.placed && !(0, clock_ts_1.turned)(this.placed, here))
+            return;
+        this.placed = here;
+        for (const a of this.moves) {
+            if (here.running) {
+                const own = (a.effect.target?.ownerDocument.defaultView ?? window).performance.now();
+                a.playbackRate = here.rate;
+                a.startTime = own - (performance.now() - here.at) - (here.t * 1000) / here.rate;
+            }
+            else {
+                a.pause();
+                a.currentTime = here.t * 1000;
+            }
+        }
+    }
+    clear() {
+        for (const a of this.moves)
+            a.cancel();
+        this.moves = [];
+        this.placed = null;
+    }
+}
+exports.Timeline = Timeline;
+
+},
+"shared/clock.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.turned = exports.expected = void 0;
+const expected = (r, now) => (r.running ? r.t + ((now - r.at) / 1000) * r.rate : r.t);
+exports.expected = expected;
+const SLIP = 0.05;
+const turned = (last, now) => last.running !== now.running || last.rate !== now.rate || Math.abs((0, exports.expected)(last, now.at) - now.t) > SLIP;
+exports.turned = turned;
+
+},
+"content/hud.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Hud = void 0;
+const dom_ts_1 = __r("content/dom.ts");
+const SHOW_MS = 1600;
+class Hud {
+    el = (0, dom_ts_1.h)('div', { id: 'frst-hud', role: 'status', 'data-frst-over': true, hidden: true });
+    timer = 0;
+    waiting = false;
+    show(text, o = {}) {
+        if (this.waiting && !o.action)
+            return;
+        this.waiting = !!o.action;
+        if (!this.el.isConnected)
+            document.body.append(this.el);
+        const meter = (0, dom_ts_1.h)('span', { class: 'frst-hud-meter', 'aria-hidden': 'true' }, (0, dom_ts_1.h)('i'));
+        if (o.level !== undefined)
+            meter.style.setProperty('--level', String(Math.min(1, Math.max(0, o.level))));
+        const button = o.action && (0, dom_ts_1.h)('button', { type: 'button' }, o.action.label);
+        button?.addEventListener('click', () => {
+            this.hide();
+            o.action?.run();
+        });
+        this.el.replaceChildren(...(o.icon ? [(0, dom_ts_1.icon)(o.icon)] : []), (0, dom_ts_1.h)('span', { class: 'frst-hud-text' }, text), ...(o.level === undefined ? [] : [meter]), ...(button ? [button] : []));
+        this.el.hidden = false;
+        window.clearTimeout(this.timer);
+        if (!o.action)
+            this.timer = window.setTimeout(() => this.hide(), SHOW_MS);
+    }
+    hide() {
+        this.waiting = false;
+        this.el.hidden = true;
+    }
+}
+exports.Hud = Hud;
+
+},
 "content/lyrics.ts":(exports,__r)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LyricsView = exports.LyricsStore = void 0;
-exports.currentLines = currentLines;
 const lyrics_ts_1 = __r("shared/lyrics.ts");
+const phrase_ts_1 = __r("shared/phrase.ts");
 const player_ts_1 = __r("shared/player.ts");
 const romanize_ts_1 = __r("shared/romanize.ts");
+const spring_ts_1 = __r("shared/spring.ts");
+const clock_ts_1 = __r("content/clock.ts");
 const dom_ts_1 = __r("content/dom.ts");
+const sung_line_ts_1 = __r("content/sung-line.ts");
 const track_ts_1 = __r("content/track.ts");
 const translate_ts_1 = __r("content/translate.ts");
-const LEAD = 0.2;
 const AHEAD = 30;
 class LyricsStore {
     state = { kind: 'off' };
@@ -2129,11 +2914,17 @@ class LyricsStore {
         })
             .catch((err) => console.warn('Frost: could not read lyric timings', err));
     }
-    time() {
-        return ((0, track_ts_1.media)()?.currentTime ?? 0) + LEAD - this.nudge;
+    song() {
+        const r = (0, clock_ts_1.readSong)();
+        return { ...r, t: r.t - this.nudge };
     }
     jump(line) {
         (0, track_ts_1.seek)(line.time + this.nudge);
+    }
+    wordsAt(seconds) {
+        if (this.state.kind !== 'synced')
+            return '';
+        return this.state.phrases[(0, phrase_ts_1.phraseAt)(this.state.phrases, seconds - this.nudge)]?.text ?? '';
     }
     subscribe(fn) {
         this.listeners.add(fn);
@@ -2220,16 +3011,14 @@ class LyricsStore {
             fn();
     }
     set(s) {
-        if (s.kind === 'synced')
-            s = { ...s, lines: (0, lyrics_ts_1.withIntro)(s.lines) };
-        this.state = s;
+        this.state = s.kind === 'synced' ? { kind: 'synced', phrases: (0, phrase_ts_1.score)(s.lines) } : s;
         this.roman = (0, romanize_ts_1.romanizeAll)(this.lines());
         this.startTranslating(false);
         this.tell();
     }
     lines() {
         if (this.state.kind === 'synced')
-            return this.state.lines.map((l) => l.text);
+            return this.state.phrases.map((p) => p.text);
         return this.state.kind === 'plain' ? this.state.text.split(/\r?\n/) : [];
     }
     startTranslating(clicked) {
@@ -2278,13 +3067,19 @@ class LyricsStore {
     }
 }
 exports.LyricsStore = LyricsStore;
+const EYE = 0.36;
+const GLIDE = (0, spring_ts_1.spring)(105, 18);
+const LAG = 34;
+const FAR = 4;
+const LOOK = 1000;
 class LyricsView {
     store;
     save;
     el;
     scroller = (0, dom_ts_1.h)('div', { class: 'frst-ly-scroll' });
     tools = (0, dom_ts_1.h)('div', { class: 'frst-ly-tools', role: 'toolbar', 'aria-label': 'Lyrics options' });
-    lines = [];
+    credit = (0, dom_ts_1.h)('p', { class: 'frst-ly-credit' }, 'Lyrics from LRCLIB');
+    phrases = [];
     rows = [];
     shown = null;
     current = -2;
@@ -2292,6 +3087,7 @@ class LyricsView {
     visible = false;
     browsingUntil = 0;
     toolsShown = '';
+    glides = new Map();
     constructor(store, save) {
         this.store = store;
         this.save = save;
@@ -2307,33 +3103,36 @@ class LyricsView {
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key))
                 browse();
         });
-        for (const e of ['play', 'pause', 'ratechange'])
-            document.addEventListener(e, () => this.follow(), true);
-        document.addEventListener('seeked', () => this.refresh(), true);
+        (0, clock_ts_1.onSong)(() => this.follow());
         new IntersectionObserver(([e]) => {
             this.visible = e.isIntersecting;
             if (this.visible)
                 this.refresh();
             else
-                this.follow();
+                window.clearTimeout(this.timer);
         }).observe(this.el);
+        new ResizeObserver(() => this.settle('snap')).observe(this.scroller);
         store.subscribe(() => this.sync());
     }
     refresh() {
+        this.rows[this.current]?.sung?.rest();
         this.current = -2;
-        this.follow(true);
+        this.follow('snap');
     }
     sync() {
         if (this.store.state !== this.shown)
             this.render(this.store.state);
-        this.paintReadings();
+        const taller = this.paintReadings();
         this.renderTools();
         this.follow();
+        if (taller)
+            this.settle('snap');
     }
     render(s) {
         this.shown = s;
-        this.lines = [];
+        this.phrases = [];
         this.rows = [];
+        this.glides.clear();
         this.current = -2;
         this.el.dataset.kind = s.kind;
         this.scroller.scrollTop = 0;
@@ -2353,46 +3152,54 @@ class LyricsView {
                 return note('Couldn’t reach LRCLIB for lyrics.', retry);
             }
             case 'plain':
-                this.rows = this.store.lines().map((ln) => (0, dom_ts_1.h)('p', { class: `frst-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, (0, dom_ts_1.h)('span', {}, ln)));
-                return this.scroller.replaceChildren(...this.rows, credit());
+                this.rows = this.store.lines().map((ln) => ({ el: (0, dom_ts_1.h)('p', { class: `frst-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, (0, dom_ts_1.h)('span', {}, ln)), sung: null, d: null }));
+                return this.scroller.replaceChildren(...this.rows.map((r) => r.el), this.credit);
             case 'synced':
-                this.lines = s.lines;
-                this.rows = s.lines.map((ln) => {
-                    const row = (0, dom_ts_1.h)('button', { type: 'button', class: `frst-ly-line${ln.text ? '' : ' is-gap'}`, 'aria-label': ln.text ? undefined : 'Instrumental break' }, ln.text ? (0, dom_ts_1.h)('span', {}, ln.text) : (0, dom_ts_1.h)('span', { class: 'frst-ly-dots', 'aria-hidden': 'true' }, (0, dom_ts_1.h)('i'), (0, dom_ts_1.h)('i'), (0, dom_ts_1.h)('i')));
-                    row.addEventListener('click', () => {
-                        this.store.jump(ln);
+                this.phrases = s.phrases;
+                this.rows = s.phrases.map((p) => {
+                    const sung = new sung_line_ts_1.SungLine(p);
+                    const el = (0, dom_ts_1.h)('button', { type: 'button', class: `frst-ly-line${p.text ? '' : ' is-gap'}`, 'aria-label': p.text || 'Instrumental break' }, sung.el);
+                    el.addEventListener('click', () => {
+                        this.store.jump(p);
                         this.browsingUntil = 0;
                         this.el.classList.remove('is-browsing');
                         if (!(0, track_ts_1.isPlaying)())
                             (0, track_ts_1.media)()?.play().catch((err) => console.warn('Frost: could not resume playback', err));
                     });
-                    return row;
+                    return { el, sung, d: null };
                 });
-                this.scroller.replaceChildren((0, dom_ts_1.h)('div', { class: 'frst-ly-pad' }), ...this.rows, credit(), (0, dom_ts_1.h)('div', { class: 'frst-ly-pad' }));
+                this.scroller.replaceChildren((0, dom_ts_1.h)('div', { class: 'frst-ly-pad' }), ...this.rows.map((r) => r.el), this.credit, (0, dom_ts_1.h)('div', { class: 'frst-ly-pad' }));
         }
     }
     paintReadings() {
         const { readings, roman, translated } = this.store;
-        this.rows.forEach((row, i) => {
-            for (const [kind, text] of [
+        let moved = false;
+        this.rows.forEach(({ el }, i) => {
+            const subs = [
                 ['roman', readings.romanize ? roman?.[i] : null],
                 ['translation', readings.translate ? translated[i] : null],
-            ]) {
-                const had = row.querySelector(`.is-${kind}`);
+            ];
+            for (const [kind, text] of subs) {
+                const had = el.querySelector(`.is-${kind}`);
+                if ((had?.textContent ?? '') === (text ?? ''))
+                    continue;
+                moved = true;
                 if (!text)
                     had?.remove();
-                else if (had) {
-                    if (had.textContent !== text)
-                        had.textContent = text;
-                }
+                else if (had)
+                    had.textContent = text;
                 else {
                     const sub = (0, dom_ts_1.h)('span', { class: `frst-ly-sub is-${kind}` }, text);
                     if (kind === 'translation')
                         sub.lang = navigator.language;
-                    row.append(sub);
+                    el.append(sub);
                 }
             }
+            const p = this.phrases[i];
+            if (moved && p?.text)
+                el.setAttribute('aria-label', [p.text, ...subs.map(([, t]) => t)].filter(Boolean).join('. '));
         });
+        return moved;
     }
     renderTools() {
         const { state, readings, roman, translation, nudge } = this.store;
@@ -2438,68 +3245,74 @@ class LyricsView {
         if (focused >= 0)
             this.tools.querySelectorAll('button')[focused]?.focus();
     }
-    follow(force = false) {
+    follow(how = 'glide') {
         window.clearTimeout(this.timer);
-        if (!this.visible || !this.lines.length)
+        if (!this.visible || !this.phrases.length)
             return;
-        this.tick(force);
-        if (!(0, track_ts_1.isPlaying)() && !this.browsingUntil)
-            return;
-        const next = this.lines[this.current + 1];
-        const wait = next && (0, track_ts_1.isPlaying)() ? ((next.time - this.store.time()) / ((0, track_ts_1.media)()?.playbackRate || 1)) * 1000 : 5000;
-        const browse = this.browsingUntil ? this.browsingUntil - performance.now() : 5000;
-        this.timer = window.setTimeout(() => this.follow(), Math.max(16, Math.min(wait, browse, 5000)));
-    }
-    tick(force) {
-        if (this.browsingUntil && performance.now() >= this.browsingUntil) {
+        const song = this.store.song();
+        const i = (0, phrase_ts_1.phraseAt)(this.phrases, song.t);
+        const browse = this.browsingUntil ? this.browsingUntil - performance.now() : LOOK;
+        if (browse <= 0) {
             this.browsingUntil = 0;
             this.el.classList.remove('is-browsing');
-            force = true;
         }
-        const now = this.store.time();
-        const i = (0, lyrics_ts_1.lineAt)(this.lines, now);
-        if (i === this.current && !force)
+        const turned = i !== this.current;
+        if (turned)
+            this.turnTo(i);
+        if (turned || browse <= 0)
+            this.settle(how);
+        this.rows[i]?.sung?.follow(song);
+        if (!(0, track_ts_1.isPlaying)() && !this.browsingUntil)
             return;
+        const next = this.phrases[i + 1];
+        const due = next && song.running ? ((next.cue - song.t) / song.rate) * 1000 : LOOK;
+        this.timer = window.setTimeout(() => this.follow(), Math.max(8, Math.min(due, browse > 0 ? browse : LOOK, LOOK)));
+    }
+    turnTo(i) {
+        this.rows[this.current]?.sung?.rest();
         this.current = i;
         this.rows.forEach((row, k) => {
-            const d = k - i;
-            row.classList.toggle('is-active', d === 0);
-            row.classList.toggle('is-past', d < 0);
+            const d = Math.max(-FAR, Math.min(FAR, k - i));
+            if (d === row.d)
+                return;
+            row.d = d;
+            row.el.classList.toggle('is-active', d === 0);
+            row.el.classList.toggle('is-past', d < 0);
             if (d === 0)
-                row.setAttribute('aria-current', 'true');
+                row.el.setAttribute('aria-current', 'true');
             else
-                row.removeAttribute('aria-current');
-            row.style.setProperty('--frst-ly-d', String(Math.min(4, Math.abs(d))));
+                row.el.removeAttribute('aria-current');
+            row.el.style.setProperty('--frst-ly-d', String(Math.abs(d)));
         });
-        const row = this.rows[Math.max(0, i)];
-        if (i >= 0 && row.classList.contains('is-gap')) {
-            const rate = (0, track_ts_1.media)()?.playbackRate || 1;
-            row.style.setProperty('--frst-gap', `${((0, lyrics_ts_1.lineLength)(this.lines, i) ?? 6) / rate}s`);
-            row.style.setProperty('--frst-gap-at', `${(this.lines[i].time - now) / rate}s`);
-        }
-        if (this.browsingUntil || !this.scroller.clientHeight)
+        this.rows[i]?.sung?.perform();
+    }
+    settle(how) {
+        const height = this.scroller.clientHeight;
+        const row = this.rows[Math.max(0, this.current)]?.el;
+        if (!row || !height || !this.phrases.length || this.browsingUntil)
             return;
-        const top = row.offsetTop - this.scroller.clientHeight * 0.36 + row.offsetHeight / 2;
-        const smooth = !force && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.scroller.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'instant' });
+        const from = this.scroller.scrollTop;
+        const to = Math.min(this.scroller.scrollHeight - height, Math.max(0, row.offsetTop + row.offsetHeight / 2 - height * EYE));
+        const moves = how === 'glide' && !(0, sung_line_ts_1.calm)();
+        if (Math.abs(to - from) < 1 && moves)
+            return;
+        const lines = [...this.rows.map((r) => r.el), this.credit];
+        const seen = moves ? lines.filter((el) => el.offsetTop + el.offsetHeight > Math.min(from, to) - 80 && el.offsetTop < Math.max(from, to) + height + 80) : [];
+        const drift = seen.map((el) => (this.glides.has(el) ? Number.parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0') || 0 : 0));
+        for (const a of this.glides.values())
+            a.cancel();
+        this.glides.clear();
+        this.scroller.scrollTop = to;
+        const far = Math.max(-height * 0.8, Math.min(height * 0.8, to - from));
+        seen.forEach((el, n) => {
+            const behind = (lines.indexOf(el) - this.current) * Math.sign(far);
+            const a = el.animate({ translate: [`0 ${far + drift[n]}px`, '0 0'] }, { duration: GLIDE.ms, easing: GLIDE.easing, delay: Math.max(0, Math.min(8, behind)) * LAG, fill: 'backwards' });
+            this.glides.set(el, a);
+            a.onfinish = () => this.glides.delete(el);
+        });
     }
 }
 exports.LyricsView = LyricsView;
-function credit() {
-    return (0, dom_ts_1.h)('p', { class: 'frst-ly-credit' }, 'Lyrics from LRCLIB');
-}
-const LAST_LINE = 12;
-function currentLines(store) {
-    const s = store.state;
-    if (s.kind !== 'synced')
-        return null;
-    const t = store.time();
-    const i = (0, lyrics_ts_1.lineAt)(s.lines, t);
-    if (i === s.lines.length - 1 && t - (s.lines[i]?.time ?? 0) > LAST_LINE)
-        return { now: '', next: '' };
-    const at = (k) => (store.readings.romanize && store.roman?.[k]) || (s.lines[k]?.text ?? '');
-    return { now: i < 0 ? '' : at(i) || '♪', next: at(i + 1) };
-}
 
 },
 "shared/romanize.ts":(exports,__r)=>{"use strict";
@@ -2886,43 +3699,6 @@ class LyricsTranslator {
 exports.LyricsTranslator = LyricsTranslator;
 
 },
-"content/hud.ts":(exports,__r)=>{"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.Hud = void 0;
-const dom_ts_1 = __r("content/dom.ts");
-const SHOW_MS = 1600;
-class Hud {
-    el = (0, dom_ts_1.h)('div', { id: 'frst-hud', role: 'status', 'data-frst-over': true, hidden: true });
-    timer = 0;
-    waiting = false;
-    show(text, o = {}) {
-        if (this.waiting && !o.action)
-            return;
-        this.waiting = !!o.action;
-        if (!this.el.isConnected)
-            document.body.append(this.el);
-        const meter = (0, dom_ts_1.h)('span', { class: 'frst-hud-meter', 'aria-hidden': 'true' }, (0, dom_ts_1.h)('i'));
-        if (o.level !== undefined)
-            meter.style.setProperty('--level', String(Math.min(1, Math.max(0, o.level))));
-        const button = o.action && (0, dom_ts_1.h)('button', { type: 'button' }, o.action.label);
-        button?.addEventListener('click', () => {
-            this.hide();
-            o.action?.run();
-        });
-        this.el.replaceChildren(...(o.icon ? [(0, dom_ts_1.icon)(o.icon)] : []), (0, dom_ts_1.h)('span', { class: 'frst-hud-text' }, text), ...(o.level === undefined ? [] : [meter]), ...(button ? [button] : []));
-        this.el.hidden = false;
-        window.clearTimeout(this.timer);
-        if (!o.action)
-            this.timer = window.setTimeout(() => this.hide(), SHOW_MS);
-    }
-    hide() {
-        this.waiting = false;
-        this.el.hidden = true;
-    }
-}
-exports.Hud = Hud;
-
-},
 "content/mini.ts":(exports,__r)=>{"use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -2931,25 +3707,34 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MiniPlayer = void 0;
 const art_ts_1 = __r("shared/art.ts");
 const dom_ts_1 = __r("content/dom.ts");
-const lyrics_ts_1 = __r("content/lyrics.ts");
+const glyphs_ts_1 = __r("content/glyphs.ts");
+const live_line_ts_1 = __r("content/live-line.ts");
 const mini_css_1 = __importDefault(__r("content/mini.css"));
+const motion_css_1 = __importDefault(__r("content/motion.css"));
+const seek_bar_ts_1 = __r("content/seek-bar.ts");
 const track_ts_1 = __r("content/track.ts");
 function docPip() {
     const v = Reflect.get(window, 'documentPictureInPicture');
     return v && typeof v === 'object' && 'requestWindow' in v ? v : null;
 }
 class MiniPlayer {
-    lyrics;
     win = null;
     els = null;
     vars = {};
-    scrubbing = false;
     liked;
-    onTime = () => this.progress();
-    onPlay = () => this.playState();
+    line;
+    seek;
     constructor(lyrics) {
-        this.lyrics = lyrics;
-        lyrics.subscribe(() => this.progress());
+        this.line = new live_line_ts_1.LiveLine(lyrics, (now, next) => {
+            this.els?.root.classList.toggle('has-lyric', !!now);
+            if (this.els)
+                this.els.next.textContent = next;
+        });
+        this.line.setOn(false);
+        this.seek = new seek_bar_ts_1.SeekBar((seconds) => lyrics.wordsAt(seconds));
+        for (const e of ['play', 'pause'])
+            document.addEventListener(e, () => this.playState(), true);
+        document.addEventListener('timeupdate', () => this.likeState(), true);
     }
     static get supported() {
         return docPip() !== null;
@@ -2963,19 +3748,18 @@ class MiniPlayer {
         const pip = docPip();
         if (!pip)
             return;
-        const win = await pip.requestWindow({ width: 320, height: 400 });
+        const win = await pip.requestWindow({ width: 320, height: 420 });
         this.win = win;
         const doc = win.document;
         doc.title = 'Frost by Apurva';
         const style = doc.createElement('style');
-        style.textContent = mini_css_1.default;
+        style.textContent = `${fonts()}${motion_css_1.default}${mini_css_1.default}`;
         doc.head.append(style);
         doc.body.append(this.build());
         this.paint(this.vars);
         this.update((0, track_ts_1.readTrack)());
-        document.addEventListener('timeupdate', this.onTime, true);
-        document.addEventListener('play', this.onPlay, true);
-        document.addEventListener('pause', this.onPlay, true);
+        this.line.setOn(true);
+        this.seek.setOn(true);
         doc.addEventListener('keydown', (e) => this.onKey(e));
         win.addEventListener('pagehide', () => this.teardown(), { once: true });
     }
@@ -3006,71 +3790,47 @@ class MiniPlayer {
         }
         if (this.win)
             this.win.document.title = t?.title ? `${t.title} · Frost by Apurva` : 'Frost by Apurva';
-        this.progress();
+        this.likeState();
         this.playState();
     }
     teardown() {
-        document.removeEventListener('timeupdate', this.onTime, true);
-        document.removeEventListener('play', this.onPlay, true);
-        document.removeEventListener('pause', this.onPlay, true);
+        this.line.setOn(false);
+        this.seek.setOn(false);
         this.win = null;
         this.els = null;
         this.liked = undefined;
     }
     build() {
-        const btn = (cls, label, path, onClick) => {
-            const b = (0, dom_ts_1.h)('button', { class: cls, type: 'button', 'aria-label': label, title: label }, (0, dom_ts_1.icon)(path));
-            b.addEventListener('click', onClick);
+        const btn = (cls, label, face, onClick) => {
+            const b = (0, dom_ts_1.h)('button', { class: `frst-key ${cls}`, type: 'button', 'aria-label': label, title: label }, face);
+            b.addEventListener('click', () => {
+                (0, glyphs_ts_1.runPress)(b);
+                onClick(b);
+            });
             return b;
         };
         const bg = (0, dom_ts_1.h)('div', { class: 'bg', 'aria-hidden': 'true' });
         const img = (0, dom_ts_1.h)('img', { alt: '', draggable: 'false' });
         const title = (0, dom_ts_1.h)('p', { class: 'title' });
         const artist = (0, dom_ts_1.h)('p', { class: 'artist' });
-        const line = (0, dom_ts_1.h)('p', { class: 'line' });
         const next = (0, dom_ts_1.h)('p', { class: 'line-next' });
-        const now = (0, dom_ts_1.h)('span', { class: 'time' }, '0:00');
-        const total = (0, dom_ts_1.h)('span', { class: 'time' }, '0:00');
-        const bar = (0, dom_ts_1.h)('input', { class: 'bar', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Seek' });
-        bar.addEventListener('input', () => {
-            this.scrubbing = true;
-            const d = (0, track_ts_1.songLength)();
-            now.textContent = (0, art_ts_1.formatTime)((Number(bar.value) / 1000) * d);
-        });
-        bar.addEventListener('change', () => {
-            const d = (0, track_ts_1.songLength)();
-            (0, track_ts_1.seek)((Number(bar.value) / 1000) * d);
-            this.scrubbing = false;
-        });
-        const play = btn('ctl play', 'Play', dom_ts_1.ICONS.play, () => (0, track_ts_1.press)('play'));
-        const likeBtn = btn('ctl like', 'Like', dom_ts_1.ICONS.like, () => {
+        const skipTo = (which) => (b) => {
+            (0, glyphs_ts_1.runSkip)(b);
+            (0, track_ts_1.press)(which);
+        };
+        const prev = btn('is-skip', 'Previous', (0, glyphs_ts_1.skipGlyph)(true), skipTo('prev'));
+        const play = btn('is-play', 'Play', (0, glyphs_ts_1.playGlyph)(), () => (0, track_ts_1.press)('play'));
+        const skip = btn('is-skip', 'Next', (0, glyphs_ts_1.skipGlyph)(), skipTo('next'));
+        const likeBtn = btn('is-tool is-like', 'Like', (0, glyphs_ts_1.heartGlyph)(), () => {
             (0, track_ts_1.like)();
-            window.setTimeout(() => this.likeState(), 300);
+            window.setTimeout(() => {
+                this.likeState();
+                (0, glyphs_ts_1.runHeart)(likeBtn, !!this.liked);
+            }, 300);
         });
-        const root = (0, dom_ts_1.h)('main', { class: 'mini' }, bg, (0, dom_ts_1.h)('div', { class: 'art' }, img), (0, dom_ts_1.h)('div', { class: 'meta' }, (0, dom_ts_1.h)('div', { class: 'text' }, title, artist), likeBtn), (0, dom_ts_1.h)('div', { class: 'lyric', 'aria-live': 'off' }, line, next), (0, dom_ts_1.h)('div', { class: 'track' }, now, bar, total), (0, dom_ts_1.h)('div', { class: 'ctls' }, btn('ctl', 'Previous', dom_ts_1.ICONS.prev, () => (0, track_ts_1.press)('prev')), play, btn('ctl', 'Next', dom_ts_1.ICONS.next, () => (0, track_ts_1.press)('next'))));
-        this.els = { root, bg, img, title, artist, line, next, now, total, bar, play, like: likeBtn };
+        const root = (0, dom_ts_1.h)('main', { class: 'mini' }, bg, (0, dom_ts_1.h)('div', { class: 'art' }, img), (0, dom_ts_1.h)('div', { class: 'meta' }, (0, dom_ts_1.h)('div', { class: 'text' }, title, artist), likeBtn), (0, dom_ts_1.h)('div', { class: 'lyric', 'aria-live': 'off' }, this.line.el, next), this.seek.el, (0, dom_ts_1.h)('div', { class: 'ctls' }, prev, play, skip));
+        this.els = { root, bg, img, title, artist, next, prev, play, skip, like: likeBtn };
         return root;
-    }
-    progress() {
-        const e = this.els;
-        if (!e)
-            return;
-        const m = (0, track_ts_1.media)();
-        const t = m?.currentTime ?? 0;
-        const d = (0, track_ts_1.songLength)();
-        if (!this.scrubbing) {
-            e.now.textContent = (0, art_ts_1.formatTime)(t);
-            e.bar.value = String(d ? Math.round((t / d) * 1000) : 0);
-        }
-        e.total.textContent = (0, art_ts_1.formatTime)(d);
-        e.bar.style.setProperty('--fill', `${d ? (t / d) * 100 : 0}%`);
-        const lines = (0, lyrics_ts_1.currentLines)(this.lyrics);
-        e.root.classList.toggle('has-lyric', !!lines?.now);
-        if (lines && e.line.textContent !== lines.now) {
-            e.line.textContent = lines.now;
-            e.next.textContent = lines.next;
-        }
-        this.likeState();
     }
     likeState() {
         const e = this.els;
@@ -3082,7 +3842,6 @@ class MiniPlayer {
         this.liked = liked;
         e.like.hidden = liked === null;
         e.like.setAttribute('aria-pressed', String(!!liked));
-        e.like.replaceChildren((0, dom_ts_1.icon)(liked ? dom_ts_1.ICONS.liked : dom_ts_1.ICONS.like));
         e.like.title = liked ? 'Remove like' : 'Like';
     }
     playState() {
@@ -3091,7 +3850,7 @@ class MiniPlayer {
             return;
         const playing = (0, track_ts_1.isPlaying)();
         e.root.classList.toggle('is-playing', playing);
-        e.play.replaceChildren((0, dom_ts_1.icon)(playing ? dom_ts_1.ICONS.pause : dom_ts_1.ICONS.play));
+        e.play.classList.toggle('is-on', playing);
         e.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
         e.play.title = playing ? 'Pause' : 'Play';
     }
@@ -3099,9 +3858,9 @@ class MiniPlayer {
         if (e.metaKey || e.ctrlKey || e.altKey)
             return;
         const keys = {
-            Space: () => (0, track_ts_1.press)('play'),
-            ArrowLeft: () => (0, track_ts_1.press)('prev'),
-            ArrowRight: () => (0, track_ts_1.press)('next'),
+            Space: () => this.els?.play.click(),
+            ArrowLeft: () => this.els?.prev.click(),
+            ArrowRight: () => this.els?.skip.click(),
         };
         const fn = keys[e.code];
         const t = e.target;
@@ -3115,9 +3874,247 @@ class MiniPlayer {
     }
 }
 exports.MiniPlayer = MiniPlayer;
+const fonts = () => `@font-face { font-family: 'Frost Figtree'; src: url('${chrome.runtime.getURL('fonts/figtree-latin-wght-normal.woff2')}') format('woff2'); font-weight: 300 900; }\n`;
 
 },
-"content/mini.css":(exports,__r)=>{exports.default="/* Frost's mini player, injected into its Picture-in-Picture window as a <style>. */\n\n:root {\n  --frst-bg: #12141c;\n  --frst-surface: #1b1e28;\n  --frst-raised: #262a36;\n  --frst-text: rgba(247, 247, 247, 0.94);\n  --frst-text2: rgba(230, 230, 230, 0.62);\n  --frst-text3: rgba(217, 217, 217, 0.34);\n  --frst-sep: rgba(230, 230, 230, 0.1);\n  --frst-accent: #9db4ff;\n  --frst-on-accent: #0b0d14;\n  --frst-glow: rgba(157, 180, 255, 0.45);\n  --ease: cubic-bezier(0.22, 1, 0.36, 1);\n  color-scheme: dark;\n}\n* {\n  box-sizing: border-box;\n}\nhtml,\nbody {\n  margin: 0;\n  height: 100%;\n  overflow: hidden;\n  background: var(--frst-bg);\n  color: var(--frst-text);\n  font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;\n  -webkit-font-smoothing: antialiased;\n  user-select: none;\n}\nbutton {\n  all: unset;\n  box-sizing: border-box;\n  cursor: pointer;\n}\n:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 2px;\n}\n[hidden] {\n  display: none !important;\n}\n\n.mini {\n  position: relative;\n  isolation: isolate;\n  height: 100%;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  grid-template-rows: minmax(0, 1fr) auto auto auto auto;\n  gap: 10px;\n  padding: 16px 18px 14px;\n}\n.bg {\n  position: absolute;\n  inset: -30%;\n  z-index: -2;\n  background: radial-gradient(circle at 40% 30%, var(--frst-glow), transparent 65%) center / cover no-repeat;\n  filter: blur(42px) saturate(1.6);\n  opacity: 0.75;\n  transition: background-image 600ms ease;\n}\n.mini::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  background: linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 25%, transparent), color-mix(in srgb, var(--frst-bg) 82%, transparent) 70%);\n}\n\n.art {\n  min-height: 0;\n  min-width: 0;\n  display: grid;\n  place-items: center;\n  /* The cover is the largest square that fits whatever room the window leaves it. */\n  container-type: size;\n}\n.art img {\n  width: min(100cqw, 100cqh);\n  height: min(100cqw, 100cqh);\n  object-fit: cover;\n  border-radius: 12px;\n  box-shadow: 0 22px 40px -18px var(--frst-glow), 0 12px 24px -12px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);\n  transform: scale(0.94);\n  transition: transform 500ms var(--ease);\n}\n.is-playing .art img {\n  transform: none;\n}\n.art img:not([src]) {\n  visibility: hidden;\n}\n\n.meta {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.text {\n  flex: 1;\n  min-width: 0;\n}\n.title,\n.artist {\n  margin: 0;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.title {\n  font-size: 15px;\n  font-weight: 650;\n  letter-spacing: -0.01em;\n}\n.artist {\n  color: var(--frst-text2);\n}\n\n.lyric {\n  display: none;\n  min-height: 2.6em;\n  text-align: center;\n}\n.has-lyric .lyric {\n  display: block;\n}\n.line,\n.line-next {\n  margin: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.line {\n  font-weight: 650;\n  font-size: 14px;\n  color: var(--frst-text);\n  /* The sung line may take two lines; only the preview of the next one is cut short. */\n  white-space: normal;\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n}\n.line-next {\n  font-size: 12px;\n  color: var(--frst-text3);\n}\n\n.track {\n  display: grid;\n  grid-template-columns: auto 1fr auto;\n  align-items: center;\n  gap: 8px;\n}\n.time {\n  font-size: 11px;\n  color: var(--frst-text2);\n  font-variant-numeric: tabular-nums;\n  min-width: 3.2ch;\n}\n.time:last-child {\n  text-align: right;\n}\n.bar {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 100%;\n  height: 16px;\n  margin: 0;\n  background: transparent;\n  cursor: pointer;\n}\n.bar::-webkit-slider-runnable-track {\n  height: 4px;\n  border-radius: 999px;\n  background: linear-gradient(to right, var(--frst-text) var(--fill, 0%), color-mix(in srgb, var(--frst-text) 20%, transparent) var(--fill, 0%));\n}\n.bar::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  width: 12px;\n  height: 12px;\n  margin-top: -4px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);\n  transform: scale(0);\n  transition: transform 160ms var(--ease);\n}\n.bar:hover::-webkit-slider-thumb,\n.bar:focus-visible::-webkit-slider-thumb,\n.bar:active::-webkit-slider-thumb {\n  transform: none;\n}\n\n.ctls {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  gap: 18px;\n}\n.ctl {\n  width: 38px;\n  height: 38px;\n  display: grid;\n  place-items: center;\n  border-radius: 50%;\n  color: var(--frst-text);\n  transition: background 160ms ease, transform 160ms var(--ease);\n}\n.ctl:hover {\n  background: color-mix(in srgb, var(--frst-text) 10%, transparent);\n}\n.ctl:active {\n  transform: scale(0.92);\n}\n.ctl svg {\n  width: 24px;\n  height: 24px;\n}\n.ctl.play {\n  width: 50px;\n  height: 50px;\n  background: var(--frst-text);\n  color: var(--frst-bg);\n  box-shadow: 0 10px 24px -10px var(--frst-glow);\n}\n.ctl.play:hover {\n  background: var(--frst-text);\n  transform: scale(1.05);\n}\n.ctl.play svg {\n  width: 26px;\n  height: 26px;\n}\n.ctl.like {\n  flex: none;\n  width: 32px;\n  height: 32px;\n  color: var(--frst-text2);\n}\n.ctl.like svg {\n  width: 19px;\n  height: 19px;\n}\n.ctl.like[aria-pressed='true'] {\n  color: var(--frst-accent);\n}\n\n/* A short, wide window becomes a strip: art on the left, everything else beside it. */\n@media (max-height: 260px) {\n  .mini {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-rows: auto auto 1fr;\n    column-gap: 14px;\n    row-gap: 6px;\n    padding: 12px 14px;\n  }\n  .art {\n    grid-row: 1 / 4;\n    align-self: stretch;\n    width: min(calc(100vh - 24px), 140px);\n  }\n  .meta,\n  .track,\n  .ctls {\n    grid-column: 2;\n  }\n  .lyric {\n    display: none !important;\n  }\n  .ctls {\n    justify-content: flex-start;\n    gap: 6px;\n  }\n  .ctl.play {\n    width: 40px;\n    height: 40px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  * {\n    transition: none !important;\n  }\n}\n"
+"content/glyphs.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.screenGlyph = exports.heartGlyph = exports.skipGlyph = exports.playGlyph = void 0;
+exports.runSkip = runSkip;
+exports.runHeart = runHeart;
+exports.runPress = runPress;
+exports.roll = roll;
+exports.followPointer = followPointer;
+const spring_ts_1 = __r("shared/spring.ts");
+const dom_ts_1 = __r("content/dom.ts");
+const sung_line_ts_1 = __r("content/sung-line.ts");
+const NS = 'http://www.w3.org/2000/svg';
+const POP = (0, spring_ts_1.spring)(420, 15);
+const SLIDE = (0, spring_ts_1.spring)(300, 24);
+function draw(cls, ...parts) {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', `frst-glyph ${cls}`);
+    for (const [name, d] of parts) {
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('class', name);
+        p.setAttribute('d', d);
+        svg.append(p);
+    }
+    return svg;
+}
+const TRIANGLE = 'M-3.4 -5.3 L4.1 0 L-3.4 5.3 Z';
+const HEART = 'M12 20.2C5.4 15.9 2.9 12.7 2.9 9.1c0-2.8 2.1-4.8 4.6-4.8 1.9 0 3.6 1 4.5 2.7.9-1.7 2.6-2.7 4.5-2.7 2.5 0 4.6 2 4.6 4.8 0 3.6-2.5 6.8-9.1 11.1Z';
+const playGlyph = () => draw('is-play', ['is-l', 'M8.4 5.6 L13.7 8.8 L13.7 15.2 L8.4 18.4 Z'], ['is-r', 'M13.7 8.8 L19 12 L19 12 L13.7 15.2 Z']);
+exports.playGlyph = playGlyph;
+const skipGlyph = (back = false) => draw(`is-skip${back ? ' is-back' : ''}`, ['is-0', TRIANGLE], ['is-1', TRIANGLE], ['is-2', TRIANGLE]);
+exports.skipGlyph = skipGlyph;
+const heartGlyph = () => draw('is-heart', ['is-line', HEART], ['is-fill', HEART]);
+exports.heartGlyph = heartGlyph;
+const screenGlyph = () => draw('is-screen', ['is-c', 'M4.5 9.5V6A1.5 1.5 0 0 1 6 4.5H9.5'], ['is-c', 'M14.5 4.5H18A1.5 1.5 0 0 1 19.5 6V9.5'], ['is-c', 'M19.5 14.5V18A1.5 1.5 0 0 1 18 19.5H14.5'], ['is-c', 'M9.5 19.5H6A1.5 1.5 0 0 1 4.5 18V14.5']);
+exports.screenGlyph = screenGlyph;
+function runSkip(button) {
+    if ((0, sung_line_ts_1.calm)())
+        return;
+    const [a, b, c] = ['is-0', 'is-1', 'is-2'].map((n) => button.querySelector(`.${n}`));
+    const at = (x, scale) => `translate(${x}px, 12px) scale(${scale})`;
+    const move = (el, frames) => el?.animate(frames, { duration: SLIDE.ms, easing: SLIDE.easing });
+    move(a, { transform: [at(1.5, 0), at(8.1, 1)], opacity: [0, 1] });
+    move(b, { transform: [at(8.1, 1), at(15.6, 1)] });
+    move(c, { transform: [at(15.6, 1), at(23, 0)], opacity: [1, 0] });
+}
+function runHeart(button, liked) {
+    if ((0, sung_line_ts_1.calm)())
+        return;
+    const heart = button.querySelector('.frst-glyph');
+    if (!liked)
+        return void heart?.animate({ scale: ['1', '0.82', '1'] }, { duration: 260, easing: 'ease-out' });
+    heart?.animate({ scale: ['0.55', '1'] }, { duration: POP.ms, easing: POP.easing });
+    const sparks = Array.from({ length: 10 }, (_, i) => {
+        const s = (0, dom_ts_1.h)('i', { class: `frst-spark${i % 2 ? ' is-small' : ''}` });
+        const turn = (i / 10) * 2 * Math.PI - Math.PI / 2;
+        const far = i % 2 ? 19 : 25;
+        const out = `${(Math.cos(turn) * far).toFixed(1)}px ${(Math.sin(turn) * far).toFixed(1)}px`;
+        button.append(s);
+        s.animate([{ translate: '0 0', scale: '0.2', opacity: 1 }, { translate: out, scale: '1', opacity: 1, offset: 0.55 }, { translate: out, scale: '0', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' });
+        return s;
+    });
+    window.setTimeout(() => sparks.forEach((s) => s.remove()), 640);
+}
+function runPress(button) {
+    if ((0, sung_line_ts_1.calm)())
+        return;
+    const ring = (0, dom_ts_1.h)('i', { class: 'frst-ring' });
+    button.append(ring);
+    const a = ring.animate({ scale: ['0.7', '1.45'], opacity: [0.55, 0] }, { duration: 520, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' });
+    a.onfinish = () => ring.remove();
+}
+function roll(el, text, dir = 1, axis = 'y') {
+    const old = el.lastElementChild;
+    if (old?.textContent === text)
+        return;
+    const next = (0, dom_ts_1.h)('span', {}, text);
+    if (!old || (0, sung_line_ts_1.calm)() || !el.offsetWidth)
+        return el.replaceChildren(next);
+    const at = (d) => (axis === 'y' ? `0 ${d}em` : `${d}em 0`);
+    el.replaceChildren(old, next);
+    old.setAttribute('aria-hidden', 'true');
+    const a = old.animate({ translate: ['0 0', at(-0.7 * dir)], opacity: [1, 0] }, { duration: 170, easing: 'ease-in', fill: 'forwards' });
+    a.onfinish = () => old.remove();
+    next.animate({ translate: [at(0.9 * dir), '0 0'], opacity: [0, 1] }, { duration: SLIDE.ms, easing: SLIDE.easing, delay: 60, fill: 'backwards' });
+}
+function followPointer(root) {
+    root.addEventListener('pointermove', (e) => {
+        const b = e.target instanceof Element ? e.target.closest('.frst-key') : null;
+        if (!b)
+            return;
+        const r = b.getBoundingClientRect();
+        b.style.setProperty('--mx', ((e.clientX - r.left) / r.width).toFixed(3));
+        b.style.setProperty('--my', ((e.clientY - r.top) / r.height).toFixed(3));
+    }, { passive: true });
+}
+
+},
+"content/mini.css":(exports,__r)=>{exports.default="/* Frost's mini player, written into its Picture-in-Picture window as a <style> after motion.css. */\n\n:root {\n  --frst-bg: #12141c;\n  --frst-surface: #1b1e28;\n  --frst-raised: #262a36;\n  --frst-text: rgba(247, 247, 247, 0.94);\n  --frst-text2: rgba(230, 230, 230, 0.62);\n  --frst-text3: rgba(217, 217, 217, 0.34);\n  --frst-sep: rgba(230, 230, 230, 0.1);\n  --frst-accent: #9db4ff;\n  --frst-on-accent: #0b0d14;\n  --frst-glow: rgba(157, 180, 255, 0.45);\n  --ease: cubic-bezier(0.22, 1, 0.36, 1);\n  color-scheme: dark;\n}\n* {\n  box-sizing: border-box;\n}\nhtml,\nbody {\n  margin: 0;\n  height: 100%;\n  overflow: hidden;\n  background: var(--frst-bg);\n  color: var(--frst-text);\n  font: 500 13px/1.35 'Frost Figtree', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;\n  -webkit-font-smoothing: antialiased;\n  user-select: none;\n}\n:focus-visible {\n  outline: 2px solid var(--frst-accent);\n  outline-offset: 2px;\n}\n[hidden] {\n  display: none !important;\n}\n\n.mini {\n  position: relative;\n  isolation: isolate;\n  height: 100%;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  grid-template-rows: minmax(0, 1fr) auto auto auto auto;\n  gap: 9px;\n  padding: 16px 18px 14px;\n}\n.bg {\n  position: absolute;\n  inset: -30%;\n  z-index: -2;\n  background: radial-gradient(circle at 40% 30%, var(--frst-glow), transparent 65%) center / cover no-repeat;\n  filter: blur(42px) saturate(1.6);\n  opacity: 0.75;\n  transition: background-image 600ms ease;\n}\n.mini::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  background: linear-gradient(to bottom, color-mix(in srgb, var(--frst-bg) 25%, transparent), color-mix(in srgb, var(--frst-bg) 82%, transparent) 70%);\n}\n\n.art {\n  min-height: 0;\n  min-width: 0;\n  display: grid;\n  place-items: center;\n  /* The cover is the largest square that fits whatever room the window leaves it. */\n  container-type: size;\n}\n.art img {\n  width: min(100cqw, 100cqh);\n  height: min(100cqw, 100cqh);\n  object-fit: cover;\n  border-radius: 12px;\n  box-shadow: 0 22px 40px -18px var(--frst-glow), 0 12px 24px -12px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);\n  transform: scale(0.94);\n  transition: transform 500ms var(--ease);\n}\n.is-playing .art img {\n  transform: none;\n}\n.art img:not([src]) {\n  visibility: hidden;\n}\n\n.meta {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.text {\n  flex: 1;\n  min-width: 0;\n}\n.title,\n.artist {\n  margin: 0;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.title {\n  font-size: 16px;\n  font-weight: 750;\n  letter-spacing: -0.02em;\n}\n.artist {\n  color: var(--frst-text2);\n}\n\n.lyric {\n  display: none;\n  align-content: center;\n  /* Two lines of the song and a glimpse of the next, whichever of them there are, so the cover keeps its size. */\n  height: 66px;\n  text-align: center;\n}\n.has-lyric .lyric {\n  display: grid;\n}\n.lyric .frst-sung {\n  font-size: 18px;\n  font-weight: 780;\n  line-height: 1.16;\n  letter-spacing: -0.02em;\n  text-wrap: balance;\n}\n.line-next {\n  margin: 3px 0 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12px;\n  color: var(--frst-text3);\n}\n.line-next:empty {\n  display: none;\n}\n\n.frst-seek {\n  gap: 8px;\n}\n.frst-seek .frst-time {\n  min-width: 3.2ch;\n  font-size: 11px;\n}\n.frst-seek-bar {\n  height: 18px;\n}\n.frst-seek-rail {\n  height: 5px;\n}\n.frst-seek-bar:hover .frst-seek-rail {\n  height: 9px;\n}\n.frst-seek-tip {\n  max-width: 200px;\n  padding: 5px 10px 6px;\n}\n\n.ctls {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  gap: 14px;\n}\n.frst-key.is-skip {\n  width: 44px;\n  height: 44px;\n}\n.frst-key.is-skip > svg {\n  width: 27px;\n  height: 27px;\n}\n.frst-key.is-play {\n  width: 54px;\n  height: 54px;\n  border-radius: 27px;\n}\n.frst-key.is-play.is-on {\n  border-radius: 19px;\n}\n.frst-key.is-play > svg {\n  width: 27px;\n  height: 27px;\n}\n.frst-key.is-like {\n  width: 34px;\n  height: 34px;\n}\n.frst-key.is-like > svg {\n  width: 20px;\n  height: 20px;\n}\n\n/* A short, wide window becomes a strip: art on the left, everything else beside it. */\n@media (max-height: 260px) {\n  .mini {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-rows: auto auto 1fr;\n    column-gap: 14px;\n    row-gap: 6px;\n    padding: 12px 14px;\n  }\n  .art {\n    grid-row: 1 / 4;\n    align-self: stretch;\n    width: min(calc(100vh - 24px), 140px);\n  }\n  .meta,\n  .frst-seek,\n  .ctls {\n    grid-column: 2;\n  }\n  .lyric {\n    display: none !important;\n  }\n  .ctls {\n    justify-content: flex-start;\n    gap: 6px;\n  }\n  .frst-key.is-play {\n    width: 42px;\n    height: 42px;\n    border-radius: 21px;\n  }\n  .frst-key.is-play.is-on {\n    border-radius: 15px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  * {\n    transition: none !important;\n  }\n}\n"
+},
+"content/motion.css":(exports,__r)=>{exports.default="/*\n * The parts of Frost that move with the song, used on the page and again inside the mini player's own window:\n * the sung line, and the faces of the transport buttons.\n */\n\n/* A spring with a little give, for things you press. */\n:root {\n  --frst-pop: linear(0, 0.101, 0.329, 0.592, 0.826, 1, 1.105, 1.149, 1.148, 1.12, 1.08, 1.042, 1.011, 0.99, 0.979, 0.977, 0.979, 0.985, 0.991, 0.996, 1);\n}\n\n/* ---------- The sung line ---------- */\n\n.frst-sung {\n  position: relative;\n  isolation: isolate;\n  display: block;\n  transform-origin: 0 50%;\n}\n/* Light behind the words, in the song's own colour. */\n.frst-sung::before {\n  content: '';\n  position: absolute;\n  z-index: -1;\n  inset: -0.7em -1.4em;\n  border-radius: 50%;\n  background: radial-gradient(closest-side, color-mix(in srgb, var(--frst-glow, transparent) 46%, transparent), transparent);\n  opacity: 0;\n  pointer-events: none;\n}\n.frst-w {\n  position: relative;\n  display: inline-block;\n  max-width: 100%;\n}\n/* Backing vocals, as lyrics write them in brackets: quieter. */\n.frst-w.is-aside {\n  font-size: 0.86em;\n  font-weight: 500;\n}\n.frst-w i {\n  display: inline-block;\n  font-style: inherit;\n  white-space: pre;\n}\n/* Word by word: each word is a window onto a strip that is lit on the left and dim on the right, and singing slides the\n   strip along. At 100% the word is dim and at 0% it's lit, whatever its width. */\n.frst-sung.is-timed.is-singing .frst-w {\n  --edge: 0.55em;\n  /* Room for the glow of a held word inside the mask. */\n  padding: 0.3em 0.34em;\n  margin: -0.3em -0.34em;\n  -webkit-mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;\n  mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;\n}\n.frst-w[data-text]::after {\n  content: attr(data-text);\n  position: absolute;\n  inset: 0;\n  padding: inherit;\n  white-space: nowrap;\n  color: transparent;\n  text-shadow: 0 0 0.16em color-mix(in srgb, var(--frst-text, #fff) 70%, transparent), 0 0 0.6em var(--frst-glow, #fff);\n  opacity: 0;\n  pointer-events: none;\n}\n.frst-dots {\n  display: inline-flex;\n  gap: 0.24em;\n  padding: 0.34em 0.1em;\n}\n.frst-dots[hidden] {\n  display: none;\n}\n.frst-dots i {\n  width: 0.3em;\n  height: 0.3em;\n  border-radius: 50%;\n  background: currentColor;\n  opacity: 0.28;\n}\n/* One line at a time: the leaving line is taken out of the flow, so the place is the size of the new one. */\n.frst-live {\n  position: relative;\n  min-width: 0;\n}\n.frst-live .frst-sung {\n  transform-origin: 50% 50%;\n}\n\n/* ---------- Buttons ---------- */\n\n.frst-key {\n  --mx: 0.5;\n  --my: 0.5;\n  all: unset;\n  box-sizing: border-box;\n  position: relative;\n  isolation: isolate;\n  flex: none;\n  display: inline-grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  border-radius: 999px;\n  color: var(--frst-text, #fff);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n  transition: scale 620ms var(--frst-pop), color 200ms ease, border-radius 620ms var(--frst-pop), opacity 200ms ease;\n}\n/* Down fast, back up on the spring above. */\n.frst-key:active {\n  scale: 0.86;\n  transition: scale 90ms ease-out, color 200ms ease;\n}\n.frst-key[hidden] {\n  display: none;\n}\n.frst-key:disabled {\n  opacity: 0.35;\n  cursor: default;\n}\n.frst-key:focus-visible {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 3px;\n}\n/* Glass lit from wherever the pointer is. */\n.frst-key::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), color-mix(in srgb, var(--frst-text, #fff) 26%, transparent), color-mix(in srgb, var(--frst-text, #fff) 8%, transparent) 70%);\n  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--frst-text, #fff) 34%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--frst-text, #fff) 12%, transparent);\n  opacity: 0;\n  scale: 0.8;\n  transition: opacity 180ms ease, scale 420ms var(--frst-pop);\n}\n.frst-key:not(:disabled):hover::before,\n.frst-key:focus-visible::before {\n  opacity: 1;\n  scale: 1;\n}\n.frst-key > svg {\n  width: 22px;\n  height: 22px;\n  /* The face leans a little toward the pointer. */\n  translate: calc((var(--mx) - 0.5) * 3px) calc((var(--my) - 0.5) * 3px);\n  transition: translate 200ms ease-out;\n}\n.frst-key:not(:hover) > svg {\n  translate: 0 0;\n}\n.frst-ring {\n  position: absolute;\n  inset: 0;\n  z-index: -2;\n  border-radius: inherit;\n  box-shadow: inset 0 0 0 1.5px var(--frst-accent, #9db4ff), 0 0 16px var(--frst-glow, transparent);\n  opacity: 0;\n  pointer-events: none;\n}\n.frst-spark {\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: 5px;\n  height: 5px;\n  margin: -2.5px;\n  border-radius: 50%;\n  background: var(--frst-accent, #9db4ff);\n  pointer-events: none;\n}\n.frst-spark.is-small {\n  width: 3px;\n  height: 3px;\n  margin: -1.5px;\n  background: var(--frst-text, #fff);\n}\n\n/* Play: a lit button in the song's own colour. Round to start, and squarer while the music runs. */\n.frst-key.is-play {\n  width: 68px;\n  height: 68px;\n  border-radius: 34px;\n  color: var(--frst-on-accent, #0b0d14);\n  background: linear-gradient(180deg, color-mix(in srgb, var(--frst-accent, #9db4ff), #fff 26%), var(--frst-accent, #9db4ff) 58%, color-mix(in srgb, var(--frst-accent, #9db4ff), #000 10%));\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 10px 26px -8px var(--frst-glow, rgba(0, 0, 0, 0.5)), 0 6px 14px -8px rgba(0, 0, 0, 0.6);\n}\n.frst-key.is-play.is-on {\n  border-radius: 24px;\n}\n.frst-key.is-play::before {\n  z-index: 0;\n  scale: 1;\n  background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(255, 255, 255, 0.5), transparent 62%);\n  box-shadow: none;\n}\n.frst-key.is-play > svg {\n  position: relative;\n  width: 32px;\n  height: 32px;\n}\n.frst-key.is-skip {\n  width: 54px;\n  height: 54px;\n}\n.frst-key.is-skip > svg {\n  width: 32px;\n  height: 32px;\n}\n.frst-key.is-tool {\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-key.is-tool:not(:disabled):hover {\n  color: var(--frst-text, #fff);\n}\n.frst-key.is-tool:is([aria-pressed='true'], .is-on) {\n  color: var(--frst-accent, #9db4ff);\n}\n.frst-key.is-tool:is([aria-pressed='true'], .is-on)::before {\n  opacity: 1;\n  scale: 1;\n  background: color-mix(in srgb, var(--frst-accent, #9db4ff) 18%, transparent);\n  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frst-accent, #9db4ff) 34%, transparent);\n}\n\n.frst-glyph {\n  overflow: visible;\n  fill: currentColor;\n  stroke: currentColor;\n  stroke-width: 1.9;\n  stroke-linejoin: round;\n  stroke-linecap: round;\n}\n/* A triangle in two halves, and the two bars they turn into. */\n.frst-glyph.is-play path {\n  transition: d 420ms var(--frst-pop);\n}\n.is-on > .frst-glyph .is-l {\n  d: path('M7.6 5.6 L9.6 5.6 L9.6 18.4 L7.6 18.4 Z');\n}\n.is-on > .frst-glyph .is-r {\n  d: path('M14.4 5.6 L16.4 5.6 L16.4 18.4 L14.4 18.4 Z');\n}\n.frst-glyph.is-skip {\n  stroke-width: 1.7;\n}\n.frst-glyph.is-back {\n  scale: -1 1;\n}\n.frst-glyph .is-0 {\n  transform: translate(8.1px, 12px);\n  opacity: 0;\n}\n.frst-glyph .is-1 {\n  transform: translate(8.1px, 12px);\n}\n.frst-glyph .is-2 {\n  transform: translate(15.6px, 12px);\n}\n.frst-glyph.is-heart {\n  stroke-width: 1.8;\n}\n.frst-glyph .is-line {\n  fill: none;\n}\n.frst-glyph .is-fill {\n  transform-box: fill-box;\n  transform-origin: 50% 55%;\n  scale: 0;\n  opacity: 0;\n  transition: scale 420ms var(--frst-pop), opacity 120ms ease;\n}\n[aria-pressed='true'] > .frst-glyph .is-fill {\n  scale: 1;\n  opacity: 1;\n}\n.frst-glyph .is-c {\n  fill: none;\n  transform-box: fill-box;\n  transform-origin: 50% 50%;\n  transition: rotate 520ms var(--frst-pop);\n}\n.is-on > .frst-glyph .is-c {\n  rotate: 180deg;\n}\n\n/* ---------- The song as a line ---------- */\n\n.frst-seek {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 14px;\n}\n.frst-seek .frst-time {\n  min-width: 34px;\n  font-size: 12.5px;\n  font-weight: 600;\n  letter-spacing: 0;\n  font-variant-numeric: tabular-nums;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-seek .frst-time:last-child {\n  text-align: right;\n}\n.frst-seek-bar {\n  position: relative;\n  display: block;\n  height: 22px;\n}\n.frst-seek-rail {\n  position: absolute;\n  left: 0;\n  right: 0;\n  top: 50%;\n  height: 6px;\n  translate: 0 -50%;\n  border-radius: 99px;\n  overflow: hidden;\n  background: color-mix(in srgb, var(--frst-text, #fff) 17%, transparent);\n  transition: height 420ms var(--frst-pop);\n}\n.frst-seek-bar:hover .frst-seek-rail,\n.frst-seek-bar:has(:focus-visible) .frst-seek-rail {\n  height: 12px;\n}\n.frst-seek-run,\n.frst-seek-fill {\n  position: absolute;\n  inset: 0;\n}\n.frst-seek-fill {\n  border-radius: inherit;\n  translate: -100% 0;\n  /* Brightest at the playhead. */\n  background: linear-gradient(90deg, color-mix(in srgb, var(--frst-accent, #9db4ff) 72%, transparent), var(--frst-accent, #9db4ff) 60%, color-mix(in srgb, var(--frst-accent, #9db4ff), #fff 42%));\n}\n.frst-seek-input {\n  -webkit-appearance: none;\n  appearance: none;\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  margin: 0;\n  opacity: 0;\n  cursor: pointer;\n}\n.frst-seek-input::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  width: 1px;\n  height: 22px;\n}\n.frst-seek-input:disabled {\n  cursor: default;\n}\n.frst-seek-bar:has(:focus-visible) {\n  outline: 2px solid var(--frst-accent, #9db4ff);\n  outline-offset: 2px;\n  border-radius: 8px;\n}\n/* The section that repeats, between its two flags. */\n.frst-seek-section {\n  position: absolute;\n  top: 0;\n  bottom: 0;\n  min-width: 2px;\n  box-sizing: border-box;\n  border-inline: 2px solid var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-text, #fff) 14%, transparent);\n  border-radius: 4px;\n  pointer-events: none;\n}\n.frst-seek-section[hidden] {\n  display: none;\n}\n.frst-seek-section.is-open {\n  border-right: 0;\n  border-radius: 1px;\n}\n.frst-seek-section b {\n  position: absolute;\n  bottom: calc(100% + 1px);\n  font-size: 10px;\n  font-weight: 800;\n  line-height: 1;\n  color: var(--frst-text, #fff);\n}\n.frst-seek-section b:first-child {\n  left: -4px;\n}\n.frst-seek-section b:last-child {\n  right: -4px;\n}\n.frst-seek-section.is-open b:last-child {\n  display: none;\n}\n.frst-seek-tip {\n  position: absolute;\n  left: 0;\n  bottom: calc(100% + 9px);\n  translate: -50% 0;\n  display: grid;\n  justify-items: center;\n  gap: 1px;\n  width: max-content;\n  max-width: 300px;\n  padding: 7px 13px 8px;\n  border-radius: 13px;\n  color: var(--frst-text, #fff);\n  background: color-mix(in srgb, var(--frst-raised, #262a36) 94%, transparent);\n  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frst-text, #fff) 14%, transparent), 0 14px 34px -12px rgba(0, 0, 0, 0.7);\n  pointer-events: none;\n}\n.frst-seek-tip[hidden] {\n  display: none;\n}\n.frst-seek-tip b {\n  font-size: 13px;\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n}\n.frst-seek-tip span {\n  max-width: 100%;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--frst-text2, rgba(255, 255, 255, 0.62));\n}\n.frst-seek-tip span:empty {\n  display: none;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .frst-key,\n  .frst-key *,\n  .frst-key::before,\n  .frst-seek-rail {\n    transition: none !important;\n  }\n  .frst-key:active {\n    scale: 1;\n    opacity: 0.7;\n  }\n}\n"
+},
+"content/seek-bar.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SeekBar = void 0;
+const art_ts_1 = __r("shared/art.ts");
+const spring_ts_1 = __r("shared/spring.ts");
+const clock_ts_1 = __r("content/clock.ts");
+const dom_ts_1 = __r("content/dom.ts");
+const sung_line_ts_1 = __r("content/sung-line.ts");
+const timeline_ts_1 = __r("content/timeline.ts");
+const track_ts_1 = __r("content/track.ts");
+const CATCH_UP = (0, spring_ts_1.spring)(170, 24);
+const JUMP = 1.5;
+class SeekBar {
+    wordsAt;
+    el;
+    now = (0, dom_ts_1.h)('span', { class: 'frst-time' }, '0:00');
+    total = (0, dom_ts_1.h)('span', { class: 'frst-time' }, '0:00');
+    input = (0, dom_ts_1.h)('input', { class: 'frst-seek-input', type: 'range', min: 0, max: 1, step: 'any', value: 0, 'aria-label': 'Seek' });
+    fill = (0, dom_ts_1.h)('i', { class: 'frst-seek-fill' });
+    run = (0, dom_ts_1.h)('span', { class: 'frst-seek-run' }, this.fill);
+    section = (0, dom_ts_1.h)('span', { class: 'frst-seek-section', 'aria-hidden': 'true', hidden: true }, (0, dom_ts_1.h)('b', {}, 'A'), (0, dom_ts_1.h)('b', {}, 'B'));
+    tip = (0, dom_ts_1.h)('span', { class: 'frst-seek-tip', 'aria-hidden': 'true', hidden: true }, (0, dom_ts_1.h)('b'), (0, dom_ts_1.h)('span'));
+    time = new timeline_ts_1.Timeline();
+    length = 0;
+    at = 0;
+    on = false;
+    holding = false;
+    constructor(wordsAt) {
+        this.wordsAt = wordsAt;
+        const bar = (0, dom_ts_1.h)('span', { class: 'frst-seek-bar' }, (0, dom_ts_1.h)('span', { class: 'frst-seek-rail' }, this.run), this.section, this.input, this.tip);
+        this.el = (0, dom_ts_1.h)('div', { class: 'frst-seek' }, this.now, bar, this.total);
+        this.input.addEventListener('input', () => {
+            const from = this.at;
+            const first = !this.holding;
+            this.holding = true;
+            this.paint(Number(this.input.value) * this.length);
+            if (first)
+                this.catchUp(from);
+        });
+        this.input.addEventListener('change', () => {
+            this.holding = false;
+            (0, track_ts_1.seek)(Number(this.input.value) * this.length);
+            this.follow();
+            if (!bar.matches(':hover'))
+                this.tip.hidden = true;
+        });
+        bar.addEventListener('pointermove', (e) => this.look(e), { passive: true });
+        bar.addEventListener('pointerleave', () => {
+            if (!this.holding)
+                this.tip.hidden = true;
+        });
+        (0, clock_ts_1.onSong)(() => this.follow());
+    }
+    get isHeld() {
+        return this.holding;
+    }
+    owns(t) {
+        return t === this.input;
+    }
+    setOn(on) {
+        this.on = on;
+        if (on)
+            this.follow();
+        else {
+            this.time.clear();
+            this.length = 0;
+        }
+    }
+    setSection({ a, b }) {
+        const d = (0, track_ts_1.songLength)();
+        this.section.hidden = a === null || !d;
+        if (a === null || !d)
+            return;
+        this.section.classList.toggle('is-open', b === null);
+        this.section.style.left = `${(a / d) * 100}%`;
+        this.section.style.width = `${(((b ?? a) - a) / d) * 100}%`;
+    }
+    follow() {
+        if (!this.on || this.holding)
+            return;
+        const song = (0, clock_ts_1.readSong)();
+        const length = (0, track_ts_1.songLength)();
+        const before = this.at;
+        if (length !== this.length || this.time.empty) {
+            this.time.clear();
+            this.length = length;
+            this.input.disabled = !length;
+            say(this.total, (0, art_ts_1.formatTime)(length));
+            if (length)
+                this.time.add(this.fill, { translate: ['-100% 0', '0 0'] }, 0, length * 1000);
+        }
+        if (!length)
+            return this.paint(0);
+        this.time.follow(song);
+        this.paint(song.t);
+        this.catchUp(before);
+    }
+    catchUp(from) {
+        const by = from - this.at;
+        if (Math.abs(by) < JUMP || !this.length || (0, sung_line_ts_1.calm)())
+            return;
+        this.run.animate({ translate: [`${Math.max(-100, Math.min(100, (by / this.length) * 100))}% 0`, '0 0'] }, { duration: CATCH_UP.ms, easing: CATCH_UP.easing });
+    }
+    paint(t) {
+        this.at = t;
+        say(this.now, (0, art_ts_1.formatTime)(t));
+        const share = this.length ? Math.min(1, t / this.length) : 0;
+        if (this.holding)
+            this.time.follow({ t, at: performance.now(), rate: 1, running: false });
+        else
+            this.input.value = String(share);
+        this.input.setAttribute('aria-valuetext', `${(0, art_ts_1.formatTime)(t)} of ${(0, art_ts_1.formatTime)(this.length)}`);
+    }
+    look(e) {
+        const r = this.input.getBoundingClientRect();
+        if (!this.length || !r.width)
+            return;
+        const share = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        const t = share * this.length;
+        const [time, words] = this.tip.children;
+        say(time, (0, art_ts_1.formatTime)(t));
+        say(words, this.wordsAt(t));
+        this.tip.hidden = false;
+        const half = this.tip.offsetWidth / 2;
+        const x = share * r.width;
+        this.tip.style.left = `${Math.min(r.width - half, Math.max(half, x))}px`;
+        this.tip.style.setProperty('--point', `${x}px`);
+    }
+}
+exports.SeekBar = SeekBar;
+function say(el, text) {
+    if (el.textContent !== text)
+        el.textContent = text;
+}
+
 },
 "content/practice.ts":(exports,__r)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -3416,10 +4413,10 @@ function mergePlays(a, b) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Room = void 0;
 const art_ts_1 = __r("shared/art.ts");
-const practice_ts_1 = __r("shared/practice.ts");
 const backdrop_ts_1 = __r("content/backdrop.ts");
-const commands_ts_1 = __r("content/commands.ts");
+const deck_ts_1 = __r("content/deck.ts");
 const dom_ts_1 = __r("content/dom.ts");
+const live_line_ts_1 = __r("content/live-line.ts");
 const lyrics_ts_1 = __r("content/lyrics.ts");
 const track_ts_1 = __r("content/track.ts");
 const visualizer_ts_1 = __r("content/visualizer.ts");
@@ -3427,12 +4424,16 @@ const IDLE_MS = 3500;
 const REACH = 2;
 const QUEUE_ROWS = 40;
 const QUICK_SPEEDS = [1, 1.25, 1.5, 0.75];
+const BACK_MS = 2500;
 class Room {
     lyrics;
     saveReadings;
     practice;
+    showKeys;
     root = null;
     els;
+    deck;
+    line;
     lyricsView = null;
     lyricsOn = false;
     lyricsMode = false;
@@ -3444,17 +4445,38 @@ class Room {
     slots = new WeakMap();
     lastFocus = null;
     release = null;
-    scrubbing = false;
+    wentBack = -Infinity;
     idleTimer = 0;
     wake = null;
     wakeAsked = false;
     shown = false;
-    constructor(lyrics, saveReadings, practice) {
+    constructor(lyrics, saveReadings, practice, showKeys) {
         this.lyrics = lyrics;
         this.saveReadings = saveReadings;
         this.practice = practice;
+        this.showKeys = showKeys;
+        this.deck = new deck_ts_1.Deck({
+            play: () => (0, track_ts_1.press)('play'),
+            prev: () => {
+                this.wentBack = performance.now();
+                (0, track_ts_1.press)('prev');
+            },
+            next: () => (0, track_ts_1.press)('next'),
+            like: () => {
+                this.deck.expectLike();
+                (0, track_ts_1.like)();
+            },
+            section: () => this.practice.mark(),
+            speed: () => {
+                const i = QUICK_SPEEDS.indexOf(this.practice.speed);
+                this.practice.setSpeed(QUICK_SPEEDS[(i + 1) % QUICK_SPEEDS.length]);
+            },
+            lyrics: () => this.setLyricsMode(!this.lyricsMode),
+            queue: () => this.setQueueShown(!this.queueShown),
+            screen: () => this.toggleScreen(),
+        }, (seconds) => (this.lyricsOn ? this.lyrics.wordsAt(seconds) : ''));
+        this.line = new live_line_ts_1.LiveLine(lyrics, (now) => this.root?.classList.toggle('has-line', !!now));
         document.addEventListener('keydown', (e) => this.onKey(e), true);
-        document.addEventListener('timeupdate', () => this.progress(), true);
         document.addEventListener('play', () => this.playState(), true);
         document.addEventListener('pause', () => this.playState(), true);
         document.addEventListener('fullscreenchange', () => this.screenState());
@@ -3484,21 +4506,23 @@ class Room {
         this.lyricsOn = on;
         if (!on)
             this.setLyricsMode(false);
-        if (this.root) {
-            this.els.lyricsBtn.hidden = !on;
-            this.els.keys.textContent = this.keysHint();
-        }
+        this.deck.setOffered('lyrics', on);
+        this.syncLine();
+    }
+    syncLine() {
+        this.line.setOn(this.shown && this.lyricsOn && !this.lyricsMode);
     }
     setLyricsMode(on) {
         this.lyricsMode = on && this.lyricsOn;
+        this.deck.setPressed('lyrics', this.lyricsMode);
+        this.syncLine();
         if (!this.root)
             return;
         this.root.classList.toggle('is-lyrics', this.lyricsMode);
-        this.els.lyricsBtn.setAttribute('aria-pressed', String(this.lyricsMode));
         if (this.lyricsMode) {
             this.lyricsView ??= new lyrics_ts_1.LyricsView(this.lyrics, this.saveReadings);
             if (!this.lyricsView.el.isConnected)
-                this.root.querySelector('.frst-stage').append(this.lyricsView.el);
+                this.els.stage.append(this.lyricsView.el);
         }
         if (this.isOpen)
             this.renderFlow();
@@ -3506,7 +4530,7 @@ class Room {
     setQueueShown(on) {
         this.queueShown = on;
         this.root?.classList.toggle('is-queue', on);
-        this.els.queueBtn.setAttribute('aria-pressed', String(on));
+        this.deck.setPressed('queue', on);
         this.els.queue.inert = !on;
         if (on)
             this.renderQueue();
@@ -3521,6 +4545,8 @@ class Room {
         }
         this.shown = true;
         root.hidden = false;
+        this.deck.seek.setOn(true);
+        this.syncLine();
         this.update((0, track_ts_1.readTrack)());
         this.practiceState();
         this.likeState();
@@ -3542,8 +4568,11 @@ class Room {
         if (document.fullscreenElement)
             void document.exitFullscreen();
         window.setTimeout(() => {
-            if (!this.shown)
-                root.hidden = true;
+            if (this.shown)
+                return;
+            root.hidden = true;
+            this.deck.seek.setOn(false);
+            this.syncLine();
         }, 420);
         this.release?.();
         this.release = null;
@@ -3553,12 +4582,8 @@ class Room {
     update(track) {
         if (!this.root)
             return;
-        const line = (el, text) => {
-            if (el.textContent !== text)
-                el.replaceChildren((0, dom_ts_1.h)('span', {}, text));
-        };
-        line(this.els.title, track?.title || 'Nothing playing');
-        line(this.els.sub, [track?.artist, track?.album].filter(Boolean).join(' · ') || 'Play something on YouTube Music');
+        const back = performance.now() - this.wentBack < BACK_MS;
+        this.deck.setTrack(track?.title || 'Nothing playing', [track?.artist, track?.album].filter(Boolean).join(' · ') || 'Play something on YouTube Music', back ? -1 : 1);
         this.backdrop.set(track?.art ?? null);
         if (this.isOpen) {
             this.renderFlow();
@@ -3569,87 +4594,32 @@ class Room {
                 this.renderQueue();
             }, 900);
         }
-        this.progress();
         this.playState();
     }
     likeState() {
-        if (!this.root || !this.isOpen)
-            return;
-        const liked = (0, track_ts_1.likeState)();
-        const b = this.els.like;
-        b.disabled = liked === null;
-        if (b.getAttribute('aria-pressed') === String(!!liked))
-            return;
-        b.setAttribute('aria-pressed', String(!!liked));
-        b.replaceChildren((0, dom_ts_1.icon)(liked ? dom_ts_1.ICONS.liked : dom_ts_1.ICONS.like));
-        b.title = liked ? 'Remove like' : 'Like';
+        if (this.isOpen)
+            this.deck.setLiked((0, track_ts_1.likeState)());
     }
     practiceState() {
-        if (!this.root)
+        if (!this.isOpen)
             return;
-        const { loop, speed } = this.practice;
-        const { a, b } = loop;
-        const d = (0, track_ts_1.songLength)();
-        const btn = this.els.loop;
-        btn.setAttribute('aria-pressed', String(a !== null));
-        btn.classList.toggle('is-waiting', a !== null && b === null);
-        btn.title = `${a === null ? 'Repeat a section: press at its start' : b === null ? 'Now press at its end' : 'Stop repeating'} (${(0, commands_ts_1.altShift)('R')})`;
-        btn.setAttribute('aria-label', btn.title);
-        const bar = this.els.bar;
-        bar.classList.toggle('has-loop', a !== null && d > 0);
-        if (a !== null && d) {
-            bar.style.setProperty('--from', `${(a / d) * 100}%`);
-            bar.style.setProperty('--to', `${((b ?? a) / d) * 100}%`);
-        }
-        this.els.speed.textContent = (0, practice_ts_1.formatSpeed)(speed);
-        this.els.speed.setAttribute('aria-label', `Speed: ${(0, practice_ts_1.formatSpeed)(speed)}. Change speed`);
-        this.els.speed.classList.toggle('is-set', speed !== 1);
+        this.deck.setSection(this.practice.loop);
+        this.deck.setSpeed(this.practice.speed);
     }
     build() {
         if (this.root)
             return;
-        const btn = (cls, label, face, onClick) => {
-            const b = (0, dom_ts_1.h)('button', { class: cls, type: 'button', 'aria-label': label, title: label }, face && (0, dom_ts_1.icon)(face));
-            b.addEventListener('click', onClick);
-            return b;
-        };
-        const pill = (label, key, face, onClick) => {
-            const b = (0, dom_ts_1.h)('button', { class: 'frst-room-pill', type: 'button', 'aria-pressed': 'false', title: `${label} (${key})` }, (0, dom_ts_1.icon)(face), (0, dom_ts_1.h)('span', {}, label));
+        const round = (label, face, onClick) => {
+            const b = (0, dom_ts_1.h)('button', { class: 'frst-key is-round', type: 'button', 'aria-label': label, title: label }, (0, dom_ts_1.icon)(face));
             b.addEventListener('click', onClick);
             return b;
         };
         const flow = (0, dom_ts_1.h)('div', { class: 'frst-flow' });
-        const title = (0, dom_ts_1.h)('h2', { class: 'frst-room-title' });
-        const sub = (0, dom_ts_1.h)('p', { class: 'frst-room-sub' });
-        const now = (0, dom_ts_1.h)('span', { class: 'frst-time' }, '0:00');
-        const total = (0, dom_ts_1.h)('span', { class: 'frst-time' }, '0:00');
-        const bar = (0, dom_ts_1.h)('input', { class: 'frst-track-bar', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Seek' });
-        bar.addEventListener('input', () => {
-            this.scrubbing = true;
-            const t = (Number(bar.value) / 1000) * (0, track_ts_1.songLength)();
-            now.textContent = (0, art_ts_1.formatTime)(t);
-            bar.style.setProperty('--fill', `${Number(bar.value) / 10}%`);
-            bar.setAttribute('aria-valuetext', (0, art_ts_1.formatTime)(t));
-        });
-        bar.addEventListener('change', () => {
-            (0, track_ts_1.seek)((Number(bar.value) / 1000) * (0, track_ts_1.songLength)());
-            this.scrubbing = false;
-        });
-        const play = btn('frst-ctl frst-ctl-play', 'Play', dom_ts_1.ICONS.play, () => (0, track_ts_1.press)('play'));
-        const likeBtn = btn('frst-ctl frst-ctl-small', 'Like', dom_ts_1.ICONS.like, () => (0, track_ts_1.like)());
-        likeBtn.setAttribute('aria-pressed', 'false');
-        const loop = btn('frst-ctl frst-ctl-small', 'Repeat a section', dom_ts_1.ICONS.loop, () => this.practice.mark());
-        const speed = btn('frst-ctl frst-ctl-small frst-ctl-speed', 'Speed', null, () => {
-            const i = QUICK_SPEEDS.indexOf(this.practice.speed);
-            this.practice.setSpeed(QUICK_SPEEDS[(i + 1) % QUICK_SPEEDS.length]);
-        });
-        const screen = btn('frst-ctl frst-ctl-small', 'Full screen (F)', dom_ts_1.ICONS.expand, () => this.toggleScreen());
-        const lyricsBtn = pill('Lyrics', 'L', dom_ts_1.ICONS.lyrics, () => this.setLyricsMode(!this.lyricsMode));
-        lyricsBtn.hidden = !this.lyricsOn;
-        const queueBtn = pill('Up next', 'Q', dom_ts_1.ICONS.queue, () => this.setQueueShown(!this.queueShown));
-        const keys = (0, dom_ts_1.h)('span', { class: 'frst-room-keys' }, this.keysHint());
+        const stage = (0, dom_ts_1.h)('div', { class: 'frst-stage' }, flow);
         const queue = (0, dom_ts_1.h)('aside', { class: 'frst-room-queue', 'aria-label': 'Up next', inert: true });
-        const root = (0, dom_ts_1.h)('div', { id: 'frst-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', tabindex: -1, hidden: true }, this.backdrop.el, (0, dom_ts_1.h)('div', { class: 'frst-room-shade' }), this.viz.el, (0, dom_ts_1.h)('header', { class: 'frst-room-top' }, btn('frst-room-close', 'Close Listening Room (Esc)', dom_ts_1.ICONS.close, () => this.close()), (0, dom_ts_1.h)('span', { class: 'frst-room-label' }, 'Listening Room · Frost by Apurva'), keys, lyricsBtn, queueBtn), (0, dom_ts_1.h)('div', { class: 'frst-stage' }, flow), queue, (0, dom_ts_1.h)('footer', { class: 'frst-room-dock' }, (0, dom_ts_1.h)('div', { class: 'frst-room-meta' }, title, sub), (0, dom_ts_1.h)('div', { class: 'frst-track' }, now, bar, total), (0, dom_ts_1.h)('div', { class: 'frst-ctls' }, likeBtn, loop, btn('frst-ctl', 'Previous', dom_ts_1.ICONS.prev, () => (0, track_ts_1.press)('prev')), play, btn('frst-ctl', 'Next', dom_ts_1.ICONS.next, () => (0, track_ts_1.press)('next')), speed, screen)));
+        const line = (0, dom_ts_1.h)('button', { class: 'frst-room-line', type: 'button', 'aria-label': 'Show all the lyrics', title: 'All the lyrics (L)' }, this.line.el);
+        line.addEventListener('click', () => this.setLyricsMode(true));
+        const root = (0, dom_ts_1.h)('div', { id: 'frst-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', tabindex: -1, hidden: true }, this.backdrop.el, (0, dom_ts_1.h)('div', { class: 'frst-room-shade' }), this.viz.el, (0, dom_ts_1.h)('header', { class: 'frst-room-top' }, round('Close Listening Room (Esc)', dom_ts_1.ICONS.close, () => this.close()), (0, dom_ts_1.h)('span', { class: 'frst-room-label' }, 'Listening Room · Frost by Apurva'), round('Keyboard shortcuts (I)', dom_ts_1.ICONS.info, () => this.showKeys())), stage, line, queue, this.deck.el);
         root.dataset.covers = this.covers;
         flow.addEventListener('pointermove', (e) => this.leanCover(e));
         flow.addEventListener('pointerleave', () => this.leanCover(null));
@@ -3671,11 +4641,8 @@ class Room {
         });
         document.body.append(root);
         this.root = root;
-        this.els = { flow, title, sub, now, total, bar, play, like: likeBtn, loop, speed, screen, lyricsBtn, queueBtn, queue, keys };
+        this.els = { stage, flow, queue };
         this.setLyricsMode(this.lyricsMode);
-    }
-    keysHint() {
-        return `Space play · ← → skip${this.lyricsOn ? ' · L lyrics' : ''} · Q up next · F full screen`;
     }
     slotsNow() {
         const track = (0, track_ts_1.readTrack)();
@@ -3805,30 +4772,12 @@ class Room {
             return row;
         })));
     }
-    progress() {
-        if (!this.root || !this.isOpen)
-            return;
-        const { now, total, bar } = this.els;
-        const t = (0, track_ts_1.media)()?.currentTime ?? 0;
-        const d = (0, track_ts_1.songLength)();
-        total.textContent = (0, art_ts_1.formatTime)(d);
-        bar.disabled = !d;
-        if (this.scrubbing)
-            return;
-        now.textContent = (0, art_ts_1.formatTime)(t);
-        bar.value = String(d ? Math.round((t / d) * 1000) : 0);
-        bar.style.setProperty('--fill', `${d ? Math.min(100, (t / d) * 100) : 0}%`);
-        bar.setAttribute('aria-valuetext', `${(0, art_ts_1.formatTime)(t)} of ${(0, art_ts_1.formatTime)(d)}`);
-    }
     playState() {
         if (!this.root)
             return;
         const playing = (0, track_ts_1.isPlaying)();
         this.root.classList.toggle('is-playing', playing);
-        const b = this.els.play;
-        b.replaceChildren((0, dom_ts_1.icon)(playing ? dom_ts_1.ICONS.pause : dom_ts_1.ICONS.play));
-        b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-        b.title = playing ? 'Pause' : 'Play';
+        this.deck.setPlaying(playing);
         if (this.isOpen)
             this.stir();
         this.keepAwake();
@@ -3839,8 +4788,8 @@ class Room {
         this.root.classList.remove('is-idle');
         window.clearTimeout(this.idleTimer);
         this.idleTimer = window.setTimeout(() => {
-            const busy = this.root?.querySelector('.frst-room-dock:hover, .frst-room-top:hover, .frst-room-queue:hover, :focus-visible');
-            if (this.isOpen && (0, track_ts_1.isPlaying)() && !busy && !this.scrubbing)
+            const busy = this.root?.querySelector('.frst-deck:hover, .frst-room-top:hover, .frst-room-queue:hover, :focus-visible');
+            if (this.isOpen && (0, track_ts_1.isPlaying)() && !busy && !this.deck.seek.isHeld)
                 this.root?.classList.add('is-idle');
         }, IDLE_MS);
     }
@@ -3851,10 +4800,7 @@ class Room {
     screenState() {
         if (!this.root)
             return;
-        const full = !!document.fullscreenElement;
-        this.els.screen.replaceChildren((0, dom_ts_1.icon)(full ? dom_ts_1.ICONS.shrink : dom_ts_1.ICONS.expand));
-        this.els.screen.title = full ? 'Leave full screen (F)' : 'Full screen (F)';
-        this.els.screen.setAttribute('aria-label', this.els.screen.title);
+        this.deck.setScreen(!!document.fullscreenElement);
         this.keepAwake();
     }
     keepAwake() {
@@ -3879,7 +4825,7 @@ class Room {
             .finally(() => (this.wakeAsked = false));
     }
     onKey(e) {
-        if ((0, dom_ts_1.isTypingTarget)(e.target) && e.target !== this.els?.bar)
+        if ((0, dom_ts_1.isTypingTarget)(e.target) && !this.deck.seek.owns(e.target))
             return;
         if (e.altKey && e.shiftKey && e.code === 'KeyL') {
             e.preventDefault();
@@ -3895,17 +4841,19 @@ class Room {
         const target = e.target;
         if (e.code === 'Space' && target.closest('button:focus-visible'))
             return void e.stopPropagation();
-        if (e.code.startsWith('Arrow') && target === this.els.bar)
+        if (e.code.startsWith('Arrow') && this.deck.seek.owns(target))
             return void e.stopPropagation();
         const nudge = (s) => (0, track_ts_1.seek)(((0, track_ts_1.media)()?.currentTime ?? 0) + s);
+        const tap = (k) => this.deck.press(k);
         const keys = {
             Escape: () => (this.queueShown ? this.setQueueShown(false) : this.close()),
-            Space: () => (0, track_ts_1.press)('play'),
-            ArrowLeft: () => (e.shiftKey ? nudge(-5) : (0, track_ts_1.press)('prev')),
-            ArrowRight: () => (e.shiftKey ? nudge(5) : (0, track_ts_1.press)('next')),
-            KeyL: () => this.setLyricsMode(!this.lyricsMode),
-            KeyQ: () => this.setQueueShown(!this.queueShown),
-            KeyF: () => this.toggleScreen(),
+            Space: () => tap('play'),
+            ArrowLeft: () => (e.shiftKey ? nudge(-5) : tap('prev')),
+            ArrowRight: () => (e.shiftKey ? nudge(5) : tap('next')),
+            KeyL: () => this.lyricsOn && tap('lyrics'),
+            KeyQ: () => tap('queue'),
+            KeyF: () => tap('screen'),
+            KeyI: () => this.showKeys(),
         };
         const fn = keys[e.code];
         if (fn) {
@@ -3916,6 +4864,122 @@ class Room {
     }
 }
 exports.Room = Room;
+
+},
+"content/deck.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Deck = void 0;
+const practice_ts_1 = __r("shared/practice.ts");
+const commands_ts_1 = __r("content/commands.ts");
+const dom_ts_1 = __r("content/dom.ts");
+const glyphs_ts_1 = __r("content/glyphs.ts");
+const seek_bar_ts_1 = __r("content/seek-bar.ts");
+class Deck {
+    run;
+    el;
+    seek;
+    title = (0, dom_ts_1.h)('h2', { class: 'frst-deck-title' });
+    sub = (0, dom_ts_1.h)('p', { class: 'frst-deck-sub' });
+    speedFace = (0, dom_ts_1.h)('span', { class: 'frst-roll' }, (0, dom_ts_1.h)('span', {}, '1×'));
+    keys;
+    speed = 1;
+    constructor(run, wordsAt) {
+        this.run = run;
+        const key = (name, label, cls, ...face) => {
+            const b = (0, dom_ts_1.h)('button', { class: `frst-key ${cls}`, type: 'button', 'aria-label': label, title: label }, ...face);
+            b.addEventListener('click', () => this.press(name));
+            return b;
+        };
+        this.keys = {
+            like: key('like', 'Like', 'is-tool is-like', (0, glyphs_ts_1.heartGlyph)()),
+            prev: key('prev', 'Previous (←)', 'is-skip', (0, glyphs_ts_1.skipGlyph)(true)),
+            play: key('play', 'Play (Space)', 'is-play', (0, glyphs_ts_1.playGlyph)()),
+            next: key('next', 'Next (→)', 'is-skip', (0, glyphs_ts_1.skipGlyph)()),
+            section: key('section', 'Repeat a section', 'is-tool is-section', (0, dom_ts_1.h)('b', {}, 'A'), (0, dom_ts_1.h)('span', { class: 'frst-ab' }, (0, dom_ts_1.h)('i')), (0, dom_ts_1.h)('b', {}, 'B')),
+            speed: key('speed', 'Speed', 'is-tool is-speed', this.speedFace),
+            lyrics: key('lyrics', 'Lyrics (L)', 'is-tool', (0, dom_ts_1.icon)(dom_ts_1.ICONS.lyrics)),
+            queue: key('queue', 'Up next (Q)', 'is-tool', (0, dom_ts_1.icon)(dom_ts_1.ICONS.queue)),
+            screen: key('screen', 'Full screen (F)', 'is-tool', (0, glyphs_ts_1.screenGlyph)()),
+        };
+        const k = this.keys;
+        for (const name of ['like', 'section', 'lyrics', 'queue'])
+            k[name].setAttribute('aria-pressed', 'false');
+        this.seek = new seek_bar_ts_1.SeekBar(wordsAt);
+        this.el = (0, dom_ts_1.h)('footer', { class: 'frst-room-dock' }, (0, dom_ts_1.h)('div', { class: 'frst-deck' }, (0, dom_ts_1.h)('div', { class: 'frst-deck-now' }, (0, dom_ts_1.h)('div', { class: 'frst-deck-words' }, this.title, this.sub), k.like), (0, dom_ts_1.h)('div', { class: 'frst-deck-keys', role: 'group', 'aria-label': 'Playback' }, k.prev, k.play, k.next), (0, dom_ts_1.h)('div', { class: 'frst-deck-tools', role: 'group', 'aria-label': 'Tools' }, k.section, k.speed, k.lyrics, k.queue, k.screen), this.seek.el));
+        (0, glyphs_ts_1.followPointer)(this.el);
+        new ResizeObserver(() => this.measure()).observe(this.title);
+    }
+    press(name) {
+        const b = this.keys[name];
+        (0, glyphs_ts_1.runPress)(b);
+        if (name === 'prev' || name === 'next')
+            (0, glyphs_ts_1.runSkip)(b);
+        this.run[name]();
+    }
+    setTrack(title, sub, dir) {
+        (0, glyphs_ts_1.roll)(this.title, title, dir, 'x');
+        (0, glyphs_ts_1.roll)(this.sub, sub, dir, 'x');
+        this.measure();
+    }
+    setPlaying(on) {
+        const b = this.keys.play;
+        b.classList.toggle('is-on', on);
+        b.title = on ? 'Pause (Space)' : 'Play (Space)';
+        b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    }
+    setLiked(liked) {
+        const b = this.keys.like;
+        b.disabled = liked === null;
+        if (b.getAttribute('aria-pressed') === String(!!liked))
+            return;
+        b.setAttribute('aria-pressed', String(!!liked));
+        b.title = liked ? 'Remove like' : 'Like';
+        b.setAttribute('aria-label', 'Like');
+        if (performance.now() - this.likedAt < 1500)
+            (0, glyphs_ts_1.runHeart)(b, !!liked);
+    }
+    likedAt = -Infinity;
+    expectLike() {
+        this.likedAt = performance.now();
+    }
+    setSection(loop) {
+        const { a, b } = loop;
+        const btn = this.keys.section;
+        btn.setAttribute('aria-pressed', String(a !== null));
+        btn.classList.toggle('is-waiting', a !== null && b === null);
+        btn.title = `${a === null ? 'Repeat a section: press at its start' : b === null ? 'Now press at its end' : 'Stop repeating'} (${(0, commands_ts_1.altShift)('R')})`;
+        btn.setAttribute('aria-label', btn.title);
+        this.seek.setSection(loop);
+    }
+    setSpeed(speed) {
+        const label = (0, practice_ts_1.formatSpeed)(speed);
+        (0, glyphs_ts_1.roll)(this.speedFace, label, speed >= this.speed ? 1 : -1);
+        this.speed = speed;
+        this.keys.speed.title = `Speed: ${label}. Click to change`;
+        this.keys.speed.setAttribute('aria-label', this.keys.speed.title);
+        this.keys.speed.classList.toggle('is-on', speed !== 1);
+    }
+    setPressed(name, on) {
+        this.keys[name].setAttribute('aria-pressed', String(on));
+    }
+    setOffered(name, on) {
+        this.keys[name].hidden = !on;
+    }
+    setScreen(full) {
+        const b = this.keys.screen;
+        b.classList.toggle('is-on', full);
+        b.title = full ? 'Leave full screen (F)' : 'Full screen (F)';
+        b.setAttribute('aria-label', b.title);
+    }
+    measure() {
+        const words = this.title.lastElementChild;
+        const over = words ? words.scrollWidth - this.title.clientWidth : 0;
+        this.title.classList.toggle('is-long', over > 4);
+        this.title.style.setProperty('--over', `${-over}px`);
+        this.title.style.setProperty('--glide', `${6 + over / 22}s`);
+    }
+}
+exports.Deck = Deck;
 
 },
 "content/visualizer.ts":(exports,__r)=>{"use strict";
@@ -4038,6 +5102,78 @@ class Visualizer {
     }
 }
 exports.Visualizer = Visualizer;
+
+},
+"content/shortcut-sheet.ts":(exports,__r)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ShortcutSheet = void 0;
+const shortcuts_ts_1 = __r("shared/shortcuts.ts");
+const commands_ts_1 = __r("content/commands.ts");
+const dom_ts_1 = __r("content/dom.ts");
+class ShortcutSheet {
+    ask;
+    edit;
+    globals = (0, dom_ts_1.h)('section');
+    closer = (0, dom_ts_1.h)('button', { class: 'frst-keys-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, (0, dom_ts_1.icon)(dom_ts_1.ICONS.close));
+    el;
+    release = null;
+    before = null;
+    constructor(ask, edit) {
+        this.ask = ask;
+        this.edit = edit;
+        const sheet = (0, dom_ts_1.h)('div', { class: 'frst-keys-sheet' }, (0, dom_ts_1.h)('header', {}, (0, dom_ts_1.h)('h2', { id: 'frst-keys-title' }, 'Keyboard shortcuts'), this.closer), (0, dom_ts_1.h)('div', { class: 'frst-keys-groups' }, group('In the Listening Room', (0, shortcuts_ts_1.roomShortcuts)(commands_ts_1.isMac)), (0, dom_ts_1.h)('div', {}, group('On the YouTube Music page', (0, shortcuts_ts_1.pageShortcuts)(commands_ts_1.isMac)), group('In the mini player', shortcuts_ts_1.miniShortcuts)), this.globals));
+        this.el = (0, dom_ts_1.h)('div', { id: 'frst-keys', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'frst-keys-title', hidden: true }, sheet);
+        this.closer.addEventListener('click', () => this.close());
+        this.el.addEventListener('pointerdown', (e) => {
+            if (e.target === this.el)
+                this.close();
+        });
+        this.el.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key !== 'Escape' && e.code !== 'KeyI')
+                return;
+            e.preventDefault();
+            this.close();
+        });
+    }
+    get isOpen() {
+        return this.release !== null;
+    }
+    open() {
+        if (this.isOpen)
+            return;
+        document.body.append(this.el);
+        this.before = document.activeElement;
+        this.release = (0, dom_ts_1.holdFocus)(this.el);
+        this.el.hidden = false;
+        this.closer.focus();
+        this.list([]);
+        void this.ask().then((all) => this.list(all));
+    }
+    close() {
+        this.release?.();
+        this.release = null;
+        this.el.hidden = true;
+        if (this.before instanceof HTMLElement)
+            this.before.focus({ preventScroll: true });
+    }
+    list(all) {
+        const change = (0, dom_ts_1.h)('button', { type: 'button', class: 'frst-keys-edit' }, 'Change these…');
+        change.addEventListener('click', () => {
+            this.close();
+            this.edit();
+        });
+        this.globals.replaceChildren((0, dom_ts_1.h)('h3', {}, 'From any app'), (0, dom_ts_1.h)('dl', {}, ...all.map((s) => row(s.does, s.keys ? [(0, shortcuts_ts_1.caps)(s.keys)] : []))), change);
+    }
+}
+exports.ShortcutSheet = ShortcutSheet;
+function group(title, list) {
+    return (0, dom_ts_1.h)('section', {}, (0, dom_ts_1.h)('h3', {}, title), (0, dom_ts_1.h)('dl', {}, ...list.map((s) => row(s.does, s.keys))));
+}
+function row(does, keys) {
+    const choices = keys.map((k) => (0, dom_ts_1.h)('span', { class: 'frst-caps' }, ...k.map((c) => (0, dom_ts_1.h)('kbd', {}, c))));
+    return (0, dom_ts_1.h)('div', {}, (0, dom_ts_1.h)('dt', {}, does), (0, dom_ts_1.h)('dd', {}, ...(choices.length ? choices : ['Not set'])));
+}
 
 },
 "content/sleep.ts":(exports,__r)=>{"use strict";
