@@ -96,7 +96,9 @@ export class Room {
       (seconds) => (this.lyricsOn ? this.lyrics.wordsAt(seconds) : ''),
     );
     this.line = new LiveLine(lyrics, (now) => this.root?.classList.toggle('has-line', !!now));
-    document.addEventListener('keydown', (e) => this.onKey(e), true);
+    // On the window, not the document: YouTube Music plays and pauses on Space from the document itself, in the same
+    // phase, where stopping the event would come too late and one press would count twice.
+    window.addEventListener('keydown', (e) => this.onKey(e), true);
     document.addEventListener('play', () => this.playState(), true);
     document.addEventListener('pause', () => this.playState(), true);
     document.addEventListener('fullscreenchange', () => this.screenState());
@@ -506,15 +508,15 @@ export class Room {
     this.stir();
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
-    // A button reached by keyboard answers Space itself, and the seek bar owns the arrows.
-    if (e.code === 'Space' && target.closest('button:focus-visible')) return void e.stopPropagation();
+    // The seek bar owns the arrows. Space plays and pauses wherever the focus is; Enter presses a focused button.
     if (e.code.startsWith('Arrow') && this.deck.seek.owns(target)) return void e.stopPropagation();
     const nudge = (s: number) => seek((media()?.currentTime ?? 0) + s);
     // A key does what the button does, and the button shows it.
     const tap = (k: DeckKey) => this.deck.press(k, true);
     const keys: Record<string, () => void> = {
       Escape: () => (this.queueShown ? this.setQueueShown(false) : this.close()),
-      Space: () => tap('play'),
+      // Held down, Space repeats; only the press itself counts.
+      Space: () => e.repeat || tap('play'),
       ArrowLeft: () => (e.shiftKey ? nudge(-5) : tap('prev')),
       ArrowRight: () => (e.shiftKey ? nudge(5) : tap('next')),
       KeyL: () => this.lyricsOn && tap('lyrics'),

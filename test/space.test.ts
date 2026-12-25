@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+/*
+ * A stand-in for the page: enough of it to build the real Listening Room and mini player, and to carry a key press past
+ * every listener in the order Chrome does. YouTube Music's side of it does what the real one was seen to do: it plays
+ * and pauses on Space from a capturing listener on the document, whatever has the focus.
+ */
+interface Press {
+  type: string;
+  code: string;
+  repeat: boolean;
+  target: Spot;
+  defaultPrevented: boolean;
+  preventDefault(): void;
+  stopPropagation(): void;
+  stopImmediatePropagation(): void;
+}
+
+class Spot {
+  up: Spot | null = null;
+  private heard: { type: string; fn: (e: Press) => void; capture: boolean }[] = [];
+  addEventListener(type: string, fn: (e: Press) => void, how?: boolean | { capture?: boolean }): void {
+    this.heard.push({ type, fn, capture: typeof how === 'object' ? !!how.capture : !!how });
+  }
+  send(type: string, init: { code?: string; repeat?: boolean } = {}): Press {
+    let stopped = false;
+    let cut = false;
+    const e: Press = {
+      type,
+      code: '',
+      repeat: false,
+      ...init,
+      target: this,
+      defaultPrevented: false,
+      preventDefault: () => void (e.defaultPrevented = true),
+      stopPropagation: () => void (stopped = true),
+      stopImmediatePropagation: () => void (stopped = cut = true),
+    };
+    const path: Spot[] = [];
+    for (let at: Spot | null = this; at; at = at.up) path.push(at);
+    const visit = (at: Spot, capture: boolean) => {
+      if (stopped) return;
+      for (const l of [...at.heard]) if (l.type === type && l.capture === capture && !cut) l.fn(e);
+    };
+    for (const at of [...path].reverse()) visit(at, true);
+    for (const at of path) visit(at, false);
+    return e;
+  }
+}
+
+class Tag extends Spot {
+  readonly tagName: string;
+  children: Tag[] = [];
+  hidden = false;
+  inert = false;
+  isContentEditable = false;
+  readonly dataset: Record<string, string> = {};
+  readonly style = { setProperty() {} };
+  private readonly attrs = new Map<string, string>();
+  readonly classList = {
+    contains: (c: string) => this.classes().includes(c),
+    add: (...c: string[]) => this.setAttribute('class', [...new Set([...this.classes(), ...c])].join(' ')),
+    remove: (...c: string[]) => this.setAttribute('class', this.classes().filter((x) => !c.includes(x)).join(' ')),
+    toggle: (c: string, on = !this.classes().includes(c)) => (on ? this.classList.add(c) : this.classList.remove(c)),
+  };
+  constructor(tag: string) {
+    super();
+    this.tagName = tag.toUpperCase();
+  }
+  private classes(): string[] {
+    return (this.getAttribute('class') ?? '').split(' ').filter(Boolean);
+  }
+  setAttribute(k: string, v: string): void {
+    this.attrs.set(k, v);
+    if (k === 'hidden') this.hidden = true;
+  }
+  getAttribute(k: string): string | null {
+    return this.attrs.get(k) ?? null;
+  }
+  hasAttribute(k: string): boolean {
+    return this.attrs.has(k);
+  }
+  removeAttribute(k: string): void {
+    this.attrs.delete(k);
+  }
+  append(...kids: (Tag | string)[]): void {
+    for (const k of kids) {
+      if (typeof k === 'string') continue;
+      k.remove();
+      k.up = this;
+      this.children.push(k);
+    }
+  }
+  replaceChildren(...kids: Tag[]): void {
+    for (const k of [...this.children]) k.remove();
+    this.append(...kids);
+  }
+  remove(): void {
+    if (this.up instanceof Tag) this.up.children = this.up.children.filter((k) => k !== this);
+    this.up = null;
+  }
+  contains(t: Spot | null): boolean {
+    return !!t && (t === this || this.contains(t.up));
+  }
+  /** One simple selector or several: `button`, `.class`, `#id`, `:focus-visible`, `bar #id`. */
+  matches(sel: string): boolean {
+    return sel.split(',').some((one) => {
+      const last = one.trim().split(' ').at(-1)!;
+      return last.split(/(?=[.#:])/).every((p) => {
+        if (p === ':focus-visible') return doc.activeElement === this;
+        if (p.startsWith('.')) return this.classList.contains(p.slice(1));
+        if (p.startsWith('#')) return this.getAttribute('id') === p.slice(1);
+        return p.toUpperCase() === this.tagName;
+      });
+    });
+  }
+  closest(sel: string): Tag | null {
+    return this.matches(sel) ? this : this.up instanceof Tag ? this.up.closest(sel) : null;
+  }
+  querySelectorAll(sel: string): Tag[] {
+    return this.children.flatMap((k) => [...(k.matches(sel) ? [k] : []), ...k.querySelectorAll(sel)]);
+  }
+  querySelector(sel: string): Tag | null {
+    return this.querySelectorAll(sel)[0] ?? null;
+  }
+  get lastElementChild(): Tag | null {
+    return this.children.at(-1) ?? null;
+  }
+  focus(): void {
+    doc.activeElement = this;
+  }
+  click(): void {
+    this.send('click');
+  }
+  getBoundingClientRect() {
+    return { left: 0, top: 0, width: 0, height: 0 };
+  }
+}
+
+class Doc extends Spot {
+  readonly documentElement = new Tag('html');
+  readonly head = new Tag('head');
+  readonly body = new Tag('body');
+  activeElement: Tag = this.body;
+  fullscreenElement = null;
+  hidden = false;
+  createElement = (tag: string) => new Tag(tag);
+  createElementNS = (_: string, tag: string) => new Tag(tag);
+  readonly view: Spot;
+  constructor(view: Spot) {
+    super();
+    this.view = this.up = view;
+    this.documentElement.up = this;
+    this.documentElement.append(this.head, this.body);
+  }
+  querySelector = (sel: string) => this.documentElement.querySelector(sel);
+  querySelectorAll = (sel: string) => this.documentElement.querySelectorAll(sel);
+  dispatchEvent(): void {}
+}
+
+let win: Spot;
+let doc: Doc;
+let player: { paused: boolean; pressed: number };
+
+const put = (name: string, value: unknown) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+
+/** A page with a song playing, and YouTube Music listening on it. */
+beforeEach(() => {
+  win = new Spot();
+  doc = new Doc(win);
+  player = { paused: false, pressed: 0 };
+  const toggle = () => {
+    player.paused = !player.paused;
+    player.pressed++;
+  };
+  const bar = new Tag('ytmusic-player-bar');
+  const play = new Tag('yt-icon-button');
+  play.setAttribute('id', 'play-pause-button');
+  play.addEventListener('click', toggle);
+  bar.append(play);
+  doc.body.append(bar);
+  doc.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code !== 'Space') return;
+      e.preventDefault();
+      toggle();
+    },
+    true,
+  );
+  put('window', Object.assign(win, { setTimeout: () => 0, clearTimeout() {}, matchMedia: () => ({ matches: true }) }));
+  put('document', doc);
+  put('Element', Tag);
+  put('HTMLElement', Tag);
+  put('requestAnimationFrame', () => 0);
+  put('ResizeObserver', class { observe() {} });
+  put('navigator', {});
+  put('chrome', { runtime: { getURL: (p: string) => p } });
+});
+
+/** Press a key on whatever has the focus. A focused button is clicked by Space unless something called it off, as in Chrome. */
+function press(code: string, on: Doc = doc, repeat = false): void {
+  const at = on.activeElement;
+  if (!at.send('keydown', { code, repeat }).defaultPrevented && code === 'Space' && at.tagName === 'BUTTON') at.click();
+}
+
+const src = (file: string) => fileURLToPath(new URL(`../src/content/${file}`, import.meta.url));
+const { outputFiles } = await build({
+  stdin: { contents: `export { Room } from ${JSON.stringify(src('room.ts'))}; export { MiniPlayer } from ${JSON.stringify(src('mini.ts'))};`, resolveDir: src('.') },
+  bundle: true,
+  format: 'esm',
+  write: false,
+  loader: { '.css': 'text' },
+});
+type Real = Pick<typeof import('../src/content/room.ts') & typeof import('../src/content/mini.ts'), 'Room' | 'MiniPlayer'>;
+const { Room, MiniPlayer } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)) as Real;
+
+const noLyrics = { subscribe() {}, state: { kind: 'none' }, song: () => ({ t: 0, at: 0, rate: 1, running: false }), wordsAt: () => '' } as never;
+
+function openRoom(): Tag {
+  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, () => {});
+  room.open();
+  return doc.querySelector('#frost-room')!;
+}
+
+test('in the Listening Room, one press of Space plays or pauses once', () => {
+  const room = openRoom();
+  assert.equal(doc.activeElement, room);
+  press('Space');
+  assert.deepEqual(player, { paused: true, pressed: 1 });
+  press('Space');
+  assert.deepEqual(player, { paused: false, pressed: 2 });
+});
+
+test('Space plays and pauses from anywhere in the Room, a focused button included', () => {
+  const room = openRoom();
+  for (const at of [doc.body, ...room.querySelectorAll('.is-tool'), room.querySelector('.is-play')!, room.querySelector('.frost-seek-input')!]) {
+    player.pressed = 0;
+    at.focus();
+    press('Space');
+    assert.equal(player.pressed, 1, `on ${at.tagName} ${at.getAttribute('class') ?? ''}`);
+  }
+  assert.equal(room.classList.contains('is-queue'), false);
+});
+
+test('holding Space down counts as one press', () => {
+  openRoom();
+  press('Space');
+  for (let i = 0; i < 5; i++) press('Space', doc, true);
+  assert.deepEqual(player, { paused: true, pressed: 1 });
+});
+
+test('with the Room closed, Space is left to YouTube Music', () => {
+  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, () => {});
+  room.open();
+  room.close();
+  press('Space');
+  assert.deepEqual(player, { paused: true, pressed: 1 });
+});
+
+test('in the mini player, Space plays or pauses even after a click on another button', async () => {
+  const own = new Doc(new Spot());
+  put('window', Object.assign(win, { documentPictureInPicture: { requestWindow: async () => Object.assign(own.view, { document: own }) } }));
+  const mini = new MiniPlayer(noLyrics);
+  await mini.toggle();
+  const skips: string[] = [];
+  const next = new Tag('button');
+  next.setAttribute('class', 'next-button');
+  next.addEventListener('click', () => skips.push('next'));
+  doc.querySelector('ytmusic-player-bar')!.append(next);
+
+  press('Space', own);
+  assert.equal(player.pressed, 1);
+  const skip = own.body.querySelectorAll('button.is-skip')[1];
+  assert.equal(skip.getAttribute('aria-label'), 'Next');
+  own.activeElement = skip;
+  skip.click();
+  press('Space', own);
+  assert.equal(player.pressed, 2);
+  press('Space', own, true);
+  assert.equal(player.pressed, 2);
+  assert.deepEqual(skips, ['next']);
+});

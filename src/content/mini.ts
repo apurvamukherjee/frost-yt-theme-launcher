@@ -185,7 +185,7 @@ export class MiniPlayer {
   private onKey(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const keys: Record<string, () => void> = {
-      Space: () => this.els?.play.click(),
+      Space: () => e.repeat || this.els?.play.click(),
       ArrowLeft: () => this.els?.prev.click(),
       ArrowRight: () => this.els?.skip.click(),
     };
@@ -193,8 +193,8 @@ export class MiniPlayer {
     // Elements here belong to the mini player's window, so instanceof checks against this page fail.
     const t: unknown = e.target;
     const target = t && typeof t === 'object' && 'closest' in t && typeof t.closest === 'function' ? (t as Element) : null;
-    // A focused button already answers Space, and a focused slider owns the arrows.
-    if (target?.closest('button, input')) return;
+    // Space plays and pauses even after a click has left the focus on another button; a focused slider owns the arrows.
+    if (e.code !== 'Space' && target?.closest('button, input')) return;
     if (fn) {
       e.preventDefault();
       fn();
