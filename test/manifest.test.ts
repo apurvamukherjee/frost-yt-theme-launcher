@@ -18,6 +18,14 @@ test('every shortcut does something, and everything a shortcut can do is offered
   assert.deepEqual(Object.keys(manifest.commands).sort(), Object.keys(COMMANDS).sort());
 });
 
+test('the Listening Room has a key of its own, the same one the page answers to', () => {
+  const command = manifest.commands['listening-room'];
+  assert.equal(command.suggested_key.default, 'Alt+Shift+L');
+  assert.deepEqual(COMMANDS['listening-room'], { do: 'room' });
+  // Chrome only lets media-style keys work while another app is in front.
+  assert.ok(!command.global);
+});
+
 test('the build makes every script the extension loads', () => {
   const build = read('scripts/build.mjs');
   const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap((c: { js: string[] }) => c.js)];

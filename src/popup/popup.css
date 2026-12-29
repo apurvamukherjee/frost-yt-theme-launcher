@@ -486,6 +486,32 @@ button {
   font-weight: 600;
 }
 
+/* Visualizer looks: a still from each, all of the same painting so they can be compared. */
+#visual-options .row {
+  border-top: 0.5px solid var(--frost-sep);
+}
+.looks-wrap {
+  padding: 2px 12px 10px;
+}
+.looks {
+  grid-template-columns: repeat(3, 1fr);
+}
+.looks .tile-preview {
+  height: 56px;
+  background: var(--t-art) center / cover;
+}
+.looks .tile-preview::before {
+  content: none;
+}
+.looks.is-none .tile-preview {
+  opacity: 0.55;
+}
+.looks-wrap .hint {
+  margin-inline: 0;
+  /* Two lines, so the popup doesn't jump as you compare looks. */
+  min-height: 2.7em;
+}
+
 /* Accent dots, like System Settings. */
 .accents {
   display: flex;

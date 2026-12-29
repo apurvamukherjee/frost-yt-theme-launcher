@@ -1,5 +1,5 @@
 import { fadeFactor, sleepLeft, startSleep, type SleepChoice, type SleepState } from '../shared/sleep.ts';
-import { isPlaying, media, press, readTrack } from './track.ts';
+import { isPlaying, media, press, readTrack, songLeft } from './track.ts';
 
 /** Stops the music after a while, fading it out first. Lives in the page because only the page can touch the audio. */
 export class SleepTimer {
@@ -27,9 +27,8 @@ export class SleepTimer {
   }
 
   private trackLeft(): number | null {
-    const m = media();
-    if (!m || !Number.isFinite(m.duration) || m.duration <= 0) return null;
-    return ((m.duration - m.currentTime) / (m.playbackRate || 1)) * 1000;
+    const left = songLeft();
+    return left === null ? null : (left / (media()?.playbackRate || 1)) * 1000;
   }
 
   private tick(): void {

@@ -214,8 +214,13 @@ html.frost-type-system ytmusic-app {
   overflow: hidden;
   display: none;
 }
-html.frost-on.frost-backdrop #frost-backdrop {
+html.frost-on.frost-backdrop #frost-backdrop,
+html.frost-on.frost-viz-app #frost-backdrop {
   display: block;
+}
+/* With the backdrop turned off, the visualizer still has its place but the blurred cover doesn't show. */
+html.frost-on:not(.frost-backdrop) #frost-backdrop .frost-bd-layer {
+  display: none;
 }
 /* A tiny canvas, blurred once by script and stretched to fit; see backdrop.ts. */
 .frost-bd-layer {
@@ -261,6 +266,18 @@ html.frost-page-open #frost-backdrop::after {
     radial-gradient(90% 70% at 30% 45%, transparent, color-mix(in srgb, var(--frost-bg) 40%, transparent)),
     linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 30%, transparent), color-mix(in srgb, var(--frost-bg) 70%, transparent));
 }
+#frost-backdrop .frost-viz.is-live {
+  opacity: calc(0.2 + var(--frost-bd-strength, 0.55) * 0.75);
+}
+/* Hidden under the visualizer: don't keep drifting a cover nobody sees. */
+#frost-backdrop:has(.frost-viz.is-live) .frost-bd-layer {
+  opacity: 0 !important;
+  animation: none !important;
+}
+#frost-backdrop:has(.frost-viz.is-live)::after,
+html.frost-page-open #frost-backdrop:has(.frost-viz.is-live)::after {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 46%, transparent), color-mix(in srgb, var(--frost-bg) 66%, transparent));
+}
 
 /* ---------- App chrome: toolbar and sidebar ---------- */
 
@@ -284,6 +301,7 @@ html.frost-on #background.immersive-background {
   mask-image: linear-gradient(to bottom, #000 30%, transparent);
 }
 /* Frost's album backdrop already fills this role; two blurred covers on top of each other look torn. */
+html.frost-on.frost-viz-app #background.immersive-background,
 html.frost-on.frost-backdrop #background.immersive-background {
   display: none !important;
 }
@@ -921,7 +939,7 @@ html.frost-ly-size-large {
   /* Room for the lit background to stick out past the words on both sides. */
   margin-inline: calc(var(--frost-ly-size) * -0.35);
   padding-inline: calc(var(--frost-ly-size) * 0.35);
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 78%, transparent);
@@ -948,25 +966,22 @@ html.frost-ly-size-large {
   overflow-wrap: anywhere;
   color: inherit;
   filter: blur(calc(var(--frost-ly-d, 0) * 0.5px));
-  transform: scale(0.955);
-  transform-origin: left center;
   cursor: pointer;
-  transition: filter 520ms ease, transform 760ms var(--frost-pop, ease), background 160ms ease;
+  transition: filter 520ms ease, background 160ms ease;
 }
 .frost-ly-line > span {
   display: block;
 }
 /* The words carry their own brightness, so the ones already sung can be lit while the rest of the line waits. */
 .frost-ly-line > .frost-sung {
-  /* As wide as its words, so the light sits behind them. */
   width: fit-content;
   max-width: 100%;
-  opacity: 0.34;
+  opacity: var(--frost-unsung, 0.34);
   text-wrap: pretty;
   transition: opacity 620ms ease;
 }
 .frost-ly-line.is-past > .frost-sung {
-  opacity: 0.22;
+  opacity: calc(var(--frost-unsung, 0.34) * 0.65);
 }
 .frost-ly-line.is-active > .frost-sung {
   opacity: 1;
@@ -992,7 +1007,6 @@ html.frost-type-editorial .frost-ly-line {
 }
 .frost-ly-line.is-active {
   filter: none;
-  transform: none;
 }
 .frost-ly-line:hover {
   filter: none;
@@ -1016,7 +1030,6 @@ html.frost-type-editorial .frost-ly-line {
   user-select: text;
   opacity: 0.92;
   filter: none;
-  transform: none;
   font-size: calc(var(--frost-ly-size) * 0.82);
   font-weight: 600;
   margin-bottom: 0.15em;
@@ -1654,22 +1667,33 @@ html.frost-type-editorial .frost-deck-title {
   }
 }
 
-/* Visualizer: bars rising from the floor, behind the cover. */
+/* The visualizer. Its canvas moves between the Listening Room and the app backdrop. */
 .frost-viz {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--frost-deck-h) + 34px);
-  width: 100%;
-  height: 34vh;
-  z-index: 1;
-  opacity: 0.55;
+  inset: 0;
+  opacity: 0;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  transition: opacity 900ms var(--frost-ease, ease);
 }
-.frost-viz[hidden] {
-  display: none;
+.frost-viz canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#frost-room .frost-viz.is-live {
+  opacity: 0.94;
+}
+/* Words waiting for their turn are hard to make out over a moving picture. */
+#frost-room .frost-viz.is-live ~ * {
+  --frost-unsung: 0.48;
+}
+/* The picture has its own shading, so the room only darkens where there's something to read. Any cover can turn up behind the
+   words, so these are strong enough for text over pure black in light mode and pure white in dark. */
+#frost-room .frost-viz.is-live + .frost-room-shade {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 68%, transparent), color-mix(in srgb, var(--frost-bg) 62%, transparent) 7%, transparent 24%, transparent 50%, color-mix(in srgb, var(--frost-bg) 62%, transparent) 67%, color-mix(in srgb, var(--frost-bg) 70%, transparent));
+}
+#frost-room.is-lyrics .frost-viz.is-live + .frost-room-shade {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 68%, transparent), color-mix(in srgb, var(--frost-bg) 62%, transparent) 7%, color-mix(in srgb, var(--frost-bg) 62%, transparent) 60%, color-mix(in srgb, var(--frost-bg) 70%, transparent));
 }
 
 /* Lyrics mode: the cover on the left, the words on the right. */

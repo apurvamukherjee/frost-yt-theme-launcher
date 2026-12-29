@@ -10,8 +10,8 @@ import { parseUrduWords, URDU_FILE, type UrduWords } from '../shared/urdu.ts';
 /**
  * The service worker reads album art pixels for the Cover theme. Content scripts
  * can't: the art is cross-origin and would taint a canvas. The extension's host
- * permissions let this worker fetch it directly. It also looks up lyrics and
- * passes keyboard shortcuts on to the YouTube Music tab.
+ * permissions let this worker fetch it directly, for the visualizer too. It also
+ * looks up lyrics and passes keyboard shortcuts on to the YouTube Music tab.
  */
 
 const cache = new Map<string, Seeds>();
@@ -95,17 +95,21 @@ async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
 
 const NOTE_ID = 'frost-now';
 
-/** Notifications only take extension files or data: URLs, so the cover is fetched and inlined. */
-async function noteIcon(art: string | null): Promise<string> {
-  const fallback = chrome.runtime.getURL('icons/icon-128.png');
-  if (!art || !ART_HOSTS.test(art)) return fallback;
-  const res = await fetch(artAtSize(art, 160), { credentials: 'omit' });
+/** Artwork as a data: URL, for places that can't load or read it from Google's servers. */
+async function inlineArt(url: string): Promise<string> {
+  const res = await fetch(url, { credentials: 'omit' });
   if (!res.ok) throw new Error(`Artwork request failed: ${res.status}`);
   const blob = await res.blob();
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return `data:${blob.type || 'image/jpeg'};base64,${btoa(bin)}`;
+}
+
+/** Notifications only take extension files or data: URLs. */
+async function noteIcon(art: string | null): Promise<string> {
+  if (!art || !ART_HOSTS.test(art)) return chrome.runtime.getURL('icons/icon-128.png');
+  return inlineArt(artAtSize(art, 160));
 }
 
 async function notify(n: Notice): Promise<void> {
@@ -126,14 +130,17 @@ async function notify(n: Notice): Promise<void> {
   });
 }
 
+async function bringForward(tab: chrome.tabs.Tab): Promise<void> {
+  if (tab.id !== undefined) await chrome.tabs.update(tab.id, { active: true });
+  if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
+}
+
 chrome.notifications.onClicked.addListener((id) => {
   if (id !== NOTE_ID) return;
   void (async () => {
     await chrome.notifications.clear(NOTE_ID);
     const tab = await findPlayerTab();
-    if (tab?.id === undefined) return;
-    await chrome.tabs.update(tab.id, { active: true });
-    if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
+    if (tab) await bringForward(tab);
   })().catch((err: unknown) => console.warn('Frost: could not bring YouTube Music forward', err));
 });
 
@@ -183,6 +190,19 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
       });
     return true;
   }
+  if (msg?.type === MSG.art) {
+    if (!fromOurPage(sender) || typeof msg.url !== 'string' || !ART_HOSTS.test(msg.url)) {
+      reply({ art: null });
+      return;
+    }
+    inlineArt(msg.url)
+      .then((art) => reply({ art }))
+      .catch((err: unknown) => {
+        console.warn('Frost: could not read the artwork', err);
+        reply({ art: null });
+      });
+    return true;
+  }
   if (msg?.type === MSG.lyrics) {
     const q = parseQuery(msg.query);
     if (!fromOurPage(sender) || !q) {
@@ -217,6 +237,8 @@ chrome.commands.onCommand.addListener((name) => {
   void (async () => {
     const tab = await findPlayerTab();
     if (tab?.id === undefined) return;
-    await chrome.tabs.sendMessage(tab.id, { type: MSG.control, control });
+    const res = (await chrome.tabs.sendMessage(tab.id, { type: MSG.control, control })) as { open?: boolean } | undefined;
+    // Only the Listening Room answers with this. Closing it, or asking while Frost is off, leaves you where you are.
+    if (res?.open) await bringForward(tab);
   })().catch((err: unknown) => console.warn(`Frost: shortcut "${name}" had no player to reach`, err));
 });

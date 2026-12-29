@@ -1,5 +1,5 @@
 import type { Reading } from '../shared/clock.ts';
-import { media } from './track.ts';
+import { media, songTime } from './track.ts';
 
 /**
  * Where the song is, read from the player itself every time. Frost never counts time on its own,
@@ -8,7 +8,7 @@ import { media } from './track.ts';
 export function readSong(): Reading {
   const m = media();
   return {
-    t: m?.currentTime ?? 0,
+    t: songTime(),
     at: performance.now(),
     rate: m?.playbackRate || 1,
     running: !!m && !m.paused && !m.ended && !m.seeking && m.readyState > 2,

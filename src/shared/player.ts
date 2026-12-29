@@ -3,7 +3,7 @@ import { parseSleepChoice, type SleepChoice, type SleepState } from './sleep.ts'
 
 /** What the popup and shortcuts can ask the YouTube Music tab to do. */
 export type Control =
-  | { do: 'toggle' | 'prev' | 'next' | 'like' | 'loop' }
+  | { do: 'toggle' | 'prev' | 'next' | 'like' | 'loop' | 'room' }
   | { do: 'seek'; to: number }
   | { do: 'speed'; to: number }
   | { do: 'sleep'; choice: SleepChoice };
@@ -29,10 +29,10 @@ export const MSG = {
   control: 'frost:control',
   state: 'frost:state',
   lyrics: 'frost:lyrics',
-  room: 'frost:room',
   commands: 'frost:commands',
   replay: 'frost:replay',
   seeds: 'frost:seeds',
+  art: 'frost:art',
   notify: 'frost:notify',
   keys: 'frost:keys',
   editKeys: 'frost:edit-keys',
@@ -66,6 +66,7 @@ export function parseControl(v: unknown): Control | null {
     case 'next':
     case 'like':
     case 'loop':
+    case 'room':
       return { do: o.do };
     case 'seek':
       return typeof o.to === 'number' && Number.isFinite(o.to) && o.to >= 0 ? { do: 'seek', to: o.to } : null;
@@ -89,6 +90,7 @@ export const COMMANDS: Readonly<Record<string, Control>> = {
   'next-track': { do: 'next' },
   'like-track': { do: 'like' },
   'loop-section': { do: 'loop' },
+  'listening-room': { do: 'room' },
 };
 
 export const YTM = 'https://music.youtube.com/';

@@ -4,22 +4,32 @@ import { spring } from '../shared/spring.ts';
 import { h } from './dom.ts';
 import { Timeline } from './timeline.ts';
 
-/** How visible a word is before it's sung. The sweep in motion.css fades to the same value. */
-const UNLIT = 0.34;
-const HOP = spring(260, 17);
-const RISE = spring(210, 21);
+const ARRIVE = spring(210, 21);
+/** How much a word grows as it's sung, and how much more if it's held for long. */
+const ZOOM = 0.025;
+const HELD = 0.02;
+/** A quick word grows and glows for this many seconds all the same, so it never pops, and a held one has done its growing by the second. */
+const RISE = [0.4, 1.4] as const;
+/** Then both leave, slowly. */
+const FADE = 1.4;
+/** What's left of them when the line's turn is over goes faster. */
+const BACK = { duration: 620, easing: 'ease-out' };
+/** Room around a word for its glow, in em, as in motion.css. */
+const ROOM = 0.6;
+/** The size of a line whose place isn't showing. */
+const HIDDEN = '0 0';
 
 /** True when movement should stay out of the way: the system asks for less of it, or Frost's own Motion is off. */
 export const calm = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.documentElement.classList.contains('frost-motion');
-
-/** Scripts whose letters stand alone, so a word can be moved letter by letter without breaking it. */
-const LOOSE = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]+$/u;
 
 /** One line of lyrics that moves with the song: its whole performance is laid out on a timeline that starts when it takes over. */
 export class SungLine {
   readonly el: HTMLElement;
   private readonly words: HTMLElement[];
   private readonly time = new Timeline();
+  private here: Reading | null = null;
+  private watch: ResizeObserver | null = null;
+  private size = '';
 
   /** `arriving` lines appear out of nothing; the others are already on screen, dimmed, before their turn. */
   constructor(
@@ -27,7 +37,7 @@ export class SungLine {
     private readonly arriving = false,
   ) {
     this.words = phrase.units.map(word);
-    this.el = h('span', { class: `frost-sung${phrase.timed ? ' is-timed' : ''}`, dir: 'auto' });
+    this.el = h('span', { class: 'frost-sung', dir: 'auto' });
     if (!phrase.text) this.el.append(h('span', { class: 'frost-dots', hidden: !Number.isFinite(phrase.length) }, h('i'), h('i'), h('i')));
     phrase.units.forEach((u, i) => {
       this.el.append(this.words[i]);
@@ -38,77 +48,85 @@ export class SungLine {
   /** Get ready to be sung. The line has to be on the page by now. */
   perform(): void {
     this.rest();
+    this.size = this.measure();
+    this.layOut();
+    // While its place is hidden the browser drops what it's told about the glow, so that's done again once it has a size. Its own
+    // window does the watching, since the mini player's goes on drawing while the page behind it doesn't.
+    this.watch = new (this.el.ownerDocument.defaultView ?? window).ResizeObserver(() => {
+      const before = this.size;
+      this.size = this.measure();
+      if (this.size === before || this.size === HIDDEN) return;
+      this.time.clear();
+      this.layOut();
+      if (this.here) this.follow(this.here);
+    });
+    this.watch.observe(this.el);
+  }
+
+  private measure(): string {
+    return `${this.el.offsetWidth} ${this.el.offsetHeight}`;
+  }
+
+  private layOut(): void {
     const still = calm();
     this.el.classList.add('is-singing');
     if (!this.phrase.text) return this.countDown(still);
-    this.phrase.units.forEach((u, i) => {
-      if (this.phrase.timed) this.sing(this.words[i], u, still);
-      else this.bloom(this.words[i], u, still);
-    });
-    if (this.phrase.timed && this.arriving) this.time.add(this.el, { opacity: [0, 1], translate: still ? ['0 0', '0 0'] : ['0 0.5em', '0 0'] }, 0, RISE.ms, RISE.easing);
-    if (!still) this.shine();
+    const rtl = getComputedStyle(this.el).direction === 'rtl';
+    this.el.classList.toggle('is-rtl', rtl);
+    this.phrase.units.forEach((u, i) => this.sing(this.words[i], u, rtl, still));
+    if (this.arriving) this.time.add(this.el, still ? { opacity: [0, 1] } : { opacity: [0, 1], translate: ['0 0.5em', '0 0'] }, 0, ARRIVE.ms, ARRIVE.easing);
   }
 
   /** Put every word where it belongs at this moment of the song, moving on from there if the song is. True when it had to move them. */
   follow(song: Reading): boolean {
+    this.here = song;
     return this.time.follow({ ...song, t: song.t - this.phrase.cue });
   }
 
   /** Its turn is over, or hasn't come. */
   rest(): void {
-    const raised = this.phrase.timed && !this.time.empty && !calm();
+    // Whatever is still glowing eases out from where it has got to.
+    const glowing = this.time.empty || calm() ? [] : this.words.map((el) => ({ el, scale: getComputedStyle(el).scale, glow: getComputedStyle(el, '::after').opacity })).filter((w) => w.glow !== '0');
     this.time.clear();
+    this.watch?.disconnect();
+    this.here = null;
     this.el.classList.remove('is-singing');
-    // Words that rose as they were sung come back down together.
-    if (raised) for (const w of this.words) w.animate({ translate: [LIFT, '0 0'] }, { duration: 420, easing: 'ease-out' });
-  }
-
-  /** A word in a line that only has a start: it lights in a wave that belongs to the line, not to the word. */
-  private bloom(el: HTMLElement, u: Unit, still: boolean): void {
-    if (still) return this.time.add(el, { opacity: [this.arriving ? 0 : UNLIT, 1] }, 0, 240);
-    if (this.arriving) {
-      this.time.add(el, { opacity: [0, 1] }, u.at, u.len * 700, 'ease-out');
-      this.time.add(el, { translate: ['0 0.55em', '0 0'], scale: ['0.94', '1'] }, u.at, RISE.ms, RISE.easing);
-      return;
+    for (const { el, scale, glow } of glowing) {
+      el.animate({ scale: [scale, '1'] }, BACK);
+      el.animate({ opacity: [glow, '0'] }, { ...BACK, pseudoElement: '::after' });
     }
-    this.time.add(el, { opacity: [UNLIT, 1] }, u.at, u.len * 1000, 'cubic-bezier(0.3, 0, 0.2, 1)');
-    const up = u.len * 380;
-    const ms = up + HOP.ms;
-    this.time.add(el, [{ translate: '0 0', easing: 'cubic-bezier(0.3, 0, 0.4, 1)' }, { translate: '0 -0.13em', offset: up / ms, easing: HOP.easing }, { translate: '0 0' }], u.at, ms);
   }
 
-  /** A word with a time of its own: light runs through it as it's sung, and it rises with the voice. */
-  private sing(el: HTMLElement, u: Unit, still: boolean): void {
-    const ms = u.len * 1000;
-    const place = (share: number) => `${((1 - share) * 100).toFixed(2)}% 0`;
-    const sweep: Keyframe[] = (u.steps ?? [{ at: u.at, share: 0 }, { at: u.at + u.len, share: 1 }]).map((s) => {
+  /**
+   * Light runs through a word letter by letter, for as long as the word takes, and uncovers its glow on the way. While it's sung
+   * the word swells a little where it stands; nothing around it moves.
+   */
+  private sing(el: HTMLElement, u: Unit, rtl: boolean, still: boolean): void {
+    // The strip in motion.css, placed so that its edge meets the first letter as the word starts and leaves the last as it ends.
+    const place = (share: number): string => {
+      const s = rtl ? 1 - share : share;
+      return `calc(${((1 - s) * 100).toFixed(2)}% + ${((1 - 2 * s) * ROOM).toFixed(3)}em) 0`;
+    };
+    const steps = u.steps ?? [{ at: u.at, share: 0 }, { at: u.at + u.len, share: 1 }];
+    const light: Keyframe[] = steps.map((s, i) => {
       const at = place(s.share);
-      return { offset: Math.min(1, Math.max(0, (s.at - u.at) / u.len)), maskPosition: at, webkitMaskPosition: at };
+      // The last must be at 1 exactly. If rounding leaves it a crumb short, the browser puts the word back in the dark once it's sung.
+      return { offset: i < steps.length - 1 ? Math.min(1, (s.at - u.at) / u.len) : 1, maskPosition: at, webkitMaskPosition: at };
     });
-    this.time.add(el, sweep, u.at, ms);
+    this.time.add(el, light, u.at, u.len * 1000);
     if (still) return;
-    this.time.add(el, { translate: ['0 0', LIFT] }, u.at, Math.max(ms, 380), 'cubic-bezier(0.3, 0, 0.2, 1)');
-    if (!u.hold) return;
-    // A held word swells while the voice is on it, letter after letter, with a glow around it.
-    const grow = 1 + 0.13 * u.hold;
-    const letters = el.children.length ? [...el.children] : [el];
-    const each = ms * (letters.length > 1 ? 0.7 : 1);
-    letters.forEach((l, i) => {
-      const at = u.at + ((ms - each) * i) / Math.max(1, letters.length - 1) / 1000;
-      this.time.add(l, { scale: ['1', String(grow), '1'], ...(l === el ? {} : { translate: ['0 0', `0 ${-0.07 * u.hold}em`, '0 0'] }) }, at, each, 'ease-in-out');
-    });
-    this.time.add(el, { opacity: [0, 0.35 + 0.55 * u.hold, 0] }, u.at, ms, 'ease-in-out', '::after');
-  }
-
-  /** The light behind the line, and the slow swell of one that's held. */
-  private shine(): void {
-    const { length, swell } = this.phrase;
-    if (!Number.isFinite(length)) return this.time.add(this.el, { opacity: [0, 1] }, 0, 700, 'ease-out', '::before');
-    const ms = length * 1000;
-    const rise = Math.min(0.3, 450 / ms);
-    const fall = Math.max(0.6, 1 - 500 / ms);
-    this.time.add(this.el, [{ opacity: 0 }, { opacity: 1, offset: rise }, { opacity: 0.75, offset: fall }, { opacity: 0 }], 0, ms, 'linear', '::before');
-    if (swell > 0.05) this.time.add(this.el, { scale: ['1', String(1 + 0.07 * swell), '1'] }, 0, ms, 'cubic-bezier(0.4, 0, 0.3, 1)');
+    this.time.add(el, light, u.at, u.len * 1000, 'linear', '::after');
+    const rise = Math.min(Math.max(u.len, RISE[0]), RISE[1]);
+    const stay = Math.max(u.len, rise);
+    const all = stay + FADE;
+    const swell = (off: Keyframe, on: Keyframe): Keyframe[] => [
+      { ...off, offset: 0, easing: 'ease-in-out' },
+      { ...on, offset: rise / all },
+      { ...on, offset: stay / all, easing: 'ease-in-out' },
+      { ...off, offset: 1 },
+    ];
+    this.time.add(el, swell({ opacity: 0 }, { opacity: 1 }), u.at, all * 1000, 'linear', '::after');
+    this.time.add(el, swell({ scale: 1 }, { scale: 1 + ZOOM + HELD * u.hold }), u.at, all * 1000);
   }
 
   /** Three dots that fill as a break runs down, breathe while they wait, and gather themselves just before the singing. */
@@ -130,10 +148,7 @@ export class SungLine {
   }
 }
 
-const LIFT = '0 -0.07em';
-
 function word(u: Unit): HTMLElement {
   const text = u.text.trimEnd();
-  const loose = u.hold > 0 && LOOSE.test(text);
-  return h('span', { class: `frost-w${u.aside ? ' is-aside' : ''}`, 'data-text': u.hold ? text : undefined }, ...(loose ? [...text].map((c) => h('i', {}, c)) : [text]));
+  return h('span', { class: `frost-w${u.aside ? ' is-aside' : ''}`, 'data-text': text }, text);
 }
