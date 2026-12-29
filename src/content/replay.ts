@@ -1,5 +1,5 @@
 import { countsAsPlay, listenStep, parsePlays, PLAYS_KEY, prune, type Play } from '../shared/replay.ts';
-import { isPlaying, media, songLength, type Track } from './track.ts';
+import { isPlaying, songLength, songTime, type Track } from './track.ts';
 
 /** Records what you listen to, for Frost Replay. Everything stays in chrome.storage.local. */
 export class Recorder {
@@ -31,12 +31,11 @@ export class Recorder {
   }
 
   private tick(): void {
-    const m = media();
-    if (!this.enabled || !this.track?.title || this.track.ad || !m || !isPlaying()) {
+    if (!this.enabled || !this.track?.title || this.track.ad || !isPlaying()) {
       this.lastT = null;
       return;
     }
-    const now = m.currentTime;
+    const now = songTime();
     const step = listenStep(this.lastT, now);
     if (step.restart) this.finish();
     this.listened += step.add;

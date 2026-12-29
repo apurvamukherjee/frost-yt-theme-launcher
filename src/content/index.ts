@@ -20,12 +20,15 @@ import { Room } from './room.ts';
 import { ShortcutSheet } from './shortcut-sheet.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
-import { isPlaying, like, likeState, media, press, readQueue, readTrack, seek, songLength, watchBar, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, press, readQueue, readTrack, seek, songLength, songTime, watchBar, type Track } from './track.ts';
+import { Wallpaper } from './visuals/wallpaper.ts';
 
 const root = document.documentElement;
 const tilt = new Tilt();
 const hud = new Hud();
 const backdrop = new Backdrop({ id: 'frost-backdrop' });
+const wallpaper = new Wallpaper();
+backdrop.el.append(wallpaper.appHost);
 const lyrics = new LyricsStore();
 const practice = new Practice(() => room.practiceState());
 const saveReadings = (r: Readings) => change({ ...r });
@@ -33,7 +36,7 @@ const shortcuts = new ShortcutSheet(
   async () => parseGlobals(((await tell({ type: MSG.keys }, 'list the shortcuts')) as { keys?: unknown } | undefined)?.keys),
   () => void tell({ type: MSG.editKeys }, 'open the shortcut settings'),
 );
-const room = new Room(lyrics, saveReadings, practice, () => shortcuts.open());
+const room = new Room(lyrics, saveReadings, practice, wallpaper, () => shortcuts.open());
 const mini = new MiniPlayer(lyrics);
 const sleep = new SleepTimer(() => renderSleepChip());
 const recorder = new Recorder();
@@ -122,7 +125,9 @@ function applyClasses(): void {
   tilt.setEnabled(s.enabled && s.covers !== 'flat');
   room.setCovers(s.covers);
   room.setLyricsEnabled(s.enabled && s.lyrics);
-  room.setVisualizer(s.enabled && s.visualizer);
+  const visuals = s.enabled && s.visualizer;
+  root.classList.toggle('frost-viz-app', visuals && s.visualApp !== 'off');
+  wallpaper.configure({ on: visuals, room: s.visualRoom, app: s.visualApp, reaction: s.visualReaction });
   caption.setEnabled(s.enabled && s.lyrics && s.caption);
   recorder.setEnabled(s.enabled && s.replay);
   lyrics.setEnabled(s.enabled && s.lyrics);
@@ -296,6 +301,10 @@ function run(c: Control): void {
       return like();
     case 'loop':
       return markLoop();
+    case 'room':
+      // Asked for from another tab, a room that's already open is out of sight: show it, don't close it.
+      if (settings.enabled && !(document.hidden && room.isOpen)) room.toggle();
+      return;
     case 'seek':
       return seek(c.to);
     case 'speed':
@@ -306,13 +315,12 @@ function run(c: Control): void {
 }
 
 function playerState(): PlayerState {
-  const m = media();
   return {
     title: track?.title ?? '',
     artist: track?.artist ?? '',
     art: track?.art ?? null,
     playing: isPlaying(),
-    time: m?.currentTime ?? 0,
+    time: songTime(),
     duration: songLength(),
     liked: track ? likeState() : null,
     speed: practice.speed,
@@ -354,6 +362,8 @@ function onBar(): void {
   shownKey = key;
   track = t;
   backdrop.set(t?.art ?? null);
+  // An advert's picture isn't the song's, so the look keeps the one it has.
+  wallpaper.setArt(t?.ad ? null : (t?.art ?? null));
   practice.setTrack(t ? `${t.title}\u0000${t.artist}` : '');
   room.update(t);
   mini.update(t);
@@ -438,10 +448,7 @@ async function boot(): Promise<void> {
 
   chrome.runtime.onMessage.addListener((msg: { type?: string; control?: unknown }, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
-    if (msg?.type === MSG.room) {
-      if (settings.enabled) room.toggle();
-      reply({ ok: settings.enabled });
-    } else if (msg?.type === MSG.commands) {
+    if (msg?.type === MSG.commands) {
       if (settings.enabled) commands.open();
       reply({ ok: settings.enabled });
     } else if (msg?.type === MSG.state) {
@@ -449,6 +456,8 @@ async function boot(): Promise<void> {
     } else if (msg?.type === MSG.control) {
       const c = parseControl(msg.control);
       if (c) run(c);
+      // The room is Frost's own, so it's ready now; a hidden tab would run the timer below up to a second late.
+      if (c?.do === 'room') return reply({ open: room.isOpen });
       // YouTube Music updates its buttons a beat after the click.
       window.setTimeout(() => reply({ ok: !!c, state: playerState() }), 150);
       return true;

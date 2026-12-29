@@ -64,7 +64,7 @@ export class ShortcutSheet {
       this.close();
       this.edit();
     });
-    this.globals.replaceChildren(h('h3', {}, 'From any app'), h('dl', {}, ...all.map((s) => row(s.does, s.keys ? [caps(s.keys)] : []))), change);
+    this.globals.replaceChildren(h('h3', {}, 'From other tabs and apps'), h('dl', {}, ...all.map((s) => row(s.does, s.keys ? [caps(s.keys)] : []))), change);
   }
 }
 

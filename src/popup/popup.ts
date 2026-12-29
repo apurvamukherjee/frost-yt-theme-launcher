@@ -6,6 +6,7 @@ import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Se
 import { pageShortcuts } from '../shared/shortcuts.ts';
 import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
 import { ACCENTS, chosenTheme, isLightPalette, paletteToCss, resolveMode, staticPalette, THEMES, themeById, type AccentId, type Mode, type Palette } from '../shared/themes.ts';
+import { LOOKS } from '../shared/visuals.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const isMac = /Mac/i.test(navigator.platform);
@@ -82,6 +83,13 @@ const SEGMENTS: Record<'appearance' | 'glass' | 'covers' | 'type' | 'lyricsSize'
 /** Settings that are on or off. */
 type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
+/** The two places the visualizer can fill, and which setting holds each one's look. */
+const PLACES = [
+  { key: 'visualRoom', label: 'Listening Room' },
+  { key: 'visualApp', label: 'Behind the app' },
+] as const;
+let place: (typeof PLACES)[number] = PLACES[0];
+
 function radio(group: HTMLElement, value: string, checked: boolean, label: string, onPick: () => void, ...kids: Node[]) {
   const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(checked), 'aria-label': label, 'data-value': value }, ...kids);
   b.addEventListener('click', onPick);
@@ -130,6 +138,7 @@ function build(): void {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-custom]')) {
     input.addEventListener('input', () => update({ custom: { ...settings.custom, [input.dataset.custom!]: Number(input.value) } }));
   }
+  buildVisualizer();
   buildTabs();
   for (const [id, face] of [
     ['room', ICONS.room],
@@ -137,11 +146,48 @@ function build(): void {
     ['commands', ICONS.search],
   ] as const)
     document.querySelector(`#${id} .tile-icon`)!.append(icon(face));
-  $('room').addEventListener('click', () => void openInTab(MSG.room));
-  $('commands').addEventListener('click', () => void openInTab(MSG.commands));
+  $('room').addEventListener('click', () => void openInTab({ type: MSG.control, control: { do: 'room' } }));
+  $('commands').addEventListener('click', () => void openInTab({ type: MSG.commands }));
   $('replay').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('replay.html') }));
   $('keys-edit').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
   buildPlayer();
+}
+
+function buildVisualizer(): void {
+  const places = $('visual-place');
+  for (const p of PLACES) {
+    radio(places, p.key, false, p.label, () => {
+      place = p;
+      renderVisualizer();
+    }, document.createTextNode(p.label));
+  }
+  arrowKeys(places);
+  const looks = $('visual-looks');
+  for (const l of LOOKS) {
+    const preview = h('span', { class: 'tile-preview', 'aria-hidden': 'true' });
+    preview.style.setProperty('--t-art', cssUrl(`looks/${l.id}.jpg`));
+    radio(looks, l.id, false, l.name, () => update({ [place.key]: l.id }), preview, h('span', { class: 'tile-name' }, l.name));
+  }
+  arrowKeys(looks);
+  const on = $<HTMLInputElement>('visual-on');
+  on.addEventListener('change', () => update({ [place.key]: on.checked ? DEFAULTS[place.key] : 'off' }));
+  const reaction = $<HTMLInputElement>('reaction');
+  reaction.addEventListener('input', () => update({ visualReaction: Number(reaction.value) }));
+}
+
+function renderVisualizer(): void {
+  const look = settings[place.key];
+  pick('#visual-place', place.key);
+  pick('#visual-looks', look);
+  // With nothing chosen no tile is checked, but Tab must still reach the group.
+  if (look === 'off') $('visual-looks').querySelector<HTMLElement>('[role="radio"]')!.tabIndex = 0;
+  $('visual-options').hidden = !settings.visualizer;
+  $('visual-looks').classList.toggle('is-none', look === 'off');
+  $<HTMLInputElement>('visual-on').checked = look !== 'off';
+  $('visual-on-label').textContent = `Show it ${place.key === 'visualRoom' ? 'in the Listening Room' : 'behind the app'}`;
+  $('visual-blurb').textContent = LOOKS.find((l) => l.id === look)?.blurb ?? 'Off here. Pick a look to turn it on.';
+  $<HTMLInputElement>('reaction').value = String(settings.visualReaction);
+  $('visual-still').hidden = !settings.visualizer || !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 const TABS = ['look', 'listen', 'keys'] as const;
@@ -172,12 +218,21 @@ function buildTabs(): void {
 
 /** Theme tiles show each theme in the current mode. */
 function paintTiles(): void {
-  for (const preview of document.querySelectorAll<HTMLElement>('.tile-preview')) {
+  for (const preview of document.querySelectorAll<HTMLElement>('#themes .tile-preview')) {
     const p = paletteFor(preview.dataset.theme as Settings['theme'], 'theme');
     preview.style.setProperty('--t-bg', p.bg);
     preview.style.setProperty('--t-surface', p.surface);
     preview.style.setProperty('--t-raised', p.raised);
     preview.style.setProperty('--t-accent', p.accent);
+  }
+}
+
+/** Mark one option of a radio group as chosen. */
+function pick(groupSel: string, value: string): void {
+  for (const b of document.querySelectorAll<HTMLElement>(`${groupSel} [role="radio"]`)) {
+    const on = b.dataset.value === value;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
   }
 }
 
@@ -187,13 +242,6 @@ function render(): void {
   document.documentElement.style.colorScheme = mode();
   document.body.classList.toggle('is-off', !settings.enabled);
   $<HTMLInputElement>('enabled').checked = settings.enabled;
-  const pick = (groupSel: string, value: string) => {
-    for (const b of document.querySelectorAll<HTMLElement>(`${groupSel} [role="radio"]`)) {
-      const on = b.dataset.value === value;
-      b.setAttribute('aria-checked', String(on));
-      b.tabIndex = on ? 0 : -1;
-    }
-  };
   pick('#themes', settings.theme);
   pick('#accents', settings.accent);
   for (const key of Object.keys(SEGMENTS) as (keyof typeof SEGMENTS)[]) pick(`.seg[data-key="${key}"]`, settings[key]);
@@ -207,7 +255,9 @@ function render(): void {
   }
   $('c-depth').style.setProperty('--hue', String(settings.custom.hue));
   $<HTMLInputElement>('strength').value = String(settings.backdropStrength);
-  $('strength-row').hidden = !settings.backdrop;
+  // The slider also sets how bright the visualizer is behind the app.
+  $('strength-row').hidden = !settings.backdrop && !(settings.visualizer && settings.visualApp !== 'off');
+  renderVisualizer();
   $<HTMLInputElement>('strength').disabled = !settings.enabled;
   $('controls').toggleAttribute('inert', !settings.enabled);
 }
@@ -227,7 +277,7 @@ function renderNow(): void {
 }
 
 /** Bring YouTube Music forward with something of Frost's open in it. */
-async function openInTab(type: string): Promise<void> {
+async function openInTab(message: Record<string, unknown>): Promise<void> {
   const note = $('room-note');
   const tab = await findPlayerTab();
   if (!tab?.id) {
@@ -238,7 +288,7 @@ async function openInTab(type: string): Promise<void> {
   await chrome.tabs.update(tab.id, { active: true });
   if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
   try {
-    await chrome.tabs.sendMessage(tab.id, { type });
+    await chrome.tabs.sendMessage(tab.id, message);
     window.close();
   } catch (err: unknown) {
     console.warn('Frost: the YouTube Music tab did not answer', err);

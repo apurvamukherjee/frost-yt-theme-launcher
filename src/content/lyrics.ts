@@ -6,7 +6,7 @@ import { spring } from '../shared/spring.ts';
 import { LOOK, LOOK_AGAIN, onSong, readSong } from './clock.ts';
 import { h, icon, ICONS } from './dom.ts';
 import { calm, SungLine } from './sung-line.ts';
-import { isPlaying, media, readQueue, seek, songLength, type Track } from './track.ts';
+import { isPlaying, media, readQueue, seek, songLeft, songLength, type Track } from './track.ts';
 import { canTranslate, LyricsTranslator, type TranslateStatus } from './translate.ts';
 
 export type LyricsState = Exclude<Lyrics, { kind: 'synced' }> | { kind: 'synced'; phrases: Phrase[] } | { kind: 'loading' } | { kind: 'off' };
@@ -147,9 +147,8 @@ export class LyricsStore {
   /** Near the end of a song, fetch the next one's lyrics, so they're there as it starts. */
   private lookAhead(): void {
     if (this.lookedAhead || !this.enabled || !this.track || this.track.ad) return;
-    const m = media();
-    const left = m ? m.duration - m.currentTime : NaN;
-    if (!(left < AHEAD)) return;
+    const left = songLeft();
+    if (left === null || left >= AHEAD) return;
     this.lookedAhead = true;
     const { items, current } = readQueue();
     const next = current >= 0 ? items[current + 1] : undefined;

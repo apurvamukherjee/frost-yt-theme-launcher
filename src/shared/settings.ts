@@ -1,4 +1,5 @@
 import { ACCENTS, DEFAULT_CUSTOM, THEMES, type AccentId, type Appearance, type CustomColors, type Palette, type ThemeId } from './themes.ts';
+import { VISUAL_CHOICES, type VisualChoice } from './visuals.ts';
 
 export type Glass = 'off' | 'regular' | 'clear';
 export type Covers = 'flat' | 'tilt' | 'vinyl';
@@ -29,8 +30,14 @@ export interface Settings {
   /** A translation under each line, by Chrome's own on-device translator. */
   translate: boolean;
   appearance: Appearance;
-  /** Bars that move with the music in the Listening Room. Routes the audio through Web Audio. */
+  /** The cover, moving with the music. Routes the audio through Web Audio. */
   visualizer: boolean;
+  /** What the visualizer shows in the Listening Room. */
+  visualRoom: VisualChoice;
+  /** What the visualizer shows behind the rest of YouTube Music. */
+  visualApp: VisualChoice;
+  /** 0-100. How strongly the visualizer reacts to the music. */
+  visualReaction: number;
   /** A system notification for each new song while YouTube Music is in the background. */
   notify: boolean;
   /** Keep listening history in this browser for Frost Replay. */
@@ -56,6 +63,9 @@ export const DEFAULTS: Readonly<Settings> = {
   translate: false,
   appearance: 'dark',
   visualizer: false,
+  visualRoom: 'ink',
+  visualApp: 'reeded',
+  visualReaction: 60,
   notify: false,
   replay: true,
 };
@@ -99,6 +109,10 @@ export function sanitize(raw: unknown): Settings {
     translate: bool(r.translate, DEFAULTS.translate),
     appearance: oneOf(r.appearance, ['dark', 'light', 'auto'] as const, DEFAULTS.appearance),
     visualizer: bool(r.visualizer, DEFAULTS.visualizer),
+    visualRoom: oneOf(r.visualRoom, VISUAL_CHOICES, DEFAULTS.visualRoom),
+    // Up to 2.1 the visualizer was only in the Room. Whoever had it on didn't ask for something moving behind the whole app.
+    visualApp: oneOf(r.visualApp, VISUAL_CHOICES, r.visualizer === true && r.visualApp === undefined ? 'off' : DEFAULTS.visualApp),
+    visualReaction: whole(r.visualReaction, 100, DEFAULTS.visualReaction),
     notify: bool(r.notify, DEFAULTS.notify),
     replay: bool(r.replay, DEFAULTS.replay),
   };

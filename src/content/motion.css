@@ -12,56 +12,60 @@
 
 .frost-sung {
   position: relative;
-  isolation: isolate;
   display: block;
-  transform-origin: 0 50%;
-}
-/* Light behind the words, in the song's own colour. */
-.frost-sung::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -1em -1.6em;
-  /* Steps that ease off, so there's no edge to see. */
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--frost-glow, transparent) 34%, transparent), color-mix(in srgb, var(--frost-glow, transparent) 21%, transparent) 38%, color-mix(in srgb, var(--frost-glow, transparent) 7%, transparent) 72%, transparent);
-  opacity: 0;
-  pointer-events: none;
 }
 .frost-w {
   position: relative;
+  isolation: isolate;
   display: inline-block;
   max-width: 100%;
+  /* The middle of its baseline, so a word that swells stays level with the ones beside it. */
+  transform-origin: 50% 79%;
 }
 /* Backing vocals, as lyrics write them in brackets: quieter. */
 .frost-w.is-aside {
   font-size: 0.86em;
   font-weight: 500;
 }
-.frost-w i {
-  display: inline-block;
-  font-style: inherit;
-  white-space: pre;
-}
-/* Word by word: each word is a window onto a strip that is lit on the left and dim on the right, and singing slides the
-   strip along. At 100% the word is dim and at 0% it's lit, whatever its width. */
-.frost-sung.is-timed.is-singing .frost-w {
-  --edge: 0.55em;
-  /* Room for the glow of a held word inside the mask. */
-  padding: 0.3em 0.34em;
-  margin: -0.3em -0.34em;
-  -webkit-mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;
-  mask: linear-gradient(90deg, #000 calc(50% - var(--edge) / 2), rgba(0, 0, 0, 0.34) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;
-}
-.frost-w[data-text]::after {
-  content: attr(data-text);
+/* The glow of a word, in the song's own colour, is a second copy of it that fades in behind it. Drawing the glow itself anew for every frame would be slow. */
+.frost-w::after {
+  content: attr(data-text) / '';
   position: absolute;
+  z-index: -1;
   inset: 0;
   padding: inherit;
   white-space: nowrap;
   color: transparent;
-  text-shadow: 0 0 0.16em color-mix(in srgb, var(--frost-text, #fff) 70%, transparent), 0 0 0.6em var(--frost-glow, #fff);
+  text-shadow: 0 0 0.18em color-mix(in srgb, var(--frost-accent, #fff) 60%, transparent), 0 0 0.6em var(--frost-glow, #fff);
   opacity: 0;
   pointer-events: none;
+}
+/* A line written in both directions is one long word, which wraps. */
+.frost-sung.is-rtl .frost-w::after {
+  white-space: inherit;
+}
+.frost-sung.is-singing .frost-w {
+  /* About a letter, so they light one after another without a step between them. */
+  --edge: 0.6em;
+  --dim: rgba(0, 0, 0, var(--frost-unsung, 0.34));
+  /* Room for its glow inside the mask. */
+  padding: 0.6em;
+  margin: -0.6em;
+  transform-origin: 50% calc(79% - 0.35em);
+}
+.frost-sung.is-singing .frost-w::after {
+  --edge: 1.2em;
+  --dim: transparent;
+}
+/* Letter by letter: each word is a window onto a strip that is lit on the left and dim on the right, and singing slides the
+   strip along. Its glow has a softer strip of its own, so it follows the light. */
+.frost-sung.is-singing .frost-w,
+.frost-sung.is-singing .frost-w::after {
+  -webkit-mask: linear-gradient(var(--way, 90deg), #000 calc(50% - var(--edge) / 2), var(--dim) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;
+  mask: linear-gradient(var(--way, 90deg), #000 calc(50% - var(--edge) / 2), var(--dim) calc(50% + var(--edge) / 2)) 100% 0 / calc(200% + var(--edge)) 100% no-repeat;
+}
+.frost-sung.is-rtl {
+  --way: 270deg;
 }
 .frost-dots {
   display: inline-flex;
@@ -82,9 +86,6 @@
 .frost-live {
   position: relative;
   min-width: 0;
-}
-.frost-live .frost-sung {
-  transform-origin: 50% 50%;
 }
 
 /* ---------- Buttons ---------- */

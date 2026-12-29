@@ -1,7 +1,7 @@
 import { formatTime } from '../shared/art.ts';
 import { formatSpeed, markLoop, NO_LOOP, untilJump, type Loop } from '../shared/practice.ts';
 import { h, icon, ICONS } from './dom.ts';
-import { isAd, media, seek, songLength } from './track.ts';
+import { isAd, media, seek, songLength, songTime } from './track.ts';
 
 /**
  * Playback speed and a looping section. Both work through the video element's own position and rate,
@@ -40,9 +40,8 @@ export class Practice {
 
   /** Mark the start, then the end, then let go. */
   mark(): void {
-    const m = media();
-    if (!m) return;
-    const next = markLoop(this.loop, m.currentTime);
+    if (!media()) return;
+    const next = markLoop(this.loop, songTime());
     // A section that ran right to the end would let the next song start before it could jump back.
     if (next.b !== null && next.a !== null) next.b = Math.max(next.a + 0.5, Math.min(next.b, (songLength() || Infinity) - 0.5));
     this.loop = next;
@@ -69,7 +68,7 @@ export class Practice {
   private tick(): void {
     const m = media();
     if (!m || m.paused) return;
-    const left = untilJump(this.loop, m.currentTime);
+    const left = untilJump(this.loop, songTime());
     if (left === null || this.timer) return;
     // timeupdate comes about four times a second; the last stretch is timed, so the jump lands on the mark.
     const ms = (left / (m.playbackRate || 1)) * 1000;
@@ -77,7 +76,7 @@ export class Practice {
     this.timer = window.setTimeout(() => {
       this.timer = 0;
       const { a } = this.loop;
-      if (a !== null && !m.paused && untilJump(this.loop, m.currentTime) !== null) seek(a);
+      if (a !== null && !m.paused && untilJump(this.loop, songTime()) !== null) seek(a);
     }, ms);
   }
 

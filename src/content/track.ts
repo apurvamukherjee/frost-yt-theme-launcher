@@ -1,6 +1,7 @@
 import { parseTime, splitByline } from '../shared/art.ts';
 import { totalFromTimeInfo } from '../shared/lyrics.ts';
 import { ART_ATTR, ASK_ART } from '../shared/queue-art.ts';
+import { ASK_TIME, SEEK_TO, TELL_TIME } from '../shared/song-clock.ts';
 
 export interface Track {
   key: string;
@@ -24,6 +25,9 @@ export interface QueueEntry {
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
+/** A picture's address. One that has none yet, as between two songs and in adverts, gives the page's when asked. */
+const srcOf = (img: HTMLImageElement | null): string | null => (img?.getAttribute('src') && img.src.startsWith('http') ? img.src : null);
+
 /** An advert is showing in the player. */
 export const isAd = (): boolean => !!document.querySelector('.html5-video-player.ad-showing');
 
@@ -32,8 +36,7 @@ export function readTrack(): Track | null {
   const bar = document.querySelector('ytmusic-player-bar');
   if (!bar) return null;
   const title = text(bar.querySelector('.content-info-wrapper .title, .title'));
-  const img = bar.querySelector<HTMLImageElement>('.thumbnail-image-wrapper img, img.image');
-  const art = img?.src && img.src.startsWith('http') ? img.src : null;
+  const art = srcOf(bar.querySelector<HTMLImageElement>('.thumbnail-image-wrapper img, img.image'));
   if (!title && !art) return null;
   const { artist, album } = splitByline(text(bar.querySelector('.content-info-wrapper .byline, .byline')));
   const ad = isAd();
@@ -49,16 +52,22 @@ export function readQueue(): { items: QueueEntry[]; current: number } {
   let current = -1;
   for (const el of all) {
     if (el.closest('#counterpart-renderer')) continue;
-    const art = el.getAttribute(ART_ATTR) ?? el.querySelector('img')?.src;
+    const told = el.getAttribute(ART_ATTR);
     items.push({
       title: text(el.querySelector('.song-title')),
       artist: splitByline(text(el.querySelector('.byline'))).artist,
-      art: art?.startsWith('http') ? art : null,
+      art: told?.startsWith('http') ? told : srcOf(el.querySelector('img')),
       duration: parseTime(text(el.querySelector('.duration'))),
       el,
     });
     if (current < 0 && el.hasAttribute('selected')) current = items.length - 1;
   }
+  // The bar can change before the queue marks its new row, so the song in the bar decides. The same song can be queued
+  // twice: it's the marked row if that's the one, or else the next one along.
+  const title = readTrack()?.title;
+  const from = Math.max(0, current);
+  const along = items.findIndex((_, i) => items[(from + i) % items.length].title === title);
+  if (along >= 0) current = (from + along) % items.length;
   return { items, current };
 }
 
@@ -126,10 +135,36 @@ export function like(): void {
   likeHost()?.querySelector<HTMLElement>('#button-shape-like button, #button-shape-like, .like')?.click();
 }
 
+/**
+ * How far into the song it is and how long the song is, in seconds. The video element's own clock can't say: it may have been
+ * counting since the song before (see page.ts). It's only used while there's no answer from YouTube's player, as during an
+ * advert, which has a time of its own.
+ */
+function songClock(): [t: number, length: number] {
+  const m = media();
+  let told: [number, number] = [m?.currentTime ?? 0, m?.duration ?? 0];
+  const hear = (e: Event) => void (told = (e as CustomEvent<[number, number]>).detail);
+  document.addEventListener(TELL_TIME, hear);
+  // Answered before this returns: events pass between the two worlds at once.
+  document.dispatchEvent(new CustomEvent(ASK_TIME));
+  document.removeEventListener(TELL_TIME, hear);
+  return told;
+}
+
+export const songTime = (): number => songClock()[0];
+
+/** Seconds until the song ends, to the moment, which the bar's readout isn't. Null until its length is known. */
+export function songLeft(): number | null {
+  const [t, length] = songClock();
+  return length > 0 && Number.isFinite(length) ? length - t : null;
+}
+
 export function seek(to: number): void {
   const m = media();
-  if (!m || !Number.isFinite(m.duration)) return;
-  m.currentTime = Math.min(Math.max(0, to), m.duration);
+  const length = songLength();
+  if (!m || !length) return;
+  const t = Math.min(Math.max(0, to), length);
+  if (document.dispatchEvent(new CustomEvent(SEEK_TO, { detail: t, cancelable: true }))) m.currentTime = t;
 }
 
 /** Length of the song playing in seconds. The bar's readout changes with the song; the video element can lag a beat. */

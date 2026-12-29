@@ -15,6 +15,24 @@ test('sanitize fills defaults and rejects bad values', () => {
   assert.equal(s.visualizer, false);
 });
 
+test('visualizer choices are kept, and bad ones repaired', () => {
+  const s = sanitize({ visualizer: true, visualRoom: 'pool', visualApp: 'off', visualReaction: 85 });
+  assert.deepEqual([s.visualizer, s.visualRoom, s.visualApp, s.visualReaction], [true, 'pool', 'off', 85]);
+  const bad = sanitize({ visualizer: true, visualRoom: 'bars', visualApp: 3, visualReaction: NaN });
+  assert.deepEqual([bad.visualRoom, bad.visualApp, bad.visualReaction], [DEFAULTS.visualRoom, DEFAULTS.visualApp, DEFAULTS.visualReaction]);
+});
+
+test('people who had the old bars on get nothing new behind the app', () => {
+  // Frost saves every setting at once, so settings from before the looks have none of them.
+  const { visualRoom, visualApp, visualReaction, ...before } = DEFAULTS;
+  const upgraded = sanitize({ ...before, visualizer: true });
+  assert.deepEqual([upgraded.visualizer, upgraded.visualRoom, upgraded.visualApp], [true, visualRoom, 'off']);
+  assert.equal(sanitize(upgraded).visualApp, 'off', 'and it stays off');
+  assert.equal(sanitize({ ...before, visualizer: false }).visualApp, visualApp, 'turning it on later gets the default');
+  assert.equal(sanitize({ ...DEFAULTS, visualizer: true }).visualApp, visualApp);
+  assert.equal(visualReaction, 60);
+});
+
 test('custom colours are kept in range', () => {
   const s = sanitize({ theme: 'custom', custom: { hue: 720, depth: -5, accent: 'red' } });
   assert.deepEqual(s.custom, { hue: 359, depth: 0, accent: DEFAULTS.custom.accent });

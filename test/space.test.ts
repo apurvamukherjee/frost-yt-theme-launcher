@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import type { Covers } from '../src/shared/settings.ts';
 
 /*
  * A stand-in for the page: enough of it to build the real Listening Room and mini player, and to carry a key press past
@@ -25,7 +26,10 @@ class Spot {
   addEventListener(type: string, fn: (e: Press) => void, how?: boolean | { capture?: boolean }): void {
     this.heard.push({ type, fn, capture: typeof how === 'object' ? !!how.capture : !!how });
   }
-  send(type: string, init: { code?: string; repeat?: boolean } = {}): Press {
+  removeEventListener(type: string, fn: (e: Press) => void): void {
+    this.heard = this.heard.filter((l) => l.type !== type || l.fn !== fn);
+  }
+  send(type: string, init: { code?: string; repeat?: boolean; altKey?: boolean; shiftKey?: boolean } = {}): Press {
     let stopped = false;
     let cut = false;
     const e: Press = {
@@ -69,6 +73,12 @@ class Tag extends Spot {
   constructor(tag: string) {
     super();
     this.tagName = tag.toUpperCase();
+  }
+  get src(): string {
+    return this.getAttribute('src') ?? '';
+  }
+  set src(v: string) {
+    this.setAttribute('src', v);
   }
   private classes(): string[] {
     return (this.getAttribute('class') ?? '').split(' ').filter(Boolean);
@@ -158,7 +168,7 @@ class Doc extends Spot {
   }
   querySelector = (sel: string) => this.documentElement.querySelector(sel);
   querySelectorAll = (sel: string) => this.documentElement.querySelectorAll(sel);
-  dispatchEvent(): void {}
+  dispatchEvent = () => true;
 }
 
 let win: Spot;
@@ -209,19 +219,25 @@ function press(code: string, on: Doc = doc, repeat = false): void {
 
 const src = (file: string) => fileURLToPath(new URL(`../src/content/${file}`, import.meta.url));
 const { outputFiles } = await build({
-  stdin: { contents: `export { Room } from ${JSON.stringify(src('room.ts'))}; export { MiniPlayer } from ${JSON.stringify(src('mini.ts'))};`, resolveDir: src('.') },
+  stdin: { contents: `export { Room } from ${JSON.stringify(src('room.ts'))}; export { MiniPlayer } from ${JSON.stringify(src('mini.ts'))}; export { readTrack } from ${JSON.stringify(src('track.ts'))};`, resolveDir: src('.') },
   bundle: true,
   format: 'esm',
   write: false,
   loader: { '.css': 'text' },
 });
-type Real = Pick<typeof import('../src/content/room.ts') & typeof import('../src/content/mini.ts'), 'Room' | 'MiniPlayer'>;
-const { Room, MiniPlayer } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)) as Real;
+type Real = Pick<typeof import('../src/content/room.ts') & typeof import('../src/content/mini.ts') & typeof import('../src/content/track.ts'), 'Room' | 'MiniPlayer' | 'readTrack'>;
+const { Room, MiniPlayer, readTrack } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)) as Real;
 
 const noLyrics = { subscribe() {}, state: { kind: 'none' }, song: () => ({ t: 0, at: 0, rate: 1, running: false }), wordsAt: () => '' } as never;
 
-function openRoom(): Tag {
-  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, () => {});
+/** The visualizer, which draws nothing here: only what the Room tells it is kept. */
+const wallpaper = (told: boolean[] = []) => ({ roomHost: new Tag('div'), setRoomOpen: (open: boolean) => void told.push(open) }) as never;
+
+let room: InstanceType<typeof Room>;
+
+function openRoom(covers: Covers = 'tilt'): Tag {
+  room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, wallpaper(), () => {});
+  room.setCovers(covers);
   room.open();
   return doc.querySelector('#frost-room')!;
 }
@@ -254,11 +270,36 @@ test('holding Space down counts as one press', () => {
 });
 
 test('with the Room closed, Space is left to YouTube Music', () => {
-  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, () => {});
+  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, wallpaper(), () => {});
   room.open();
   room.close();
   press('Space');
   assert.deepEqual(player, { paused: true, pressed: 1 });
+});
+
+test('the Room’s key opens and closes it while Frost is on, and does nothing while it’s off', () => {
+  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, wallpaper(), () => {});
+  const key = () => doc.activeElement.send('keydown', { code: 'KeyL', altKey: true, shiftKey: true }).defaultPrevented;
+  assert.deepEqual([key(), room.isOpen], [false, false]);
+  doc.documentElement.classList.add('frost-on');
+  assert.deepEqual([key(), room.isOpen], [true, true]);
+  assert.deepEqual([key(), room.isOpen], [true, false]);
+});
+
+test('the visualizer stays in the Room until it has faded out, and while it’s open again', () => {
+  const later: (() => void)[] = [];
+  Object.assign(win, { setTimeout: (fn: () => void) => later.push(fn) });
+  const told: boolean[] = [];
+  const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, wallpaper(told), () => {});
+  room.open();
+  room.close();
+  assert.deepEqual(told, [true]);
+  room.open();
+  for (const fn of later.splice(0)) fn();
+  assert.deepEqual(told, [true, true]);
+  room.close();
+  for (const fn of later.splice(0)) fn();
+  assert.deepEqual(told, [true, true, false]);
 });
 
 test('in the mini player, Space plays or pauses even after a click on another button', async () => {
@@ -283,4 +324,83 @@ test('in the mini player, Space plays or pauses even after a click on another bu
   press('Space', own, true);
   assert.equal(player.pressed, 2);
   assert.deepEqual(skips, ['next']);
+});
+
+/* ---- The Listening Room's covers ---- */
+
+const SONGS = ['Amber Road', 'Blue Harbour', 'Copper Sky', 'Dune Line'];
+const art = (song: string, size: number) => `https://lh3.googleusercontent.com/${song[0]}=w${size}-h${size}-l90-rj`;
+
+/** YouTube Music's bar and queue with those songs, and pictures that only load when they're told to. */
+function songs() {
+  const el = (tag: string, cls: string, props: object = {}, ...kids: Tag[]) => {
+    const made = Object.assign(new Tag(tag), props);
+    made.setAttribute('class', cls);
+    made.append(...kids);
+    return made;
+  };
+  const rows = SONGS.map((s) => el('ytmusic-player-queue-item', '', {}, el('span', 'song-title', { textContent: s }), el('img', '', { src: art(s, 60) })));
+  doc.body.append(el('ytmusic-player-queue', '', {}, ...rows));
+  const title = el('span', 'title');
+  const thumb = el('img', 'image');
+  doc.querySelector('ytmusic-player-bar')!.append(title, thumb);
+  const asked: { src: string; onload?: () => void }[] = [];
+  put('Image', function (this: { src: string }) {
+    asked.push(this);
+  });
+  return {
+    /** What the bar shows. */
+    play(song: string) {
+      Object.assign(title, { textContent: song });
+      Object.assign(thumb, { src: art(song, 60) });
+    },
+    /** The row the queue has marked. */
+    mark: (song: string) => rows.forEach((r, i) => (SONGS[i] === song ? r.setAttribute('selected', '') : r.removeAttribute('selected'))),
+    load: (src: string) => asked.filter((i) => i.src === src).forEach((i) => i.onload?.()),
+  };
+}
+
+/** The songs on the covers by their first letters, from left to right, with the current one in brackets. */
+function row(): string {
+  const covers = doc.querySelectorAll('.frost-cover').filter((c) => !c.classList.contains('is-away'));
+  const x = (c: Tag) => Number(/translateX\((-?[\d.]+)%/.exec((c.style as unknown as { transform: string }).transform)?.[1] ?? 0);
+  return covers
+    .sort((a, b) => x(a) - x(b))
+    .map((c) => (c.classList.contains('is-current') ? `[${picture(c)[0]}]` : picture(c)[0]))
+    .join('');
+}
+/** Which song's picture a cover shows, and how large: `A 400`. */
+const picture = (c: Tag) => c.querySelector('img')!.src.replace(/.*\/(\w)=w(\d+)-.*/, '$1 $2') || 'blank';
+const current = () => picture(doc.querySelectorAll('.is-current').find((c) => !c.classList.contains('is-away'))!);
+
+test('the covers follow the song in the bar, even before the queue marks its row', () => {
+  const yt = songs();
+  yt.play('Amber Road');
+  yt.mark('Amber Road');
+  openRoom();
+  assert.equal(row(), '[A]BC');
+  yt.play('Blue Harbour');
+  room.update(readTrack());
+  assert.equal(row(), 'A[B]CD');
+  yt.mark('Blue Harbour');
+  room.update(readTrack());
+  assert.equal(row(), 'A[B]CD');
+});
+
+test('a song’s cover is never the one before, or blank, however long the large picture takes', () => {
+  const yt = songs();
+  yt.play('Amber Road');
+  yt.mark('Amber Road');
+  openRoom('flat');
+  yt.load(art('Amber Road', 1200));
+  assert.equal(current(), 'A 1200');
+  yt.play('Blue Harbour');
+  yt.mark('Blue Harbour');
+  room.update(readTrack());
+  assert.equal(current(), 'B 226');
+  // Late, for a song that has gone.
+  yt.load(art('Amber Road', 1200));
+  assert.equal(current(), 'B 226');
+  yt.load(art('Blue Harbour', 1200));
+  assert.equal(current(), 'B 1200');
 });

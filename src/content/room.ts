@@ -8,8 +8,8 @@ import { LiveLine } from './live-line.ts';
 import { LyricsView, type LyricsStore, type SaveReadings } from './lyrics.ts';
 import type { Practice } from './practice.ts';
 import { calm } from './sung-line.ts';
-import { isPlaying, like, likeState, media, playEntry, press, readQueue, readTrack, seek, type QueueEntry, type Track } from './track.ts';
-import { Visualizer } from './visualizer.ts';
+import { isPlaying, like, likeState, playEntry, press, readQueue, readTrack, seek, songTime, type QueueEntry, type Track } from './track.ts';
+import type { Wallpaper } from './visuals/wallpaper.ts';
 
 /** The controls step back after this long without a touch, while music plays. */
 const IDLE_MS = 3500;
@@ -51,7 +51,6 @@ export class Room {
   private lyricsMode = false;
   private queueShown = false;
   private readonly backdrop = new Backdrop({ class: 'frost-room-bg' });
-  private readonly viz = new Visualizer();
   private covers: Covers = 'tilt';
   /** Covers on stage by song, so a song change glides them along instead of redrawing them. */
   private readonly onStage = new Map<string, HTMLElement>();
@@ -70,6 +69,7 @@ export class Room {
     private readonly lyrics: LyricsStore,
     private readonly saveReadings: SaveReadings,
     private readonly practice: Practice,
+    private readonly wallpaper: Wallpaper,
     private readonly showKeys: () => void,
   ) {
     this.deck = new Deck(
@@ -120,10 +120,6 @@ export class Room {
   toggle(): void {
     if (this.isOpen) this.close();
     else this.open();
-  }
-
-  setVisualizer(on: boolean): void {
-    this.viz.setEnabled(on);
   }
 
   /** Show or hide lyrics mode; it's only offered while lyrics are turned on. */
@@ -191,7 +187,7 @@ export class Room {
     this.likeState();
     document.documentElement.classList.add('frost-room-open');
     requestAnimationFrame(() => root.classList.add('is-open'));
-    this.viz.setVisible(true);
+    this.wallpaper.setRoomOpen(true);
     this.stir();
     // The room itself, not one of its buttons: Space should play and pause straight away.
     root.focus({ preventScroll: true });
@@ -204,13 +200,14 @@ export class Room {
     window.clearTimeout(this.idleTimer);
     root.classList.remove('is-open', 'is-idle');
     document.documentElement.classList.remove('frost-room-open');
-    this.viz.setVisible(false);
     if (document.fullscreenElement) void document.exitFullscreen();
     window.setTimeout(() => {
       if (this.shown) return;
       root.hidden = true;
       this.deck.seek.setOn(false);
       this.syncLine();
+      // Only now, so the picture doesn't leave while the room is still fading out.
+      this.wallpaper.setRoomOpen(false);
     }, 420);
     this.release?.();
     this.release = null;
@@ -264,8 +261,8 @@ export class Room {
       'div',
       { id: 'frost-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', tabindex: -1, hidden: true },
       this.backdrop.el,
+      this.wallpaper.roomHost,
       h('div', { class: 'frost-room-shade' }),
-      this.viz.el,
       h(
         'header',
         { class: 'frost-room-top' },
@@ -371,10 +368,12 @@ export class Room {
     if (!isCur) el.querySelector<HTMLElement>('.frost-sleeve')!.style.transform = '';
     const img = el.querySelector('img')!;
     const want = s.art ? artAtSize(s.art, isCur ? 1200 : 400) : '';
-    if (!want) img.removeAttribute('src');
-    else if (!img.src) img.src = want;
-    else if (img.src !== want && img.dataset.want !== want) {
-      // Swap to the sharper picture only once it has loaded, so the cover never blinks.
+    if (!s.art) img.removeAttribute('src');
+    else if (img.dataset.want !== want) {
+      // The size the backdrop uses, so it's here already. It stands in until the sharp one has loaded, and for good if that
+      // never comes, unless the cover already has this song's picture in another size.
+      const small = artAtSize(s.art, 226);
+      if (artAtSize(img.src, 226) !== small) img.src = small;
       const next = new Image();
       next.onload = () => {
         if (img.dataset.want === want) img.src = want;
@@ -498,7 +497,7 @@ export class Room {
 
   private onKey(e: KeyboardEvent): void {
     if (isTypingTarget(e.target) && !this.deck.seek.owns(e.target)) return;
-    if (e.altKey && e.shiftKey && e.code === 'KeyL') {
+    if (e.altKey && e.shiftKey && e.code === 'KeyL' && document.documentElement.classList.contains('frost-on')) {
       e.preventDefault();
       e.stopPropagation();
       this.toggle();
@@ -510,7 +509,7 @@ export class Room {
     const target = e.target as HTMLElement;
     // The seek bar owns the arrows. Space plays and pauses wherever the focus is; Enter presses a focused button.
     if (e.code.startsWith('Arrow') && this.deck.seek.owns(target)) return void e.stopPropagation();
-    const nudge = (s: number) => seek((media()?.currentTime ?? 0) + s);
+    const nudge = (s: number) => seek(songTime() + s);
     // A key does what the button does, and the button shows it.
     const tap = (k: DeckKey) => this.deck.press(k, true);
     const keys: Record<string, () => void> = {
