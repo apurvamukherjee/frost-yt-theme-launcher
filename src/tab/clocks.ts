@@ -1,42 +1,30 @@
-import { cssUrl, h } from '../content/dom.ts';
+import { h } from '../content/dom.ts';
 import { calm } from '../content/sung-line.ts';
 import type { FaceId, Home } from '../shared/home.ts';
 import { clockDigits, timeInWords } from '../shared/time-words.ts';
+import { calibre } from './faces/calibre.ts';
+import { plainDigits, type Face, type Wanted } from './faces/face.ts';
+import { nixie } from './faces/nixie.ts';
+import { orbit } from './faces/orbit.ts';
+import { swarm } from './faces/swarm.ts';
+import { showCover } from './kit.ts';
 import type { DrawDigits, Pane } from './pane.ts';
 
-interface Face {
-  el: HTMLElement;
-  tick(now: Date): void;
-}
-interface Wanted {
-  twelve: boolean;
-  /** The last song's cover, for the record. */
-  cover: string | null;
-  pane: Pane | null;
-}
-
-const SVG = 'http://www.w3.org/2000/svg';
-function svg(tag: string, attrs: Record<string, string | number>, ...children: Element[]): SVGElement {
-  const el = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-  el.append(...children);
-  return el;
-}
-
-/** Text the pane melts through the ice. The words stay in the page, unseen, to be measured, read out, and shown where there's no pane. */
-function thaw({ twelve, pane }: Wanted): Face {
+/** Text the pane draws, melted through its glass or cast in metal. The words stay in the page, unseen, to be measured, and shown where there's no pane. */
+function inGlass({ twelve, pane }: Wanted, metal: boolean): Face {
   const digits = h('span', { class: 'thaw-digits' });
   const half = h('span', { class: 'half' });
-  const draw: DrawDigits = (g) => {
+  const draw: DrawDigits = (g, blur) => {
     const [box, css] = [digits.getBoundingClientRect(), getComputedStyle(digits)];
     const size = Number.parseFloat(css.fontSize);
     g.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
     g.letterSpacing = css.letterSpacing;
     // Blurred here and sharpened again in the shader, which leaves the corners round, as melting does.
-    g.filter = `blur(${size * 0.011 * g.getTransform().a}px)`;
-    g.fillStyle = '#fff';
+    g.filter = `blur(${size * blur * g.getTransform().a}px)`;
     const m = g.measureText(digits.textContent ?? '');
-    g.fillText(digits.textContent ?? '', box.left, box.top + scrollY + (box.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent);
+    const top = box.top + scrollY;
+    g.fillText(digits.textContent ?? '', box.left, top + (box.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent);
+    return { left: box.left, top, right: box.right, bottom: top + box.height, size };
   };
   return {
     el: h('div', { class: 'face thaw' }, digits, half),
@@ -47,7 +35,7 @@ function thaw({ twelve, pane }: Wanted): Face {
       const turning = digits.textContent !== '';
       digits.textContent = text;
       half.textContent = d.half;
-      pane?.setDigits(draw, turning);
+      pane?.setDigits(draw, turning, metal);
     },
   };
 }
@@ -88,46 +76,19 @@ function flip({ twelve }: Wanted): Face {
   };
 }
 
-/** Three rings, each carrying a bead. Angles only ever grow, so no ring spins back at the top of the hour. */
-function orbit({ twelve }: Wanted): Face {
-  const rings = [
-    { r: 182, bead: 7, seconds: 60 },
-    { r: 146, bead: 10, seconds: 3600 },
-    { r: 104, bead: 14, seconds: 43_200 },
-  ].map((ring) => {
-    const g = svg('g', { class: 'ring' }, svg('circle', { r: ring.r, class: 'track' }), svg('path', { class: 'tail', d: `M ${-ring.r * Math.sin(1.1)} ${-ring.r * Math.cos(1.1)} A ${ring.r} ${ring.r} 0 0 1 0 ${-ring.r}` }), svg('circle', { r: ring.bead, cy: -ring.r, class: 'bead' }));
-    return { ...ring, g };
-  });
-  const digits = h('span', { class: 'big-digits' });
-  const half = h('span', { class: 'half' });
-  const start = new Date();
-  const midnight = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-  return {
-    el: h('div', { class: 'face orbit', 'aria-hidden': 'true' }, svg('svg', { viewBox: '-200 -200 400 400' }, ...rings.map((r) => r.g)), h('div', { class: 'beside' }, digits, half)),
-    tick(now) {
-      const s = (now.getTime() - midnight) / 1000;
-      for (const r of rings) r.g.style.rotate = `${((s / r.seconds) * 360).toFixed(3)}deg`;
-      const d = clockDigits(now, twelve);
-      digits.textContent = `${d.hours}:${d.minutes}`;
-      half.textContent = d.half;
-    },
-  };
-}
-
 /** A record for the hour: the arm starts at its edge on the hour and reaches the label as the next one comes round. */
 function groove({ twelve, cover }: Wanted): Face {
-  const label = h('i', { class: 'record-label' });
-  if (cover) label.style.backgroundImage = cssUrl(cover);
+  const label = h('img', { class: 'record-label', alt: '' });
   const arm = h('i', { class: 'arm' });
-  const digits = h('span', { class: 'big-digits' });
-  const half = h('span', { class: 'half' });
+  const digits = plainDigits(twelve);
+  const wear = (url: string | null) => showCover(label, url);
+  wear(cover);
   return {
-    el: h('div', { class: 'face groove', 'aria-hidden': 'true' }, h('div', { class: 'deck' }, h('div', { class: 'record' }, label), arm), h('div', { class: 'beside' }, digits, half)),
+    el: h('div', { class: 'face groove', 'aria-hidden': 'true' }, h('div', { class: 'deck' }, h('div', { class: 'record' }, label), arm), digits.el),
+    wear,
     tick(now) {
       arm.style.rotate = `${(14 + ((now.getMinutes() * 60 + now.getSeconds()) / 3600) * 23).toFixed(2)}deg`;
-      const d = clockDigits(now, twelve);
-      digits.textContent = `${d.hours}:${d.minutes}`;
-      half.textContent = d.half;
+      digits.show(now);
     },
   };
 }
@@ -153,12 +114,28 @@ function words(): Face {
   };
 }
 
-const MAKE: Readonly<Record<FaceId, (w: Wanted) => Face>> = { thaw, flip, orbit, groove, words };
+const MAKE: Readonly<Record<FaceId, (w: Wanted) => Face>> = {
+  thaw: (w) => inGlass(w, false),
+  mercury: (w) => inGlass(w, true),
+  orbit,
+  swarm,
+  calibre,
+  nixie,
+  flip,
+  groove,
+  words,
+};
+/** The faces whose digits the pane draws. */
+const IN_GLASS: readonly FaceId[] = ['thaw', 'mercury'];
 
 const twelveHere = () => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 === true;
 export const isTwelve = (hours: Home['hours']): boolean => (hours === 'auto' ? twelveHere() : hours === '12');
 
 const zoneName = (zone: string) => zone.split('/').at(-1)!.replace(/_/g, ' ');
+
+const LIVELY_MS = 1200;
+/** A little under two frames at 60 a second, so a frame that's early isn't skipped. */
+const HALF_RATE_MS = 30;
 
 /** The clock, the date, and the time elsewhere. */
 export class Clock {
@@ -182,13 +159,30 @@ export class Clock {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.tick();
     });
+    let last = performance.now();
+    // Every frame while the pointer moves or a minute turns, and every other one the rest of the time: this page stays open all day.
+    let lively = last + LIVELY_MS;
+    window.addEventListener('pointermove', () => (lively = performance.now() + LIVELY_MS), { passive: true });
+    const roll = (t: number) => {
+      requestAnimationFrame(roll);
+      const now = new Date();
+      if (t - last < (t < lively || now.getSeconds() < 3 ? 0 : HALF_RATE_MS)) return;
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      if (!calm()) this.face?.frame?.(now, dt);
+    };
+    requestAnimationFrame(roll);
+  }
+
+  wear(cover: string | null): void {
+    this.face?.wear?.(cover);
   }
 
   set(home: Home, cover: string | null): void {
     this.home = home;
     this.face = MAKE[home.face]({ twelve: isTwelve(home.hours), cover, pane: this.pane });
     this.host.replaceChildren(this.face.el);
-    if (home.face !== 'thaw') this.pane?.setDigits(null, false);
+    if (!IN_GLASS.includes(home.face)) this.pane?.setDigits(null, false);
     this.tick();
   }
 
@@ -197,6 +191,7 @@ export class Clock {
     if (!home || !face) return;
     const now = new Date();
     face.tick(now);
+    if (calm()) face.frame?.(now, 0);
     const hour12 = isTwelve(home.hours);
     const at = (timeZone?: string) => now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12, timeZone });
     const line = [now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), ...home.zones.map((z) => `${zoneName(z)} ${at(z)}`)];

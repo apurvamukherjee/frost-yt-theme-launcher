@@ -1,8 +1,8 @@
 import { h, icon, ICONS } from '../../content/dom.ts';
-import { ART_HOSTS, artAtSize } from '../../shared/art.ts';
+import { ART_HOSTS } from '../../shared/art.ts';
 import { LIBRARY_KEY, parsePlaylists } from '../../shared/library.ts';
 import { parsePlays, PLAYS_KEY, summarize } from '../../shared/replay.ts';
-import { letter, onStored, warn } from '../kit.ts';
+import { letter, onStored, showCover, warn } from '../kit.ts';
 import { openMusic, playlistUrl, searchUrl, songUrl } from '../player.ts';
 
 /** YouTube Music's own list of the songs you've liked, the same for everyone. */
@@ -27,8 +27,9 @@ export function music(body: HTMLElement): void {
     row.replaceChildren(
       tile('Liked songs', 'Playlist', icon(ICONS.liked), playlistUrl(LIKED)),
       ...songs.map((s) => {
-        const art = s.art && ART_HOSTS.test(s.art) ? h('img', { src: artAtSize(s.art, 226), alt: '', loading: 'lazy' }) : letter(s.title);
-        return tile(s.title, s.artist, art, s.v ? songUrl(s.v) : searchUrl(`${s.title} ${s.artist}`));
+        const art = s.art && ART_HOSTS.test(s.art) ? h('img', { alt: '', loading: 'lazy' }) : null;
+        if (art) showCover(art, s.art);
+        return tile(s.title, s.artist, art ?? letter(s.title), s.v ? songUrl(s.v) : searchUrl(`${s.title} ${s.artist}`));
       }),
       ...lists.map((p) => tile(p.title, 'Playlist', letter(p.title), playlistUrl(p.id))),
     );

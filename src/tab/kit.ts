@@ -1,4 +1,5 @@
 import { h, icon } from '../content/dom.ts';
+import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 
 /** Run now, then every `ms` while `el` is on the page and the page is in view. */
 export function poll(el: HTMLElement, ms: number, fn: () => void): void {
@@ -36,6 +37,38 @@ export function letter(name: string): HTMLElement {
   const el = h('span', { class: 'letter', 'aria-hidden': 'true' }, [...name][0]?.toUpperCase() ?? '·');
   el.style.setProperty('--hue', String(hue));
   return el;
+}
+
+/** The size every widget shows covers at. One size means one download, whichever of them asks first. */
+export const COVER_PX = 320;
+/** One clear pixel. Taking the address away instead leaves the browser's broken picture up. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const ASK_AGAIN_MS = [2000, 5000, 15_000, 60_000];
+
+/** Put a cover in `img`. A browser gives up on a picture after one try, so this asks again, sooner if the connection comes back. */
+export function showCover(img: HTMLImageElement, art: string | null | undefined): void {
+  const url = art && ART_HOSTS.test(art) ? artAtSize(art, COVER_PX) : '';
+  if (img.dataset.cover === url) return;
+  img.dataset.cover = url;
+  if (!url) return img.removeAttribute('src');
+  let tries = 0;
+  img.onload = () => {
+    if (img.src !== BLANK) tries = 0;
+  };
+  img.onerror = () => {
+    if (img.src === BLANK) return;
+    img.src = BLANK;
+    let waiting = 0;
+    const again = () => {
+      window.clearTimeout(waiting);
+      window.removeEventListener('online', again);
+      // It may be showing another song by now, or be gone.
+      if (img.dataset.cover === url && img.isConnected) img.src = url;
+    };
+    waiting = window.setTimeout(again, ASK_AGAIN_MS[Math.min(tries++, ASK_AGAIN_MS.length - 1)]);
+    window.addEventListener('online', again);
+  };
+  img.src = url;
 }
 
 /** What a widget says before it may do anything: what it would show, what it needs, and the button that asks. */

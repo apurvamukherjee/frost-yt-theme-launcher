@@ -1,8 +1,8 @@
 import { h, icon, ICONS } from '../../content/dom.ts';
-import { ART_HOSTS, artAtSize, formatTime } from '../../shared/art.ts';
+import { ART_HOSTS, formatTime } from '../../shared/art.ts';
 import type { Control, PlayerState } from '../../shared/player.ts';
 import { parsePlays, PLAYS_KEY, type Play } from '../../shared/replay.ts';
-import { button, iconButton, onStored, poll, warn } from '../kit.ts';
+import { button, iconButton, onStored, poll, showCover, warn } from '../kit.ts';
 import { askPlayer, control, openMusic, searchUrl, songUrl } from '../player.ts';
 
 /** The song playing in YouTube Music: its cover, the line being sung, and its controls. */
@@ -44,9 +44,8 @@ export function nowPlaying(body: HTMLElement): void {
 
   /** Nothing is playing, so the last song heard stands here, ready to play again. */
   const showLast = (p: Play | undefined) => {
-    const art = p?.art && ART_HOSTS.test(p.art) ? artAtSize(p.art, 320) : '';
-    lastArt.hidden = !art;
-    if (art) lastArt.src = art;
+    lastArt.hidden = !p?.art || !ART_HOSTS.test(p.art);
+    showCover(lastArt, p?.art);
     const open = (label: string, url?: string, cls = 'btn') => button(label, () => void openMusic(url).catch(warn('open YouTube Music')), cls);
     last.replaceChildren(
       ...(p ? [h('strong', { class: 'np-title' }, p.title), h('span', { class: 'np-artist' }, p.artist)] : []),
@@ -64,8 +63,7 @@ export function nowPlaying(body: HTMLElement): void {
   onStored([PLAYS_KEY], readLast);
 
   const show = (s: PlayerState) => {
-    const art = s.art ? artAtSize(s.art, 320) : '';
-    if (cover.getAttribute('src') !== art) cover.setAttribute('src', art);
+    showCover(cover, s.art);
     title.textContent = s.title;
     artist.textContent = s.artist;
     line.textContent = s.line;
