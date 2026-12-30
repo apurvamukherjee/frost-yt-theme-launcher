@@ -18,25 +18,25 @@ export interface Command extends Findable {
 const MAX = 8;
 
 /**
- * Type a few letters to do anything Frost or the player can do. `list` is asked for the
+ * Type a few letters to do anything Verglas or the player can do. `list` is asked for the
  * commands each time the bar opens, so songs and states are current; `fallback` is offered last,
  * for words that match nothing.
  */
 export class CommandBar {
   private readonly input = h('input', {
     type: 'text',
-    class: 'frost-cmd-input',
+    class: 'verglas-cmd-input',
     placeholder: 'Search the queue, or do something…',
     autocomplete: 'off',
     spellcheck: 'false',
     role: 'combobox',
     'aria-expanded': 'true',
-    'aria-controls': 'frost-cmd-list',
+    'aria-controls': 'verglas-cmd-list',
     'aria-autocomplete': 'list',
     'aria-label': 'Search the queue and commands',
   });
-  private readonly results = h('div', { id: 'frost-cmd-list', class: 'frost-cmd-list', role: 'listbox', 'aria-label': 'Results' });
-  private readonly el = h('div', { id: 'frost-cmd', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Frost command bar', hidden: true }, h('div', { class: 'frost-cmd-sheet' }, this.input, this.results));
+  private readonly results = h('div', { id: 'verglas-cmd-list', class: 'verglas-cmd-list', role: 'listbox', 'aria-label': 'Results' });
+  private readonly el = h('div', { id: 'verglas-cmd', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Verglas command bar', hidden: true }, h('div', { class: 'verglas-cmd-sheet' }, this.input, this.results));
   private commands: Command[] = [];
   private found: Command[] = [];
   private at = 0;
@@ -95,9 +95,9 @@ export class CommandBar {
     this.found.forEach((c, i) => {
       if (grouped && c.section !== section) {
         section = c.section;
-        nodes.push(h('div', { class: 'frost-cmd-section', role: 'presentation' }, section));
+        nodes.push(h('div', { class: 'verglas-cmd-section', role: 'presentation' }, section));
       }
-      const face = h('span', { class: 'frost-cmd-face', 'aria-hidden': 'true' });
+      const face = h('span', { class: 'verglas-cmd-face', 'aria-hidden': 'true' });
       if (c.art) {
         const img = h('img', { alt: '', decoding: 'async' });
         img.src = artAtSize(c.art, 80);
@@ -105,10 +105,10 @@ export class CommandBar {
       } else if (c.icon) face.append(icon(c.icon));
       const row = h(
         'div',
-        { class: 'frost-cmd-row', role: 'option', id: `frost-cmd-${i}`, 'aria-selected': 'false' },
+        { class: 'verglas-cmd-row', role: 'option', id: `verglas-cmd-${i}`, 'aria-selected': 'false' },
         face,
-        h('span', { class: 'frost-cmd-title' }, c.title),
-        c.detail ? h('span', { class: 'frost-cmd-detail' }, c.detail) : null,
+        h('span', { class: 'verglas-cmd-title' }, c.title),
+        c.detail ? h('span', { class: 'verglas-cmd-detail' }, c.detail) : null,
         c.keys ? h('kbd', {}, c.keys) : null,
       );
       row.addEventListener('pointermove', () => this.at !== i && this.select(i, false));
@@ -121,7 +121,7 @@ export class CommandBar {
 
   private select(i: number, scroll: boolean): void {
     this.at = i;
-    const rows = this.results.querySelectorAll<HTMLElement>('.frost-cmd-row');
+    const rows = this.results.querySelectorAll<HTMLElement>('.verglas-cmd-row');
     rows.forEach((r, k) => r.setAttribute('aria-selected', String(k === i)));
     if (rows[i]) this.input.setAttribute('aria-activedescendant', rows[i].id);
     else this.input.removeAttribute('aria-activedescendant');

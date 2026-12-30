@@ -2,7 +2,7 @@ import type { Reading } from '../shared/clock.ts';
 import { media, songTime } from './track.ts';
 
 /**
- * Where the song is, read from the player itself every time. Frost never counts time on its own,
+ * Where the song is, read from the player itself every time. Verglas never counts time on its own,
  * so there is nothing to drift: whatever it draws is worked out again from this.
  */
 export function readSong(): Reading {

@@ -1,4 +1,5 @@
 import { parseTime, splitByline } from '../shared/art.ts';
+import { ASK_LIBRARY, parseLibrary, TELL_LIBRARY, type Playlist } from '../shared/library.ts';
 import { totalFromTimeInfo } from '../shared/lyrics.ts';
 import { ART_ATTR, ASK_ART } from '../shared/queue-art.ts';
 import { ASK_TIME, SEEK_TO, TELL_TIME } from '../shared/song-clock.ts';
@@ -41,6 +42,20 @@ export function readTrack(): Track | null {
   const { artist, album } = splitByline(text(bar.querySelector('.content-info-wrapper .byline, .byline')));
   const ad = isAd();
   return { key: `${title}\u0000${art ?? ''}${ad ? '\u0000ad' : ''}`, title, artist, album, art, ad };
+}
+
+/** Your playlists, and the id of the song playing. */
+export function readLibrary(): { song: string | null; playlists: Playlist[] } {
+  let told: unknown = null;
+  const hear = (e: Event) => {
+    const { detail } = e as CustomEvent<unknown>;
+    if (typeof detail === 'string') told = JSON.parse(detail);
+  };
+  document.addEventListener(TELL_LIBRARY, hear);
+  // Answered before this returns: events pass between the two worlds at once.
+  document.dispatchEvent(new CustomEvent(ASK_LIBRARY));
+  document.removeEventListener(TELL_LIBRARY, hear);
+  return parseLibrary(told);
 }
 
 /** The visible queue ("Up next"), skipping the hidden counterpart rows YouTube Music keeps for video mode. */

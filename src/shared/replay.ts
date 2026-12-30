@@ -1,4 +1,4 @@
-/** Frost Replay: listening history kept only in this browser, and the sums the Replay page shows. */
+/** Verglas Replay: listening history kept only in this browser, and the sums the Replay page shows. */
 
 export const PLAYS_KEY = 'frost:plays';
 
@@ -10,6 +10,8 @@ export interface Play {
   art: string | null;
   /** Seconds actually listened. */
   s: number;
+  /** YouTube's id for the song, to play it again. Plays from before 3.0 have none. */
+  v?: string;
 }
 
 const DAY = 86_400_000;
@@ -43,7 +45,7 @@ export function parsePlays(v: unknown): Play[] {
   return v.filter(
     (p): p is Play =>
       !!p && typeof p === 'object' && typeof p.t === 'number' && typeof p.title === 'string' && typeof p.artist === 'string' && typeof p.s === 'number',
-  ).map((p) => ({ t: p.t, title: p.title, artist: p.artist, art: typeof p.art === 'string' ? p.art : null, s: p.s }));
+  ).map((p) => ({ t: p.t, title: p.title, artist: p.artist, art: typeof p.art === 'string' ? p.art : null, s: p.s, ...(typeof p.v === 'string' && { v: p.v }) }));
 }
 
 export interface Ranked {
@@ -51,6 +53,7 @@ export interface Ranked {
   artist: string;
   art: string | null;
   plays: number;
+  v?: string;
 }
 
 export interface Summary {
@@ -80,6 +83,7 @@ export function summarize(all: readonly Play[], days: number, now: number, top =
     const song = songs.get(sk) ?? { title: p.title, artist: p.artist, art: p.art, plays: 0 };
     song.plays++;
     song.art ??= p.art;
+    if (p.v) song.v = p.v;
     songs.set(sk, song);
     const ak = p.artist.toLowerCase();
     if (!ak) continue;
@@ -140,7 +144,7 @@ export function byHour(all: readonly Play[], days: number, now: number): number[
   return hours.map(minutesOf);
 }
 
-/** Minutes compared with the same number of days before, or null when Frost wasn't recording for all of them. */
+/** Minutes compared with the same number of days before, or null when Verglas wasn't recording for all of them. */
 export function change(all: readonly Play[], days: number, now: number): number | null {
   const start = now - days * DAY;
   if (!all.some((p) => p.t <= start - days * DAY)) return null;

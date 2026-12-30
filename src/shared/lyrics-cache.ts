@@ -5,7 +5,7 @@ import { parseLyrics, type Lyrics } from './lyrics.ts';
  * minute of quiet, so anything only in its memory is looked up again for nearly every song.
  */
 export const LYRICS_KEY = 'frost:lyrics-3';
-/** Where they were kept before Frost read a time for every word, and before it looked for English letters. Those would hide the better ones for months. */
+/** Where they were kept before Verglas read a time for every word, and before it looked for English letters. Those would hide the better ones for months. */
 export const OLD_LYRICS_KEYS = ['frost:lyrics', 'frost:lyrics-2'];
 
 interface Entry {

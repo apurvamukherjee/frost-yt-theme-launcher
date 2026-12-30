@@ -10,9 +10,9 @@ export type DeckKey = 'play' | 'prev' | 'next' | 'like' | 'section' | 'speed' | 
 export class Deck {
   readonly el: HTMLElement;
   readonly seek: SeekBar;
-  private readonly title = h('h2', { class: 'frost-deck-title' });
-  private readonly sub = h('p', { class: 'frost-deck-sub' });
-  private readonly speedFace = h('span', { class: 'frost-roll' }, h('span', {}, '1×'));
+  private readonly title = h('h2', { class: 'verglas-deck-title' });
+  private readonly sub = h('p', { class: 'verglas-deck-sub' });
+  private readonly speedFace = h('span', { class: 'verglas-roll' }, h('span', {}, '1×'));
   private readonly keys: Record<DeckKey, HTMLButtonElement>;
   private speed = 1;
 
@@ -21,7 +21,7 @@ export class Deck {
     wordsAt: (seconds: number) => string,
   ) {
     const key = (name: DeckKey, label: string, cls: string, ...face: Node[]) => {
-      const b = h('button', { class: `frost-key ${cls}`, type: 'button', 'aria-label': label, title: label }, ...face);
+      const b = h('button', { class: `verglas-key ${cls}`, type: 'button', 'aria-label': label, title: label }, ...face);
       b.addEventListener('click', () => this.press(name));
       return b;
     };
@@ -30,7 +30,7 @@ export class Deck {
       prev: key('prev', 'Previous (←)', 'is-skip', skipGlyph(true)),
       play: key('play', 'Play (Space)', 'is-play', playGlyph()),
       next: key('next', 'Next (→)', 'is-skip', skipGlyph()),
-      section: key('section', 'Repeat a section', 'is-tool is-section', h('b', {}, 'A'), h('span', { class: 'frost-ab' }, h('i')), h('b', {}, 'B')),
+      section: key('section', 'Repeat a section', 'is-tool is-section', h('b', {}, 'A'), h('span', { class: 'verglas-ab' }, h('i')), h('b', {}, 'B')),
       speed: key('speed', 'Speed', 'is-tool is-speed', this.speedFace),
       lyrics: key('lyrics', 'Lyrics (L)', 'is-tool', wordsGlyph()),
       queue: key('queue', 'Up next (Q)', 'is-tool', queueGlyph()),
@@ -41,13 +41,13 @@ export class Deck {
     this.seek = new SeekBar(wordsAt);
     this.el = h(
       'footer',
-      { class: 'frost-room-dock' },
+      { class: 'verglas-room-dock' },
       h(
         'div',
-        { class: 'frost-deck' },
-        h('div', { class: 'frost-deck-now' }, h('div', { class: 'frost-deck-words' }, this.title, this.sub), k.like),
-        h('div', { class: 'frost-deck-keys', role: 'group', 'aria-label': 'Playback' }, k.prev, k.play, k.next),
-        h('div', { class: 'frost-deck-tools', role: 'group', 'aria-label': 'Tools' }, k.section, k.speed, k.lyrics, k.queue, k.screen),
+        { class: 'verglas-deck' },
+        h('div', { class: 'verglas-deck-now' }, h('div', { class: 'verglas-deck-words' }, this.title, this.sub), k.like),
+        h('div', { class: 'verglas-deck-keys', role: 'group', 'aria-label': 'Playback' }, k.prev, k.play, k.next),
+        h('div', { class: 'verglas-deck-tools', role: 'group', 'aria-label': 'Tools' }, k.section, k.speed, k.lyrics, k.queue, k.screen),
         this.seek.el,
       ),
     );

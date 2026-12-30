@@ -32,7 +32,7 @@ test('grey artwork gives a quiet silver accent', () => {
 
 test('paletteToCss names variables in kebab case', () => {
   const css = paletteToCss(staticPalette(THEMES[1], 'theme'));
-  assert.ok('--frost-on-accent' in css && '--frost-text2' in css && '--frost-bg' in css);
+  assert.ok('--verglas-on-accent' in css && '--verglas-text2' in css && '--verglas-bg' in css);
 });
 
 test('light mode keeps every theme readable and light', () => {

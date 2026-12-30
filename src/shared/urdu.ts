@@ -29,7 +29,7 @@ export function parseUrduWords(text: string): UrduWords {
 /** Arabic, Persian and Urdu share an alphabet. These letters and endings are Urdu's own (or Punjabi's, written in it). */
 export const isUrdu = (text: string): boolean => /[ٹڈڑںےھ]/.test(text);
 
-/** Spelled as in the rest of Frost, whatever the list's writers liked best. */
+/** Spelled as in the rest of Verglas, whatever the list's writers liked best. */
 const HOUSE: Readonly<Record<string, string>> = Object.fromEntries(
   `تو toh, یہ yeh, وہ woh, کہ ki, نہیں nahi, ہوں hoon, دور door, پل pal, جاناں jaanaan, اے ae, من mann, جدائی judai, تنہائی tanhai, سانسیں saansein, ہمارا hamara, ہمیں humein, ماں maa, نا na, ایک ek, ہوئے hue, ہاں haan
   مرے mere, مری meri, مرا mera, ترے tere, تری teri, ترا tera, کل kal, گلی gali, گلیاں galiyaan, گلیوں galiyon, زلفیں zulfein, زلفوں zulfon, کنول kanwal, زلف zulf, ہونٹ honth, ہونٹوں honthon, بانہوں baahon, بانہیں baahein, باہیں baahein, سپنے sapne, ہنستے hanste, اشک ashk, وعدے waade, قسم kasam

@@ -19,8 +19,8 @@ const ROOM = 0.6;
 /** The size of a line whose place isn't showing. */
 const HIDDEN = '0 0';
 
-/** True when movement should stay out of the way: the system asks for less of it, or Frost's own Motion is off. */
-export const calm = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.documentElement.classList.contains('frost-motion');
+/** True when movement should stay out of the way: the system asks for less of it, or Verglas's own Motion is off. */
+export const calm = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.documentElement.classList.contains('verglas-motion');
 
 /** One line of lyrics that moves with the song: its whole performance is laid out on a timeline that starts when it takes over. */
 export class SungLine {
@@ -37,8 +37,8 @@ export class SungLine {
     private readonly arriving = false,
   ) {
     this.words = phrase.units.map(word);
-    this.el = h('span', { class: 'frost-sung', dir: 'auto' });
-    if (!phrase.text) this.el.append(h('span', { class: 'frost-dots', hidden: !Number.isFinite(phrase.length) }, h('i'), h('i'), h('i')));
+    this.el = h('span', { class: 'verglas-sung', dir: 'auto' });
+    if (!phrase.text) this.el.append(h('span', { class: 'verglas-dots', hidden: !Number.isFinite(phrase.length) }, h('i'), h('i'), h('i')));
     phrase.units.forEach((u, i) => {
       this.el.append(this.words[i]);
       if (u.text.endsWith(' ')) this.el.append(' ');
@@ -150,5 +150,5 @@ export class SungLine {
 
 function word(u: Unit): HTMLElement {
   const text = u.text.trimEnd();
-  return h('span', { class: `frost-w${u.aside ? ' is-aside' : ''}`, 'data-text': text }, text);
+  return h('span', { class: `verglas-w${u.aside ? ' is-aside' : ''}`, 'data-text': text }, text);
 }

@@ -5,7 +5,7 @@ import { h, holdFocus, icon, ICONS } from './dom.ts';
 /** Every shortcut on one sheet, behind the "i" button. */
 export class ShortcutSheet {
   private readonly globals = h('section');
-  private readonly closer = h('button', { class: 'frost-keys-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, icon(ICONS.close));
+  private readonly closer = h('button', { class: 'verglas-keys-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, icon(ICONS.close));
   private readonly el: HTMLElement;
   private release: (() => void) | null = null;
   private before: Element | null = null;
@@ -17,11 +17,11 @@ export class ShortcutSheet {
   ) {
     const sheet = h(
       'div',
-      { class: 'frost-keys-sheet' },
-      h('header', {}, h('h2', { id: 'frost-keys-title' }, 'Keyboard shortcuts'), this.closer),
-      h('div', { class: 'frost-keys-groups' }, group('In the Listening Room', roomShortcuts(isMac)), h('div', {}, group('On the YouTube Music page', pageShortcuts(isMac)), group('In the mini player', miniShortcuts)), this.globals),
+      { class: 'verglas-keys-sheet' },
+      h('header', {}, h('h2', { id: 'verglas-keys-title' }, 'Keyboard shortcuts'), this.closer),
+      h('div', { class: 'verglas-keys-groups' }, group('In the Listening Room', roomShortcuts(isMac)), h('div', {}, group('On the YouTube Music page', pageShortcuts(isMac)), group('In the mini player', miniShortcuts)), this.globals),
     );
-    this.el = h('div', { id: 'frost-keys', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'frost-keys-title', tabindex: -1, hidden: true }, sheet);
+    this.el = h('div', { id: 'verglas-keys', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'verglas-keys-title', tabindex: -1, hidden: true }, sheet);
     this.closer.addEventListener('click', () => this.close());
     this.el.addEventListener('pointerdown', (e) => {
       if (e.target === this.el) this.close();
@@ -59,7 +59,7 @@ export class ShortcutSheet {
   }
 
   private list(all: GlobalShortcut[]): void {
-    const change = h('button', { type: 'button', class: 'frost-keys-edit' }, 'Change these…');
+    const change = h('button', { type: 'button', class: 'verglas-keys-edit' }, 'Change these…');
     change.addEventListener('click', () => {
       this.close();
       this.edit();
@@ -73,6 +73,6 @@ function group(title: string, list: Shortcut[]): HTMLElement {
 }
 
 function row(does: string, keys: string[][]): HTMLElement {
-  const choices = keys.map((k) => h('span', { class: 'frost-caps' }, ...k.map((c) => h('kbd', {}, c))));
+  const choices = keys.map((k) => h('span', { class: 'verglas-caps' }, ...k.map((c) => h('kbd', {}, c))));
   return h('div', {}, h('dt', {}, does), h('dd', {}, ...(choices.length ? choices : ['Not set'])));
 }

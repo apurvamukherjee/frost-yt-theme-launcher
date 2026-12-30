@@ -1,18 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "Frost for YouTube Music by Apurva",
-  "short_name": "Frost",
-  "version": "2.2.1",
-  "description": "Glass themes, album-art colour, synced lyrics, a command bar, a mini player and a Listening Room for YouTube Music.",
+  "name": "Verglas for YouTube Music by Apurva",
+  "short_name": "Verglas",
+  "version": "3.0.0",
+  "description": "Glass themes and synced lyrics for YouTube Music, and a new tab made of ice: clocks, music, focus, screen time, tabs and mail.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "action": {
-    "default_title": "Frost by Apurva",
+    "default_title": "Verglas by Apurva",
     "default_popup": "popup.html",
     "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
   },
+  "chrome_url_overrides": { "newtab": "tab.html" },
   "background": { "service_worker": "background.js" },
-  "permissions": ["storage", "unlimitedStorage", "notifications"],
+  "permissions": ["storage", "unlimitedStorage", "notifications", "alarms", "idle"],
+  "optional_permissions": ["tabs", "tabGroups"],
+  "optional_host_permissions": ["https://mail.google.com/*"],
   "host_permissions": [
     "https://music.youtube.com/*",
     "https://*.googleusercontent.com/*",

@@ -224,7 +224,7 @@ function sameTiming(a: Version, b: Version): boolean {
 
 /* ---- Its words, in English letters ---- */
 
-/** The lines of `best` in English letters. `typed` when a person spelled them, rather than Frost. */
+/** The lines of `best` in English letters. `typed` when a person spelled them, rather than Verglas. */
 function inEnglish(best: Version, own: readonly Version[], read: Reader): { lines: LyricLine[]; typed: boolean } {
   if (best.latin) return { lines: readAll(best.lines, read), typed: true };
   const spelled = readAll(best.lines, read);

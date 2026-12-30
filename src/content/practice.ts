@@ -5,15 +5,15 @@ import { isAd, media, seek, songLength, songTime } from './track.ts';
 
 /**
  * Playback speed and a looping section. Both work through the video element's own position and rate,
- * never through Web Audio, and at normal speed with no loop Frost leaves the element alone.
+ * never through Web Audio, and at normal speed with no loop Verglas leaves the element alone.
  */
 export class Practice {
   loop: Loop = { ...NO_LOOP };
   speed = 1;
   /** Shows the section on the dock's progress line. */
-  readonly marks = h('div', { class: 'frost-loop-marks', 'aria-hidden': 'true', hidden: true }, h('i'));
-  readonly loopChip = h('button', { class: 'frost-chip', type: 'button', hidden: true });
-  readonly speedChip = h('button', { class: 'frost-chip', type: 'button', hidden: true });
+  readonly marks = h('div', { class: 'verglas-loop-marks', 'aria-hidden': 'true', hidden: true }, h('i'));
+  readonly loopChip = h('button', { class: 'verglas-chip', type: 'button', hidden: true });
+  readonly speedChip = h('button', { class: 'verglas-chip', type: 'button', hidden: true });
   private song = '';
   private timer = 0;
 

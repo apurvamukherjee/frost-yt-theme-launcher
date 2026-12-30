@@ -23,19 +23,22 @@ export interface PlayerState {
   sleep: SleepState;
   /** Milliseconds until the sleep timer stops the music, or null. */
   sleepLeft: number | null;
+  /** The words being sung, or '' when there are none. */
+  line: string;
 }
 
 export const MSG = {
-  control: 'frost:control',
-  state: 'frost:state',
-  lyrics: 'frost:lyrics',
-  commands: 'frost:commands',
-  replay: 'frost:replay',
-  seeds: 'frost:seeds',
-  art: 'frost:art',
-  notify: 'frost:notify',
-  keys: 'frost:keys',
-  editKeys: 'frost:edit-keys',
+  control: 'verglas:control',
+  state: 'verglas:state',
+  lyrics: 'verglas:lyrics',
+  commands: 'verglas:commands',
+  replay: 'verglas:replay',
+  seeds: 'verglas:seeds',
+  art: 'verglas:art',
+  notify: 'verglas:notify',
+  keys: 'verglas:keys',
+  editKeys: 'verglas:edit-keys',
+  mail: 'verglas:mail',
 } as const;
 
 /** A new song, for the system notification. */

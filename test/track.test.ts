@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-/* The player bar and the queue, as far as Frost reads them. An image with no address of its own gives the page's, as in a browser. */
+/* The player bar and the queue, as far as Verglas reads them. An image with no address of its own gives the page's, as in a browser. */
 const PAGE = 'https://music.youtube.com/watch?v=abc';
 const COVER = 'https://lh3.googleusercontent.com/one=w60-h60-l90-rj';
 const picture = (src: string | null) => ({ src: src === null ? '' : src || PAGE, getAttribute: (name: string) => (name === 'src' ? src : null) });

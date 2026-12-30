@@ -1,4 +1,4 @@
-import { ACCENTS, DEFAULT_CUSTOM, THEMES, type AccentId, type Appearance, type CustomColors, type Palette, type ThemeId } from './themes.ts';
+import { ACCENTS, chosenTheme, DEFAULT_CUSTOM, isLightPalette, resolveMode, staticPalette, THEMES, type AccentId, type Appearance, type CustomColors, type Mode, type Palette, type ThemeId } from './themes.ts';
 import { VISUAL_CHOICES, type VisualChoice } from './visuals.ts';
 
 export type Glass = 'off' | 'regular' | 'clear';
@@ -40,7 +40,7 @@ export interface Settings {
   visualReaction: number;
   /** A system notification for each new song while YouTube Music is in the background. */
   notify: boolean;
-  /** Keep listening history in this browser for Frost Replay. */
+  /** Keep listening history in this browser for Verglas Replay. */
   replay: boolean;
 }
 
@@ -70,6 +70,7 @@ export const DEFAULTS: Readonly<Settings> = {
   replay: true,
 };
 
+// Verglas was called Frost up to 2.2. Stored keys keep that name, here and in replay.ts and lyrics.ts, so nobody's data is lost.
 export const SETTINGS_KEY = 'frost:settings';
 export const NOW_KEY = 'frost:now';
 
@@ -79,6 +80,13 @@ export interface NowPlaying {
   artist: string;
   art: string | null;
   palette: Palette;
+}
+
+/** What Verglas's own pages wear: the last song's colours under the Cover theme, or else the chosen theme's. */
+export function wornPalette(s: Settings, now: NowPlaying | undefined, systemDark: boolean): { palette: Palette; mode: Mode } {
+  const mode = resolveMode(s.appearance, systemDark);
+  const cover = s.theme === 'cover' && now?.palette && isLightPalette(now.palette) === (mode === 'light');
+  return { mode, palette: cover ? now.palette : staticPalette(chosenTheme(s.theme, s.custom), s.accent, mode) };
 }
 
 const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T =>

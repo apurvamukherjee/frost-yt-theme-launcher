@@ -69,7 +69,7 @@ export class MiniPlayer {
     const win = await pip.requestWindow({ width: 320, height: 420 });
     this.win = win;
     const doc = win.document;
-    doc.title = 'Frost by Apurva';
+    doc.title = 'Verglas by Apurva';
     const style = doc.createElement('style');
     style.textContent = `${fonts()}${motionCss}${miniCss}`;
     doc.head.append(style);
@@ -106,7 +106,7 @@ export class MiniPlayer {
       e.img.removeAttribute('src');
       e.bg.style.backgroundImage = 'none';
     }
-    if (this.win) this.win.document.title = t?.title ? `${t.title} · Frost by Apurva` : 'Frost by Apurva';
+    if (this.win) this.win.document.title = t?.title ? `${t.title} · Verglas by Apurva` : 'Verglas by Apurva';
     this.likeState();
     this.playState();
   }
@@ -121,7 +121,7 @@ export class MiniPlayer {
 
   private build(): HTMLElement {
     const btn = (cls: string, label: string, face: Node, onClick: (b: HTMLButtonElement) => void) => {
-      const b = h('button', { class: `frost-key ${cls}`, type: 'button', 'aria-label': label, title: label }, face);
+      const b = h('button', { class: `verglas-key ${cls}`, type: 'button', 'aria-label': label, title: label }, face);
       b.addEventListener('click', () => {
         runPress(b);
         onClick(b);
@@ -202,5 +202,5 @@ export class MiniPlayer {
   }
 }
 
-/** The mini player's window is a page of its own, so it needs Frost's typeface brought in. */
-const fonts = (): string => `@font-face { font-family: 'Frost Figtree'; src: url('${chrome.runtime.getURL('fonts/figtree-latin-wght-normal.woff2')}') format('woff2'); font-weight: 300 900; }\n`;
+/** The mini player's window is a page of its own, so it needs Verglas's typeface brought in. */
+const fonts = (): string => `@font-face { font-family: 'Verglas Figtree'; src: url('${chrome.runtime.getURL('fonts/figtree-latin-wght-normal.woff2')}') format('woff2'); font-weight: 300 900; }\n`;

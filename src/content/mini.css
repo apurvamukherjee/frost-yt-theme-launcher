@@ -1,16 +1,16 @@
-/* Frost's mini player, written into its Picture-in-Picture window as a <style> after motion.css. */
+/* Verglas's mini player, written into its Picture-in-Picture window as a <style> after motion.css. */
 
 :root {
-  --frost-bg: #12141c;
-  --frost-surface: #1b1e28;
-  --frost-raised: #262a36;
-  --frost-text: rgba(247, 247, 247, 0.94);
-  --frost-text2: rgba(230, 230, 230, 0.62);
-  --frost-text3: rgba(217, 217, 217, 0.34);
-  --frost-sep: rgba(230, 230, 230, 0.1);
-  --frost-accent: #9db4ff;
-  --frost-on-accent: #0b0d14;
-  --frost-glow: rgba(157, 180, 255, 0.45);
+  --verglas-bg: #12141c;
+  --verglas-surface: #1b1e28;
+  --verglas-raised: #262a36;
+  --verglas-text: rgba(247, 247, 247, 0.94);
+  --verglas-text2: rgba(230, 230, 230, 0.62);
+  --verglas-text3: rgba(217, 217, 217, 0.34);
+  --verglas-sep: rgba(230, 230, 230, 0.1);
+  --verglas-accent: #9db4ff;
+  --verglas-on-accent: #0b0d14;
+  --verglas-glow: rgba(157, 180, 255, 0.45);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
@@ -22,14 +22,14 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--frost-bg);
-  color: var(--frost-text);
-  font: 500 13px/1.35 'Frost Figtree', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
+  background: var(--verglas-bg);
+  color: var(--verglas-text);
+  font: 500 13px/1.35 'Verglas Figtree', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 :focus-visible {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--verglas-accent);
   outline-offset: 2px;
 }
 [hidden] {
@@ -50,7 +50,7 @@ body {
   position: absolute;
   inset: -30%;
   z-index: -2;
-  background: radial-gradient(circle at 40% 30%, var(--frost-glow), transparent 65%) center / cover no-repeat;
+  background: radial-gradient(circle at 40% 30%, var(--verglas-glow), transparent 65%) center / cover no-repeat;
   filter: blur(42px) saturate(1.6);
   opacity: 0.75;
   transition: background-image 600ms ease;
@@ -60,7 +60,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 25%, transparent), color-mix(in srgb, var(--frost-bg) 82%, transparent) 70%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--verglas-bg) 25%, transparent), color-mix(in srgb, var(--verglas-bg) 82%, transparent) 70%);
 }
 
 .art {
@@ -76,7 +76,7 @@ body {
   height: min(100cqw, 100cqh);
   object-fit: cover;
   border-radius: 12px;
-  box-shadow: 0 22px 40px -18px var(--frost-glow), 0 12px 24px -12px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 40px -18px var(--verglas-glow), 0 12px 24px -12px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
   transform: scale(0.94);
   transition: transform 500ms var(--ease);
 }
@@ -110,7 +110,7 @@ body {
   letter-spacing: -0.02em;
 }
 .artist {
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 
 .lyric {
@@ -123,7 +123,7 @@ body {
 .has-lyric .lyric {
   display: grid;
 }
-.lyric .frost-sung {
+.lyric .verglas-sung {
   font-size: 18px;
   font-weight: 780;
   line-height: 1.16;
@@ -136,29 +136,29 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: var(--frost-text3);
+  color: var(--verglas-text3);
 }
 .line-next:empty {
   display: none;
 }
 
-.frost-seek {
+.verglas-seek {
   gap: 8px;
 }
-.frost-seek .frost-time {
+.verglas-seek .verglas-time {
   min-width: 3.2ch;
   font-size: 11px;
 }
-.frost-seek-bar {
+.verglas-seek-bar {
   height: 18px;
 }
-.frost-seek-rail {
+.verglas-seek-rail {
   height: 5px;
 }
-.frost-seek-bar:hover .frost-seek-rail {
+.verglas-seek-bar:hover .verglas-seek-rail {
   height: 9px;
 }
-.frost-seek-tip {
+.verglas-seek-tip {
   max-width: 200px;
   padding: 5px 10px 6px;
 }
@@ -169,31 +169,31 @@ body {
   align-items: center;
   gap: 14px;
 }
-.frost-key.is-skip {
+.verglas-key.is-skip {
   width: 44px;
   height: 44px;
 }
-.frost-key.is-skip > svg {
+.verglas-key.is-skip > svg {
   width: 27px;
   height: 27px;
 }
-.frost-key.is-play {
+.verglas-key.is-play {
   width: 54px;
   height: 54px;
   border-radius: 27px;
 }
-.frost-key.is-play.is-on {
+.verglas-key.is-play.is-on {
   border-radius: 19px;
 }
-.frost-key.is-play > svg {
+.verglas-key.is-play > svg {
   width: 27px;
   height: 27px;
 }
-.frost-key.is-like {
+.verglas-key.is-like {
   width: 34px;
   height: 34px;
 }
-.frost-key.is-like > svg {
+.verglas-key.is-like > svg {
   width: 20px;
   height: 20px;
 }
@@ -213,7 +213,7 @@ body {
     width: min(calc(100vh - 24px), 140px);
   }
   .meta,
-  .frost-seek,
+  .verglas-seek,
   .ctls {
     grid-column: 2;
   }
@@ -224,12 +224,12 @@ body {
     justify-content: flex-start;
     gap: 6px;
   }
-  .frost-key.is-play {
+  .verglas-key.is-play {
     width: 42px;
     height: 42px;
     border-radius: 21px;
   }
-  .frost-key.is-play.is-on {
+  .verglas-key.is-play.is-on {
     border-radius: 15px;
   }
 }

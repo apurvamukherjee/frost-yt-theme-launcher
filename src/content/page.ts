@@ -1,7 +1,8 @@
+import { ASK_LIBRARY, TELL_LIBRARY } from '../shared/library.ts';
 import { ART_ATTR, ASK_ART } from '../shared/queue-art.ts';
 import { ASK_TIME, SEEK_TO, TELL_TIME } from '../shared/song-clock.ts';
 
-/* The one piece of Frost that runs in YouTube Music's own world, for the two things that can't be seen from an extension's. */
+/* The one piece of Verglas that runs in YouTube Music's own world, for the few things that can't be seen from an extension's. */
 
 /**
  * A queue row only loads its picture once it's scrolled into view, but the data behind the row has the address all along.
@@ -22,6 +23,7 @@ interface Player extends Element {
   getCurrentTime?: () => unknown;
   getDuration?: () => unknown;
   seekTo?: (seconds: number, allowSeekAhead: boolean) => void;
+  getVideoData?: () => { video_id?: unknown } | undefined;
 }
 
 /**
@@ -35,6 +37,20 @@ document.addEventListener(ASK_TIME, () => {
   const p = player();
   const told = [p?.getCurrentTime?.(), p?.getDuration?.()];
   if (told.every(Number.isFinite)) document.dispatchEvent(new CustomEvent(TELL_TIME, { detail: told }));
+});
+
+interface GuideEntry extends Element {
+  data?: { navigationEndpoint?: { browseEndpoint?: { browseId?: unknown } } };
+}
+
+/** The sidebar's playlists and the song playing, by the ids their links are made from. Neither is anywhere in the page's HTML. */
+document.addEventListener(ASK_LIBRARY, () => {
+  const playlists = [...document.querySelectorAll<GuideEntry>('ytmusic-guide-entry-renderer')].flatMap((el) => {
+    const id = el.data?.navigationEndpoint?.browseEndpoint?.browseId;
+    return typeof id === 'string' && id.startsWith('VL') ? [{ title: el.querySelector('.title')?.textContent ?? '', id: id.slice(2) }] : [];
+  });
+  const song = player()?.getVideoData?.()?.video_id ?? null;
+  document.dispatchEvent(new CustomEvent(TELL_LIBRARY, { detail: JSON.stringify({ song, playlists }) }));
 });
 
 document.addEventListener(SEEK_TO, (e) => {

@@ -1,5 +1,5 @@
 @font-face {
-  font-family: 'Frost Fraunces';
+  font-family: 'Verglas Fraunces';
   src: url('fonts/fraunces-latin-wght-italic.woff2') format('woff2');
   font-weight: 100 900;
   font-style: italic;
@@ -7,16 +7,16 @@
 
 :root {
   /* Fallbacks until the palette is painted (macOS Dark). */
-  --frost-bg: #1e1e1e;
-  --frost-surface: #2a2a2a;
-  --frost-raised: #363636;
-  --frost-text: rgba(247, 247, 247, 0.92);
-  --frost-text2: rgba(230, 230, 230, 0.6);
-  --frost-text3: rgba(217, 217, 217, 0.32);
-  --frost-sep: rgba(230, 230, 230, 0.1);
-  --frost-accent: #0a84ff;
-  --frost-on-accent: #fff;
-  --frost-glow: rgba(10, 132, 255, 0.45);
+  --verglas-bg: #1e1e1e;
+  --verglas-surface: #2a2a2a;
+  --verglas-raised: #363636;
+  --verglas-text: rgba(247, 247, 247, 0.92);
+  --verglas-text2: rgba(230, 230, 230, 0.6);
+  --verglas-text3: rgba(217, 217, 217, 0.32);
+  --verglas-sep: rgba(230, 230, 230, 0.1);
+  --verglas-accent: #0a84ff;
+  --verglas-on-accent: #fff;
+  --verglas-glow: rgba(10, 132, 255, 0.45);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
@@ -27,8 +27,8 @@
 body {
   margin: 0;
   width: 360px;
-  background: var(--frost-bg);
-  color: var(--frost-text);
+  background: var(--verglas-bg);
+  color: var(--verglas-text);
   font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   transition: background 400ms ease;
@@ -41,7 +41,7 @@ body {
   clip-path: inset(50%);
 }
 :focus-visible {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--verglas-accent);
   outline-offset: 2px;
 }
 
@@ -57,7 +57,7 @@ body {
   position: absolute;
   inset: -40%;
   z-index: -1;
-  background: radial-gradient(circle at 30% 30%, var(--frost-glow), transparent 60%) center / cover;
+  background: radial-gradient(circle at 30% 30%, var(--verglas-glow), transparent 60%) center / cover;
   filter: blur(40px) saturate(1.5);
   opacity: 0.85;
 }
@@ -70,7 +70,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--frost-bg) 30%, transparent), var(--frost-bg));
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--verglas-bg) 30%, transparent), var(--verglas-bg));
 }
 .hero-top {
   display: flex;
@@ -80,11 +80,11 @@ body {
 }
 .brand {
   font-size: 12px;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .wordmark {
-  color: var(--frost-text);
-  font-family: 'Frost Fraunces', Georgia, serif;
+  color: var(--verglas-text);
+  font-family: 'Verglas Fraunces', Georgia, serif;
   font-style: italic;
   font-weight: 600;
   font-size: 22px;
@@ -101,10 +101,10 @@ body {
   width: 64px;
   height: 64px;
   border-radius: 10px;
-  background: var(--frost-raised);
+  background: var(--verglas-raised);
   overflow: hidden;
   transform: rotateY(14deg) rotateX(4deg);
-  box-shadow: 0 14px 26px -12px var(--frost-glow), 0 8px 16px -8px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 26px -12px var(--verglas-glow), 0 8px 16px -8px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
   -webkit-box-reflect: below 4px linear-gradient(transparent 70%, rgba(255, 255, 255, 0.18));
   transition: transform 500ms var(--ease);
 }
@@ -134,7 +134,7 @@ body {
 }
 .np-artist {
   margin: 2px 0 0;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -153,14 +153,14 @@ body {
   place-items: center;
   border-radius: 50%;
   cursor: pointer;
-  color: var(--frost-text);
+  color: var(--verglas-text);
   transition: background 160ms ease, transform 160ms var(--ease);
 }
 .icon-btn[hidden] {
   display: none;
 }
 .icon-btn:hover {
-  background: color-mix(in srgb, var(--frost-text) 10%, transparent);
+  background: color-mix(in srgb, var(--verglas-text) 10%, transparent);
 }
 .icon-btn:active {
   transform: scale(0.92);
@@ -171,14 +171,14 @@ body {
 }
 .icon-btn.like {
   margin-left: auto;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .icon-btn.like svg {
   width: 18px;
   height: 18px;
 }
 .icon-btn.like[aria-pressed='true'] {
-  color: var(--frost-accent);
+  color: var(--verglas-accent);
 }
 .np-text {
   flex: 1;
@@ -201,7 +201,7 @@ body {
 .time {
   min-width: 3.2ch;
   font-size: 11px;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
   font-variant-numeric: tabular-nums;
 }
 .time:last-child {
@@ -223,7 +223,7 @@ body {
 #seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--frost-text) var(--fill, 0%), color-mix(in srgb, var(--frost-text) 18%, transparent) var(--fill, 0%));
+  background: linear-gradient(to right, var(--verglas-text) var(--fill, 0%), color-mix(in srgb, var(--verglas-text) 18%, transparent) var(--fill, 0%));
 }
 #seek::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -250,12 +250,12 @@ body {
 .icon-btn.play {
   width: 46px;
   height: 46px;
-  background: var(--frost-text);
-  color: var(--frost-bg);
-  box-shadow: 0 10px 22px -10px var(--frost-glow);
+  background: var(--verglas-text);
+  color: var(--verglas-bg);
+  box-shadow: 0 10px 22px -10px var(--verglas-glow);
 }
 .icon-btn.play:hover {
-  background: var(--frost-text);
+  background: var(--verglas-text);
   transform: scale(1.05);
 }
 .icon-btn.play svg {
@@ -276,7 +276,7 @@ body {
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .sleep-label svg {
   width: 14px;
@@ -288,7 +288,7 @@ body {
 .sleep-note {
   margin-top: 0;
   text-align: right;
-  color: var(--frost-accent);
+  color: var(--verglas-accent);
 }
 
 .no-player {
@@ -299,15 +299,15 @@ body {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--frost-raised) 55%, transparent);
-  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+  background: color-mix(in srgb, var(--verglas-raised) 55%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--verglas-sep);
 }
 .no-player[hidden] {
   display: none;
 }
 .no-player p {
   margin: 0;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .pill {
   all: unset;
@@ -317,15 +317,15 @@ body {
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
-  background: var(--frost-accent);
-  color: var(--frost-on-accent);
+  background: var(--verglas-accent);
+  color: var(--verglas-on-accent);
 }
 .pill:hover {
   filter: brightness(1.08);
 }
 .pill:focus-visible,
 .link:focus-visible {
-  outline: 2px solid var(--frost-text);
+  outline: 2px solid var(--verglas-text);
   outline-offset: 2px;
 }
 
@@ -345,7 +345,7 @@ main {
   gap: 2px;
   margin: 0 -12px;
   padding: 6px 12px 8px;
-  background: linear-gradient(to bottom, var(--frost-bg) 78%, transparent);
+  background: linear-gradient(to bottom, var(--verglas-bg) 78%, transparent);
 }
 .tabs [role='tab'] {
   all: unset;
@@ -354,18 +354,18 @@ main {
   border-radius: 9px;
   text-align: center;
   font-weight: 600;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
   transition: background 200ms var(--ease), color 200ms ease;
 }
 .tabs [role='tab']:hover {
-  color: var(--frost-text);
+  color: var(--verglas-text);
 }
 .tabs [aria-selected='true'] {
-  color: var(--frost-text);
-  background: color-mix(in srgb, var(--frost-text) 12%, transparent);
+  color: var(--verglas-text);
+  background: color-mix(in srgb, var(--verglas-text) 12%, transparent);
 }
 .tabs [role='tab']:focus-visible {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--verglas-accent);
   outline-offset: -2px;
 }
 .panel[hidden] {
@@ -381,12 +381,12 @@ h2 {
   margin: 0 4px 7px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .hint {
   margin: 7px 4px 0;
   font-size: 12px;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
   min-height: 1em;
 }
 .hint.center {
@@ -473,22 +473,22 @@ button {
 }
 .tile-name {
   font-size: 11px;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .themes [role='radio']:hover .tile-preview {
   transform: translateY(-2px);
 }
 .themes [aria-checked='true'] .tile-preview {
-  box-shadow: 0 0 0 2px var(--frost-accent), 0 8px 18px -8px var(--frost-glow);
+  box-shadow: 0 0 0 2px var(--verglas-accent), 0 8px 18px -8px var(--verglas-glow);
 }
 .themes [aria-checked='true'] .tile-name {
-  color: var(--frost-text);
+  color: var(--verglas-text);
   font-weight: 600;
 }
 
 /* Visualizer looks: a still from each, all of the same painting so they can be compared. */
 #visual-options .row {
-  border-top: 0.5px solid var(--frost-sep);
+  border-top: 0.5px solid var(--verglas-sep);
 }
 .looks-wrap {
   padding: 2px 12px 10px;
@@ -527,7 +527,7 @@ button {
   transition: box-shadow 160ms ease;
 }
 .accents [aria-checked='true'] {
-  box-shadow: 0 0 0 1.5px var(--frost-text2);
+  box-shadow: 0 0 0 1.5px var(--verglas-text2);
 }
 .dot {
   display: block;
@@ -546,8 +546,8 @@ button {
 }
 .group {
   border-radius: 12px;
-  background: color-mix(in srgb, var(--frost-raised) 55%, transparent);
-  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+  background: color-mix(in srgb, var(--verglas-raised) 55%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--verglas-sep);
 }
 .row {
   display: flex;
@@ -558,7 +558,7 @@ button {
   padding: 7px 12px;
 }
 .row + .row {
-  border-top: 0.5px solid var(--frost-sep);
+  border-top: 0.5px solid var(--verglas-sep);
 }
 .row[hidden] {
   display: none;
@@ -572,11 +572,11 @@ label.row {
 }
 .row-label small {
   font-size: 11px;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
 }
 .row-slider input {
   width: 150px;
-  accent-color: var(--frost-accent);
+  accent-color: var(--verglas-accent);
 }
 /* Your own colours: each slider shows what it changes. */
 .custom {
@@ -612,7 +612,7 @@ label.row {
   display: flex;
   padding: 2px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--frost-text) 8%, transparent);
+  background: color-mix(in srgb, var(--verglas-text) 8%, transparent);
 }
 .seg [role='radio'] {
   all: unset;
@@ -620,12 +620,12 @@ label.row {
   padding: 3px 10px;
   border-radius: 6px;
   font-size: 12px;
-  color: var(--frost-text2);
+  color: var(--verglas-text2);
   transition: background 200ms var(--ease), color 200ms ease;
 }
 .seg [aria-checked='true'] {
-  color: var(--frost-text);
-  background: color-mix(in srgb, var(--frost-raised) 90%, white 8%);
+  color: var(--verglas-text);
+  background: color-mix(in srgb, var(--verglas-raised) 90%, white 8%);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
   font-weight: 600;
 }
@@ -651,8 +651,8 @@ label.row {
   inset: 0;
   border-radius: 999px;
   /* Strong enough to read as a track on every theme, not just a knob floating on the row. */
-  background: color-mix(in srgb, var(--frost-text) 28%, transparent);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--frost-text) 14%, transparent);
+  background: color-mix(in srgb, var(--verglas-text) 28%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--verglas-text) 14%, transparent);
   transition: background 200ms ease;
 }
 .knob::after {
@@ -668,13 +668,13 @@ label.row {
   transition: transform 220ms var(--ease);
 }
 .switch input:checked + .knob {
-  background: var(--frost-accent);
+  background: var(--verglas-accent);
 }
 .switch input:checked + .knob::after {
   transform: translateX(14px);
 }
 .switch input:focus-visible + .knob {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--verglas-accent);
   outline-offset: 2px;
 }
 
@@ -696,23 +696,23 @@ label.row {
   text-align: center;
   font-size: 12px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--frost-raised) 55%, transparent);
-  box-shadow: inset 0 0 0 0.5px var(--frost-sep);
+  background: color-mix(in srgb, var(--verglas-raised) 55%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--verglas-sep);
   transition: background 160ms ease, transform 160ms var(--ease);
 }
 .tile:hover {
-  background: color-mix(in srgb, var(--frost-text) 12%, transparent);
+  background: color-mix(in srgb, var(--verglas-text) 12%, transparent);
 }
 .tile:active {
   transform: scale(0.97);
 }
 .tile:focus-visible {
-  outline: 2px solid var(--frost-accent);
+  outline: 2px solid var(--verglas-accent);
   outline-offset: 2px;
 }
 .tile-icon {
   display: grid;
-  color: var(--frost-accent);
+  color: var(--verglas-accent);
 }
 .tile-icon svg {
   width: 22px;
@@ -725,20 +725,20 @@ label.row {
   font-size: 12px;
   padding: 2px 7px;
   border-radius: 6px;
-  color: var(--frost-text);
-  background: color-mix(in srgb, var(--frost-text) 10%, transparent);
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--frost-text) 12%, transparent);
+  color: var(--verglas-text);
+  background: color-mix(in srgb, var(--verglas-text) 10%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--verglas-text) 12%, transparent);
   font-variant-numeric: tabular-nums;
 }
 .unset {
   font-size: 12px;
-  color: var(--frost-text3);
+  color: var(--verglas-text3);
 }
 .link {
   all: unset;
   margin: 8px 4px 0;
   font-size: 12px;
-  color: var(--frost-accent);
+  color: var(--verglas-accent);
   cursor: pointer;
 }
 .link:hover {

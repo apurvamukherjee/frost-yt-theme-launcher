@@ -44,7 +44,7 @@ export async function findLyrics(q: LyricsQuery, sources: Sources): Promise<{ ly
     const failed = answers.find((a) => a.status === 'rejected');
     if (failed) {
       if (found.lyrics.kind === 'none') throw failed.reason;
-      console.warn('Frost: stopped looking for better lyrics', failed.reason);
+      console.warn('Verglas: stopped looking for better lyrics', failed.reason);
       return { lyrics: found.lyrics, keep: false };
     }
   }

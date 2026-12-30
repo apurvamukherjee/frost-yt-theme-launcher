@@ -23,7 +23,7 @@ export class Backdrop {
   }
 
   private layer(): HTMLCanvasElement {
-    return h('canvas', { class: 'frost-bd-layer', width: SIZE, height: SIZE });
+    return h('canvas', { class: 'verglas-bd-layer', width: SIZE, height: SIZE });
   }
 
   set(art: string | null): void {

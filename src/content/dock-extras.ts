@@ -17,7 +17,7 @@ export class Caption {
   private readonly line: LiveLine;
 
   constructor(store: LyricsStore, onOpen: () => void) {
-    this.el = h('button', { id: 'frost-caption', type: 'button', title: 'Open lyrics', hidden: true });
+    this.el = h('button', { id: 'verglas-caption', type: 'button', title: 'Open lyrics', hidden: true });
     this.line = new LiveLine(store, (now) => this.say(now));
     this.el.append(this.line.el);
     this.el.addEventListener('click', onOpen);
@@ -48,7 +48,7 @@ export class Caption {
 
 /** A card above the next button showing the song that plays next. */
 export function watchPeek(isOn: () => boolean): void {
-  const card = h('div', { id: 'frost-peek', role: 'tooltip', hidden: true });
+  const card = h('div', { id: 'verglas-peek', role: 'tooltip', hidden: true });
   document.body.append(card);
   const nextButton = (t: EventTarget | null) => (t instanceof Element ? t.closest('ytmusic-player-bar .next-button') : null);
   const show = (btn: Element) => {
@@ -59,7 +59,7 @@ export function watchPeek(isOn: () => boolean): void {
     if (next.art) img.src = artAtSize(next.art, 120);
     card.replaceChildren(
       img,
-      h('span', { class: 'frost-peek-text' }, h('small', {}, 'Up next'), h('strong', {}, next.title), h('span', {}, next.artist)),
+      h('span', { class: 'verglas-peek-text' }, h('small', {}, 'Up next'), h('strong', {}, next.title), h('span', {}, next.artist)),
     );
     const r = btn.getBoundingClientRect();
     card.style.left = `${r.left + r.width / 2}px`;

@@ -33,7 +33,7 @@ interface Slot {
 }
 
 /**
- * The Listening Room: a full-window now-playing view Frost draws itself. Covers from the queue stand in a 3D row
+ * The Listening Room: a full-window now-playing view Verglas draws itself. Covers from the queue stand in a 3D row
  * around the current one with the line being sung under them, and the controls drive YouTube Music's own buttons.
  * Lyrics mode sets the cover beside the whole song's words.
  */
@@ -50,7 +50,7 @@ export class Room {
   private lyricsOn = false;
   private lyricsMode = false;
   private queueShown = false;
-  private readonly backdrop = new Backdrop({ class: 'frost-room-bg' });
+  private readonly backdrop = new Backdrop({ class: 'verglas-room-bg' });
   private covers: Covers = 'tilt';
   /** Covers on stage by song, so a song change glides them along instead of redrawing them. */
   private readonly onStage = new Map<string, HTMLElement>();
@@ -185,7 +185,7 @@ export class Room {
     this.update(readTrack());
     this.practiceState();
     this.likeState();
-    document.documentElement.classList.add('frost-room-open');
+    document.documentElement.classList.add('verglas-room-open');
     requestAnimationFrame(() => root.classList.add('is-open'));
     this.wallpaper.setRoomOpen(true);
     this.stir();
@@ -199,7 +199,7 @@ export class Room {
     this.shown = false;
     window.clearTimeout(this.idleTimer);
     root.classList.remove('is-open', 'is-idle');
-    document.documentElement.classList.remove('frost-room-open');
+    document.documentElement.classList.remove('verglas-room-open');
     if (document.fullscreenElement) void document.exitFullscreen();
     window.setTimeout(() => {
       if (this.shown) return;
@@ -247,27 +247,27 @@ export class Room {
   private build(): void {
     if (this.root) return;
     const round = (label: string, face: string, onClick: () => void) => {
-      const b = h('button', { class: 'frost-key is-round', type: 'button', 'aria-label': label, title: label }, icon(face));
+      const b = h('button', { class: 'verglas-key is-round', type: 'button', 'aria-label': label, title: label }, icon(face));
       b.addEventListener('click', onClick);
       return b;
     };
-    const flow = h('div', { class: 'frost-flow' });
-    const stage = h('div', { class: 'frost-stage' }, flow);
-    const queue = h('aside', { class: 'frost-room-queue', 'aria-label': 'Up next', inert: true });
-    const line = h('button', { class: 'frost-room-line', type: 'button', 'aria-label': 'Show all the lyrics', title: 'All the lyrics (L)' }, this.line.el);
+    const flow = h('div', { class: 'verglas-flow' });
+    const stage = h('div', { class: 'verglas-stage' }, flow);
+    const queue = h('aside', { class: 'verglas-room-queue', 'aria-label': 'Up next', inert: true });
+    const line = h('button', { class: 'verglas-room-line', type: 'button', 'aria-label': 'Show all the lyrics', title: 'All the lyrics (L)' }, this.line.el);
     line.addEventListener('click', () => this.setLyricsMode(true));
 
     const root = h(
       'div',
-      { id: 'frost-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', tabindex: -1, hidden: true },
+      { id: 'verglas-room', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listening Room', tabindex: -1, hidden: true },
       this.backdrop.el,
       this.wallpaper.roomHost,
-      h('div', { class: 'frost-room-shade' }),
+      h('div', { class: 'verglas-room-shade' }),
       h(
         'header',
-        { class: 'frost-room-top' },
+        { class: 'verglas-room-top' },
         round('Close Listening Room (Esc)', ICONS.close, () => this.close()),
-        h('span', { class: 'frost-room-label' }, 'Listening Room · Frost by Apurva'),
+        h('span', { class: 'verglas-room-label' }, 'Listening Room · Verglas by Apurva'),
         round('Keyboard shortcuts (I)', ICONS.info, () => this.showKeys()),
       ),
       stage,
@@ -279,7 +279,7 @@ export class Room {
     flow.addEventListener('pointermove', (e) => this.leanCover(e));
     flow.addEventListener('pointerleave', () => this.leanCover(null));
     flow.addEventListener('click', (e) => {
-      const cover = e.target instanceof Element ? e.target.closest<HTMLElement>('.frost-cover') : null;
+      const cover = e.target instanceof Element ? e.target.closest<HTMLElement>('.verglas-cover') : null;
       const slot = cover && this.slots.get(cover);
       if (!slot) return;
       if (slot.d === 0) press('play');
@@ -325,7 +325,7 @@ export class Room {
     const dist = Math.abs(d);
     el.style.transform = d === 0 ? 'translateZ(40px)' : `translateX(${side * (58 + (dist - 1) * 34)}%) translateZ(${-140 * dist}px) rotateY(${-side * 50}deg)`;
     el.style.zIndex = String(10 - dist);
-    el.style.setProperty('--frost-dim', String(dist * 0.28));
+    el.style.setProperty('--verglas-dim', String(dist * 0.28));
   }
 
   private renderFlow(): void {
@@ -343,7 +343,7 @@ export class Room {
     for (const s of slots) {
       let el = this.onStage.get(s.key);
       if (!el) {
-        el = h('button', { type: 'button', class: 'frost-cover' }, h('span', { class: 'frost-sleeve' }, h('img', { alt: '', draggable: 'false', decoding: 'async' })));
+        el = h('button', { type: 'button', class: 'verglas-cover' }, h('span', { class: 'verglas-sleeve' }, h('img', { alt: '', draggable: 'false', decoding: 'async' })));
         this.els.flow.append(el);
         // It arrives from further along the row. Reading a size makes the browser start from there.
         if (this.onStage.size && s.d !== 0) {
@@ -365,7 +365,7 @@ export class Room {
     el.classList.toggle('is-current', isCur);
     el.setAttribute('aria-label', isCur ? 'Play or pause' : `Play ${s.title}`);
     el.tabIndex = isCur ? 0 : -1;
-    if (!isCur) el.querySelector<HTMLElement>('.frost-sleeve')!.style.transform = '';
+    if (!isCur) el.querySelector<HTMLElement>('.verglas-sleeve')!.style.transform = '';
     const img = el.querySelector('img')!;
     const want = s.art ? artAtSize(s.art, isCur ? 1200 : 400) : '';
     if (!s.art) img.removeAttribute('src');
@@ -381,7 +381,7 @@ export class Room {
       next.src = want;
     }
     img.dataset.want = want;
-    const disc = el.querySelector('.frost-disc');
+    const disc = el.querySelector('.verglas-disc');
     if (isCur && this.covers === 'vinyl') {
       if (!disc) el.prepend(this.disc(s.art));
     } else disc?.remove();
@@ -389,14 +389,14 @@ export class Room {
 
   /** A record that slides out of the sleeve; its label is the cover art, so the spin is visible. */
   private disc(art: string | null): HTMLElement {
-    const disc = h('span', { class: 'frost-disc', 'aria-hidden': 'true' }, h('span', { class: 'frost-disc-spin' }));
-    if (art) disc.style.setProperty('--frost-label', cssUrl(artAtSize(art, 300)));
+    const disc = h('span', { class: 'verglas-disc', 'aria-hidden': 'true' }, h('span', { class: 'verglas-disc-spin' }));
+    if (art) disc.style.setProperty('--verglas-label', cssUrl(artAtSize(art, 300)));
     return disc;
   }
 
   private leanCover(e: PointerEvent | null): void {
     if (this.covers === 'flat') return;
-    const sleeve = this.els.flow.querySelector<HTMLElement>('.frost-cover.is-current .frost-sleeve');
+    const sleeve = this.els.flow.querySelector<HTMLElement>('.verglas-cover.is-current .verglas-sleeve');
     if (!sleeve) return;
     if (!e || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       sleeve.style.transform = '';
@@ -406,8 +406,8 @@ export class Room {
     const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
     sleeve.style.transform = `rotateX(${((0.5 - py) * 10).toFixed(2)}deg) rotateY(${((px - 0.5) * 14).toFixed(2)}deg)`;
-    sleeve.style.setProperty('--frost-gx', `${(px * 100).toFixed(1)}%`);
-    sleeve.style.setProperty('--frost-gy', `${(py * 100).toFixed(1)}%`);
+    sleeve.style.setProperty('--verglas-gx', `${(px * 100).toFixed(1)}%`);
+    sleeve.style.setProperty('--verglas-gy', `${(py * 100).toFixed(1)}%`);
   }
 
   /* ---- Up next ---- */
@@ -422,7 +422,7 @@ export class Room {
       h('header', {}, h('h3', {}, 'Up next'), h('span', {}, rest.length ? count : 'Nothing queued')),
       h(
         'div',
-        { class: 'frost-room-rows' },
+        { class: 'verglas-room-rows' },
         ...rest.slice(0, QUEUE_ROWS).map((q) => {
           const img = h('img', { alt: '', loading: 'lazy', decoding: 'async' });
           if (q.art) img.src = artAtSize(q.art, 120);
@@ -430,8 +430,8 @@ export class Room {
             'button',
             { type: 'button', 'aria-label': `Play ${q.title} by ${q.artist}` },
             img,
-            h('span', { class: 'frost-peek-text' }, h('strong', {}, q.title), h('span', {}, q.artist)),
-            h('span', { class: 'frost-time' }, q.duration ? formatTime(q.duration) : ''),
+            h('span', { class: 'verglas-peek-text' }, h('strong', {}, q.title), h('span', {}, q.artist)),
+            h('span', { class: 'verglas-time' }, q.duration ? formatTime(q.duration) : ''),
           );
           row.addEventListener('click', () => playEntry(q));
           return row;
@@ -457,15 +457,15 @@ export class Room {
     this.root.classList.remove('is-idle');
     window.clearTimeout(this.idleTimer);
     this.idleTimer = window.setTimeout(() => {
-      const busy = this.root?.querySelector('.frost-deck:hover, .frost-room-top:hover, .frost-room-queue:hover, :focus-visible');
+      const busy = this.root?.querySelector('.verglas-deck:hover, .verglas-room-top:hover, .verglas-room-queue:hover, :focus-visible');
       if (this.isOpen && isPlaying() && !busy && !this.deck.seek.isHeld) this.root?.classList.add('is-idle');
     }, IDLE_MS);
   }
 
   private toggleScreen(): void {
-    // The whole page rather than the room, so Frost's other layers still show above it.
+    // The whole page rather than the room, so Verglas's other layers still show above it.
     const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-    change.catch((err: unknown) => console.warn('Frost: could not change full screen', err));
+    change.catch((err: unknown) => console.warn('Verglas: could not change full screen', err));
   }
 
   private screenState(): void {
@@ -491,13 +491,13 @@ export class Room {
         if (wanted()) this.wake = w;
         else void w.release();
       })
-      .catch((err: unknown) => console.warn('Frost: the screen may dim while music plays', err))
+      .catch((err: unknown) => console.warn('Verglas: the screen may dim while music plays', err))
       .finally(() => (this.wakeAsked = false));
   }
 
   private onKey(e: KeyboardEvent): void {
     if (isTypingTarget(e.target) && !this.deck.seek.owns(e.target)) return;
-    if (e.altKey && e.shiftKey && e.code === 'KeyL' && document.documentElement.classList.contains('frost-on')) {
+    if (e.altKey && e.shiftKey && e.code === 'KeyL' && document.documentElement.classList.contains('verglas-on')) {
       e.preventDefault();
       e.stopPropagation();
       this.toggle();

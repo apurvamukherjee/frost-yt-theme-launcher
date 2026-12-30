@@ -15,7 +15,7 @@ function draw(cls: string, ...parts: [cls: string, d: string][]): SVGSVGElement 
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', `frost-glyph ${cls}`);
+  svg.setAttribute('class', `verglas-glyph ${cls}`);
   for (const [name, d] of parts) {
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('class', name);
@@ -58,11 +58,11 @@ export function runSkip(button: Element): void {
 /** A heart given: it jumps, a ring runs out of it, and sparks fly. Taken back, it only sighs. */
 export function runHeart(button: HTMLElement, liked: boolean): void {
   if (calm()) return;
-  const heart = button.querySelector('.frost-glyph');
+  const heart = button.querySelector('.verglas-glyph');
   if (!liked) return void heart?.animate({ scale: ['1', '0.82', '1'] }, { duration: 260, easing: 'ease-out' });
   heart?.animate({ scale: ['0.55', '1'] }, { duration: POP.ms, easing: POP.easing });
   const sparks = Array.from({ length: 10 }, (_, i) => {
-    const s = h('i', { class: `frost-spark${i % 2 ? ' is-small' : ''}` });
+    const s = h('i', { class: `verglas-spark${i % 2 ? ' is-small' : ''}` });
     const turn = (i / 10) * 2 * Math.PI - Math.PI / 2;
     const far = i % 2 ? 19 : 25;
     const out = `${(Math.cos(turn) * far).toFixed(1)}px ${(Math.sin(turn) * far).toFixed(1)}px`;
@@ -77,7 +77,7 @@ export function runHeart(button: HTMLElement, liked: boolean): void {
 export function runPress(button: HTMLElement, byKey = false): void {
   if (calm()) return;
   if (byKey) button.animate([{ scale: '1', easing: 'ease-out' }, { scale: '0.86', offset: 0.14, easing: POP.easing }, { scale: '1' }], { duration: POP.ms });
-  const ring = h('i', { class: 'frost-ring' });
+  const ring = h('i', { class: 'verglas-ring' });
   button.append(ring);
   const a = ring.animate({ scale: ['0.7', '1.45'], opacity: [0.55, 0] }, { duration: 520, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' });
   a.onfinish = () => ring.remove();
@@ -102,7 +102,7 @@ export function followPointer(root: HTMLElement): void {
   root.addEventListener(
     'pointermove',
     (e) => {
-      const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.frost-key') : null;
+      const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.verglas-key') : null;
       if (!b) return;
       const r = b.getBoundingClientRect();
       b.style.setProperty('--mx', ((e.clientX - r.left) / r.width).toFixed(3));
