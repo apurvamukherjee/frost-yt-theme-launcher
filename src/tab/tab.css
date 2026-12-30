@@ -137,8 +137,22 @@ main {
   font-weight: 600;
 }
 .date span + span {
-  font-weight: 450;
-  opacity: 0.8;
+  font-weight: 500;
+}
+/* Small text straight on the wallpaper, which may be the brightest cover there is. */
+.date,
+.half,
+.words {
+  --halo: rgb(0 0 0 / 0.75);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 12px var(--halo),
+    0 0 26px var(--halo);
+}
+.is-light .date,
+.is-light .half,
+.is-light .words {
+  --halo: rgb(255 255 255 / 0.85);
 }
 .face {
   display: flex;
@@ -221,15 +235,10 @@ main {
   top: calc(var(--leaf) * -0.56);
 }
 
-.orbit,
-.groove {
+.groove,
+.calibre {
   height: 100%;
   gap: 36px;
-}
-.orbit svg {
-  height: 100%;
-  aspect-ratio: 1;
-  overflow: visible;
 }
 .beside {
   display: flex;
@@ -240,28 +249,236 @@ main {
   font-weight: 750;
   letter-spacing: -0.04em;
 }
-.ring {
-  transition: rotate 1s linear;
+
+.orbit,
+.swarm {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
 }
-.ring .track {
-  fill: none;
-  stroke: var(--verglas-text);
-  stroke-opacity: 0.16;
+.orbit {
+  gap: 0;
+}
+/* Taller than its row: the far side of the system runs up behind the top of the page, and the near side down to the date. */
+.orrery {
+  flex: 1;
+  min-width: 0;
+  max-width: 1000px;
+  height: calc(100% + 96px);
+  margin: -46px 0 -50px;
+  pointer-events: none;
+}
+.swarm-sky {
+  width: min(100%, 900px);
+  height: calc(100% + 50px);
+  margin: -20px 0 -30px -40px;
+}
+
+.watch {
+  align-self: flex-start;
+  height: calc(100% + 12px);
+  aspect-ratio: 1;
+  margin-top: -18px;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.42));
+}
+.cal-low {
+  filter: brightness(0.8);
+}
+.cal-edge {
+  stroke: #0a0c12;
+  stroke-width: 2;
+}
+.cal-slot {
+  stroke: #0b1840;
   stroke-width: 1.5;
 }
-.ring .tail {
+.cal-spring,
+.cal-hair {
   fill: none;
-  stroke: var(--verglas-accent);
-  stroke-width: 4;
-  stroke-linecap: round;
+  stroke: #7f8ba0;
+  stroke-width: 1.6;
+}
+.cal-hair {
+  stroke: #7fb2ff;
+  stroke-width: 0.9;
+}
+.cal-rim {
+  fill: none;
+  stroke: url(#cal-brass);
+  stroke-width: 5.5;
+}
+.cal-arms {
+  stroke: url(#cal-brass);
+  stroke-width: 3.4;
+}
+.cal-arms,
+.cal-rim {
+  stroke: #dcb269;
+}
+.cal-bridge {
+  fill: url(#cal-steel);
+  filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, 0.6));
+}
+.cal-bridge > path {
+  stroke: #f4f7fc;
+  stroke-width: 0.8;
+}
+.cal-bezel {
+  fill: none;
+  stroke: url(#cal-bezel);
+  stroke-width: 15;
+}
+.cal-lip {
+  fill: none;
+  stroke: #0a0c12;
   stroke-opacity: 0.55;
+  stroke-width: 6;
 }
-.ring .bead {
-  fill: var(--verglas-text);
+.cal-hour,
+.cal-minute {
+  fill: none;
+  stroke: #f3f5fa;
+  stroke-width: 4.4;
 }
-.ring:nth-child(2) .bead {
+.cal-minute {
+  stroke-width: 1.4;
+  stroke-opacity: 0.6;
+}
+.cal-hands {
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5));
+}
+.cal-hand {
+  fill: #fdfdff;
+  fill-rule: evenodd;
+  stroke: #1b202b;
+  stroke-width: 0.8;
+}
+.cal-sweep {
   fill: var(--verglas-accent);
 }
+.cal-glare {
+  fill: #fff;
+  fill-opacity: 0.07;
+}
+
+.nixie {
+  --tube: min(15.5vw, calc(var(--sky) * 0.74));
+  gap: calc(var(--tube) * 0.045);
+  text-shadow: none;
+}
+.tube {
+  position: relative;
+  width: calc(var(--tube) * 0.6);
+  height: calc(var(--tube) * 1.02);
+  border-radius: calc(var(--tube) * 0.3) calc(var(--tube) * 0.3) calc(var(--tube) * 0.09) calc(var(--tube) * 0.09);
+  background:
+    radial-gradient(ellipse 62% 46% at 50% 52%, rgba(255, 122, 40, 0.26), transparent 100%),
+    linear-gradient(rgba(16, 12, 14, 0.62), rgba(10, 8, 10, 0.82));
+  box-shadow:
+    inset 0 0 calc(var(--tube) * 0.07) rgba(255, 255, 255, 0.17),
+    inset 0 calc(var(--tube) * -0.13) 0 rgba(8, 7, 9, 0.92),
+    inset 0 calc(var(--tube) * -0.142) 0 rgba(214, 160, 98, 0.5),
+    0 calc(var(--tube) * 0.05) calc(var(--tube) * 0.16) rgba(0, 0, 0, 0.4),
+    0 0 calc(var(--tube) * 0.3) rgba(255, 110, 30, 0.2);
+  transition: box-shadow 300ms ease;
+}
+.tube i {
+  position: absolute;
+  inset: 0 0 calc(var(--tube) * 0.09);
+  display: grid;
+  place-items: center;
+  font: 300 calc(var(--tube) * 0.66) / 1 var(--ui);
+  /* Each wire stands a little in front of the next. */
+  translate: calc(var(--deep) * var(--tube) * 0.022) calc(var(--deep) * var(--tube) * 0.012);
+  scale: 0.8 1.02;
+  color: transparent;
+  -webkit-text-stroke: 0.7px rgba(255, 196, 150, 0.085);
+  transition:
+    color 160ms ease,
+    text-shadow 160ms ease;
+}
+.tube i.is-lit {
+  z-index: 1;
+  color: #ffe3c0;
+  -webkit-text-stroke: 1.2px #ffb067;
+  text-shadow:
+    0 0 calc(var(--tube) * 0.02) #ff9a45,
+    0 0 calc(var(--tube) * 0.07) #ff7a22,
+    0 0 calc(var(--tube) * 0.17) rgba(255, 92, 14, 0.85),
+    0 0 calc(var(--tube) * 0.36) rgba(255, 82, 8, 0.55);
+}
+.verglas-motion .tube i.is-lit {
+  animation: strike 420ms ease-out, hum 5.3s 420ms ease-in-out infinite;
+}
+@keyframes strike {
+  0% {
+    opacity: 0.1;
+  }
+  22% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.35;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes hum {
+  0%,
+  41%,
+  44%,
+  100% {
+    opacity: 1;
+  }
+  42.5% {
+    opacity: 0.82;
+  }
+  71% {
+    opacity: 0.94;
+  }
+}
+/* The mesh in front of the wires, and the light on the glass. */
+.tube b {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background:
+    linear-gradient(100deg, transparent 9%, rgba(255, 255, 255, 0.34) 15%, rgba(255, 255, 255, 0.05) 24%, transparent 30% 78%, rgba(255, 255, 255, 0.13) 88%, transparent 94%),
+    repeating-linear-gradient(60deg, rgba(0, 0, 0, 0.17) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-60deg, rgba(0, 0, 0, 0.17) 0 1px, transparent 1px 6px);
+}
+.neon {
+  display: grid;
+  gap: calc(var(--tube) * 0.2);
+  padding: 0 calc(var(--tube) * 0.03);
+}
+.neon i {
+  width: calc(var(--tube) * 0.075);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffd9ad;
+  box-shadow:
+    0 0 calc(var(--tube) * 0.04) #ff8a35,
+    0 0 calc(var(--tube) * 0.14) rgba(255, 92, 14, 0.9);
+}
+.verglas-motion .neon i {
+  animation: neon 2s ease-in-out infinite;
+}
+@keyframes neon {
+  50% {
+    opacity: 0.35;
+  }
+}
+.small-tubes {
+  display: flex;
+  align-self: flex-end;
+  --tube: min(8vw, calc(var(--sky) * 0.38));
+  gap: calc(var(--tube) * 0.05);
+  margin-left: 6px;
+}
+
 .deck {
   position: relative;
   height: 96%;
@@ -1060,7 +1277,7 @@ input[type='range'] {
   font-size: 12px;
   font-weight: 650;
 }
-.scenes [role='radio']:not(:first-child) {
+.scenes [role='radio']:not([data-value='still']) {
   color: #fff;
   text-shadow: 0 1px 4px #000;
 }

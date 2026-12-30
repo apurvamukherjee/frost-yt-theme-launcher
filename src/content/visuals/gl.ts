@@ -37,8 +37,8 @@ export class Gfx {
   /** Kept for the page's life, so a resize or a change of look doesn't compile again. */
   private readonly programs = new Map<string, Program>();
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
+  constructor(readonly canvas: HTMLCanvasElement, alpha = false) {
+    const gl = canvas.getContext('webgl2', { alpha, antialias: false, depth: false, stencil: false });
     if (!gl) throw new VisualError('WebGL2 is not available');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new VisualError('This graphics card cannot draw to float textures');
     this.gl = gl;

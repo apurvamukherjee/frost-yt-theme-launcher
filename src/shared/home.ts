@@ -5,20 +5,35 @@ export const HOME_KEY = 'verglas:home';
 export const PHOTO_KEY = 'verglas:photo';
 
 export const FACES = [
-  { id: 'thaw', name: 'Thaw', blurb: 'Digits melted through the ice. Each minute they freeze over and melt again.' },
+  { id: 'thaw', name: 'Thaw', blurb: 'Digits melted through the glass. Each minute they freeze over and melt again.' },
+  { id: 'mercury', name: 'Mercury', blurb: 'Liquid metal that runs from one minute into the next. It swells toward your pointer.' },
+  { id: 'orbit', name: 'Orbit', blurb: 'Three worlds round a sun: seconds, minutes and hours. Every second sends a wave through the dust.' },
+  { id: 'swarm', name: 'Swarm', blurb: 'Thousands of sparks that hold the time, scatter from your pointer and fly to the next minute.' },
+  { id: 'calibre', name: 'Calibre', blurb: 'A skeleton watch. The gears are cut to real ratios, so the train keeps the time.' },
+  { id: 'nixie', name: 'Nixie', blurb: 'Glowing wire numerals in glass tubes. They run through every digit on the hour.' },
   { id: 'flip', name: 'Flip', blurb: 'A station board that turns its leaves.' },
-  { id: 'orbit', name: 'Orbit', blurb: 'Hours, minutes and seconds, each on its own ring.' },
   { id: 'groove', name: 'Groove', blurb: 'A record with your last cover. The arm crosses it once an hour.' },
   { id: 'words', name: 'Words', blurb: 'The time as a sentence, lit letter by letter like a lyric.' },
 ] as const;
 export type FaceId = (typeof FACES)[number]['id'];
 
 export const SOURCES = [
-  { id: 'song', name: 'Song cover' },
+  { id: 'song', name: 'Cover' },
+  { id: 'albums', name: 'Albums' },
   { id: 'sky', name: 'Sky' },
-  { id: 'photo', name: 'Your photo' },
+  { id: 'photo', name: 'Photo' },
 ] as const;
 export type SourceId = (typeof SOURCES)[number]['id'];
+
+/** What the window is made of. */
+export const GLASSES = [
+  { id: 'ice', name: 'Ice', blurb: 'Your pointer melts it, and it freezes over again.' },
+  { id: 'rain', name: 'Rain', blurb: 'Drops run down a misted window. Your pointer wipes it clear.' },
+  { id: 'mist', name: 'Mist', blurb: 'Breath on cold glass. Draw on it, and the drawing runs.' },
+  { id: 'stained', name: 'Stained', blurb: 'Leaded panes in the wallpaper’s colours. They light up as you pass.' },
+  { id: 'kintsugi', name: 'Kintsugi', blurb: 'Broken glass mended with gold, which glows where you warm it.' },
+] as const;
+export type GlassId = (typeof GLASSES)[number]['id'];
 
 /** How the wallpaper moves: one of the visualizer's looks, or not at all. */
 export type Scene = LookId | 'still';
@@ -45,7 +60,8 @@ export interface Home {
   zones: string[];
   source: SourceId;
   scene: Scene;
-  /** 0-100. How thick the ice is. */
+  glass: GlassId;
+  /** 0-100. How much of the glass there is. Named for the first kind, which was the only one in 3.0. */
   ice: number;
   order: WidgetId[];
   hidden: WidgetId[];
@@ -62,7 +78,8 @@ export const HOME_DEFAULTS: Readonly<Home> = {
   hours: 'auto',
   zones: [],
   source: 'song',
-  scene: 'drift',
+  scene: 'still',
+  glass: 'ice',
   ice: 70,
   order: IDS,
   hidden: [],
@@ -94,6 +111,7 @@ export function sanitizeHome(raw: unknown): Home {
     zones: Array.isArray(r.zones) ? r.zones.filter(isZone).slice(0, MAX_ZONES) : [],
     source: oneOf(r.source, SOURCES.map((s) => s.id), HOME_DEFAULTS.source),
     scene: oneOf<Scene>(r.scene, ['still', ...LOOKS.map((l) => l.id)], HOME_DEFAULTS.scene),
+    glass: oneOf(r.glass, GLASSES.map((g) => g.id), HOME_DEFAULTS.glass),
     ice: typeof r.ice === 'number' && Number.isFinite(r.ice) ? Math.round(Math.min(100, Math.max(0, r.ice))) : HOME_DEFAULTS.ice,
     // A widget added in a later version goes at the end of an older layout.
     order: [...order, ...IDS.filter((id) => !order.includes(id))],
@@ -121,4 +139,14 @@ export function nudge(order: readonly WidgetId[], hidden: readonly WidgetId[], i
   const shown = order.filter((o) => !hidden.includes(o));
   const next = shown[shown.indexOf(id) + by];
   return next ? moveTo(order, id, next) : [...order];
+}
+
+/** The fewest different covers that make an album wall. */
+export const WALL_FEWEST = 4;
+
+/** Which of `many` covers hangs at a place on the album wall. No cover hangs beside, above or below itself. */
+export function coverAt(row: number, col: number, many: number): number {
+  // How far each row starts from the one before: as near a full row of eleven as leaves the same cover out of reach.
+  const step = [11, 5, 2].find((s) => s % many > 1 && s % many < many - 1) ?? 2;
+  return (((row * step + col) % many) + many) % many;
 }

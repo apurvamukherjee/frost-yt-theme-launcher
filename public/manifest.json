@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Verglas for YouTube Music by Apurva",
   "short_name": "Verglas",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Glass themes and synced lyrics for YouTube Music, and a new tab made of ice: clocks, music, focus, screen time, tabs and mail.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },

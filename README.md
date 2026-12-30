@@ -1,51 +1,71 @@
 <div align="center">
 
-<img src="public/icons/icon-128.png" width="96" height="96" alt="Verglas icon">
+<img src="docs/screenshots/plate-hero.webp" width="100%" alt="Verglas, in letters melted through a sheet of ice. Behind it, paper lanterns over dark water.">
 
 # Verglas for YouTube Music and new tabs
 
-**Frosted glass, album-art colour, lyrics that light up letter by letter, a visualizer made from the cover, and a Listening Room for music.youtube.com.**
-An extension for Chrome and Brave that makes YouTube Music feel like a native macOS music app, and turns every new tab into a home page made of ice.
+**One extension, two halves. It turns YouTube Music into a glass music player with lyrics that light up letter by letter, and every new tab into a frozen window over the song that's playing.**
 
-*Verglas (say “vair-GLAH”) is the thin, clear ice that glazes rock and glass. Up to version 2.2 it was called Frost.*
+For Chrome and Brave, by [Apurva](https://github.com/apurvamukherjee)
 
-by [Apurva](https://github.com/apurvamukherjee)
+[**Download**](https://github.com/apurvamukherjee/verglas/releases/latest) · [Install](#install) · [The home page](#the-home-page) · [The music player](#the-music-player) · [Brave](#in-brave) · [Privacy](#privacy)
 
-[Download the latest release](https://github.com/apurvamukherjee/verglas/releases/latest) · [Install](#install) · [Home page](#the-home-page) · [Features](#features) · [Brave](#in-brave) · [Privacy](#privacy)
+<sub>Verglas (say “vair-GLAH”) is the thin, clear ice that glazes rock and glass. Up to version 2.2 it was called Frost.</sub>
 
 </div>
 
 <br>
 
-![The Listening Room: a cover flow of the queue, the line being sung under it lit up to the letter being sung, and a glass control panel](docs/screenshots/listening-room.jpg)
-
-## Why Verglas
-
-YouTube Music is a great library wrapped in a flat, black web page. Verglas keeps every control YouTube Music already has and changes how it looks: the page takes its colours from the song that's playing, panels turn to frosted glass, the blurred cover drifts slowly behind everything, and the player bar becomes a dock that floats above the page.
-
-Nothing is replaced. Play, pause, skip, seek, like and volume are YouTube Music's own buttons with Verglas's styling on top, so they behave exactly as they always have.
+<img src="docs/screenshots/plate-home.webp" width="100%" alt="Every new tab">
 
 ## The home page
 
-![A new tab: the time melted through a sheet of ice over the cover of the song playing, with widgets for the song, the day, focus, music, screen time and mail](docs/screenshots/home.jpg)
+![A new tab: the time melted through ice over the cover of the song playing, with widgets for the song, the day, focus, music, screen time and mail](docs/screenshots/home.jpg)
 
-Open a new tab and you're looking through a frozen window. Behind it is the cover of the song playing, moving slowly. Move your pointer and the ice melts where you touch it, then freezes over again. The time is melted through too, and every minute the old digits freeze while the new ones thaw.
+Open a new tab and you're looking through a frozen window at the cover of the song playing. Move your pointer and the ice melts where you touch it, then freezes over again. The clock is part of the glass, and below it are the things you open a tab for: your music, your day, your mail, your open tabs.
 
-### Five clocks
+Press **Customise**, at the top right, to change any of it.
 
-![Four of the clocks: Flip, Orbit, Groove and Words](docs/screenshots/home-clocks.jpg)
+<img src="docs/screenshots/plate-clocks.webp" width="100%" alt="Nine clocks">
+
+### Clocks
+
+![Four clocks as the minute turns: Mercury flows into the next digit, Orbit sends a wave through its dust, Swarm flies apart and gathers again, and Calibre's balance wheel swings](docs/screenshots/clocks-moving.webp)
 
 | Clock | What it does |
 | --- | --- |
-| **Thaw** (default) | Digits melted through the ice |
+| **Thaw** (default) | Digits melted through the glass. Each minute the old ones freeze over and the new ones melt out |
+| **Mercury** | Liquid metal that reflects your wallpaper. It runs from one minute into the next, and swells toward your pointer |
+| **Orbit** | Three worlds round a sun: a comet for seconds, a planet and its moon for minutes, a ringed giant for hours. Every second sends a wave out through the dust, and the minute sends a big one |
+| **Swarm** | 5,600 sparks holding the shape of the time. They scatter from your pointer and fly to the next minute |
+| **Calibre** | A skeleton watch, beating six times a second. Its gears are cut to real ratios, so turning the centre wheel once an hour is what turns the fourth wheel once a minute |
+| **Nixie** | Glowing wire numerals in glass tubes. On the hour they run through every digit, which is how real ones were kept alive |
 | **Flip** | A station board that turns its leaves |
-| **Orbit** | Hours, minutes and seconds, each on its own ring |
 | **Groove** | A record with your last cover on it. The arm crosses it once an hour |
-| **Words** | "It's five past three", lit letter by letter as the five minutes go by |
+| **Words** | "It's five past ten", lit letter by letter as the five minutes go by |
 
-Add up to three more cities beside the date.
+![All nine clocks, each over a different cover](docs/screenshots/clocks.jpg)
 
-### Nine widgets
+Add up to three more cities beside the date, and choose 12 or 24 hours.
+
+### Glass
+
+![The same cover behind each of the five kinds of glass, after a pointer has crossed it](docs/screenshots/glass.jpg)
+
+Five things for the window to be made of. **Ice** melts and freezes over. **Rain** runs down a misted pane that you can wipe clear. **Mist** is breath on cold glass: draw on it and the drawing drips. **Stained** cuts the cover into leaded panes that light up as you pass. **Kintsugi** is broken glass mended with gold. One slider sets how much of it there is, down to none.
+
+### Wallpaper
+
+![Three wallpapers: the cover of the song playing, a slanted wall of album covers behind rain, and an evening sky](docs/screenshots/wallpapers.jpg)
+
+- **Cover:** the song playing, or the last one you heard. On a slow connection a small copy shows first and sharpens when the full one lands.
+- **Albums:** a wall of up to 28 covers you've heard lately. It needs four different ones to begin with, and **Listening history** switched on, as it is unless you've turned it off.
+- **Sky:** a sky that follows the time of day.
+- **Photo:** a picture of your own.
+
+Leave it still, or set it moving with one of the visualizer's six looks. The page wears the same theme as YouTube Music, dark or light.
+
+### Widgets
 
 | Widget | What it does |
 | --- | --- |
@@ -59,15 +79,80 @@ Add up to three more cities beside the date.
 | **Listening** | Minutes of music today and this week, from Verglas Replay |
 | **Links** | Up to twelve sites of your choice |
 
-Press **Customise** to drag widgets around, widen or hide them, and choose the clock and the wallpaper: the song's cover, a sky that follows the time of day, or a photo of your own. Six kinds of movement and the thickness of the ice are up to you. The page wears the same theme as YouTube Music, dark or light.
-
-Your layout, to-dos and links are kept in browser sync, so they follow you to other computers where you're signed in and sync is on. Screen time, tab sets and your photo stay on the computer they came from.
+Drag widgets around, make them wider or hide them. Your layout, to-dos and links are kept in browser sync, so they follow you to other computers where you're signed in and sync is on. Screen time, tab sets and your photo stay on the computer they came from.
 
 Closing tabs in batches never touches a pinned tab, one that's playing sound, or the one in front of you.
 
-**Don't want it?** Turn off **Verglas home page** in the popup, under Look, and new tabs go back to the browser's own page. Everything else keeps working.
+### Hide the bar at the bottom
 
-## Features
+Chrome 138 and later adds a bar along the bottom of new tabs that an extension has made, with the extension's name and a **Customise Chrome** button. Verglas can't remove it, but you can: right-click the bar and choose **Hide footer on New Tab page**.
+
+### Don't want a home page?
+
+Turn off **Verglas home page** in the popup, under Look, and new tabs go back to the browser's own page. Everything else keeps working.
+
+<img src="docs/screenshots/plate-music.webp" width="100%" alt="In YouTube Music">
+
+## The music player
+
+![The Listening Room: a cover flow of the queue, the line being sung under it lit up to the letter being sung, and a glass control panel](docs/screenshots/listening-room.jpg)
+
+YouTube Music is a great library wrapped in a flat, black web page. Verglas keeps every control it has and changes how it looks: the page takes its colours from the song playing, panels turn to frosted glass, the blurred cover drifts slowly behind everything, and the player bar becomes a dock that floats above the page.
+
+Nothing is replaced. Play, pause, skip, seek, like and volume are YouTube Music's own buttons with Verglas's styling on top, so they behave as they always have.
+
+### The Listening Room
+
+A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song and the line being sung under it. Covers glide along as songs change, and the controls fade away when you stop moving the mouse. Open and close it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac). The keys work from any Chrome tab, and bring YouTube Music forward with the Room open.
+
+![The Listening Room's controls: a solid white play button, the time and the lyric at a point on the seek bar, repeat a section, speed, lyrics, Up next and full screen](docs/screenshots/room-controls.jpg)
+
+The buttons are flat black and white in every theme, white on dark and black on light, and they answer every press with movement: play melts into pause, the skip arrows run along, a like throws sparks, the speed rolls to its new value, and a tool fills in solid while it's on. Hold the pointer over the seek bar to see the time and the words at that point before you go there.
+
+Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Verglas has.
+
+![The shortcut list](docs/screenshots/shortcuts.jpg)
+
+| Key | Action |
+| --- | --- |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>←</kbd> / <kbd>→</kbd> | Previous or next track |
+| <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Back or forward 5 seconds |
+| <kbd>L</kbd> | Lyrics mode: the cover beside the whole song's words |
+| <kbd>Q</kbd> | Up next: the queue with its length, click a song to play it |
+| <kbd>F</kbd> | Full screen. The display stays awake while music plays |
+| <kbd>I</kbd> | Every shortcut |
+| <kbd>Esc</kbd> | Close |
+
+### Lyrics that move with the voice
+
+![Lyrics mode in the Listening Room with a Hindi song in English letters: the line is lit up to the letter being sung, and the word just sung is glowing](docs/screenshots/room-lyrics.jpg)
+
+Light runs through each line letter by letter as it's sung, slowly through a held word and fast through a quick one. The letters it passes glow softly and fade again, and the word swells very slightly where it stands. Nothing jumps. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
+
+Many songs in [LRCLIB](https://lrclib.net), the free, open library Verglas reads, now have a time for every word, and Verglas follows those. For songs that only have a time for each line, it works out the words from their length and the time the song gives each line, so a short line that's drawn out lights up slowly. That's close rather than exact: most words land within half a second of the voice.
+
+You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Verglas's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
+
+**English letters, for every song that has them.** Hindi songs show in Hinglish, the sung words the way people type them, and English songs in English. LRCLIB often has a song several times over, in different scripts and timed in different ways. Verglas gathers those versions, keeps the best timing, and puts it to the words someone typed in English letters. When nobody has, it spells Hindi, Marathi, Punjabi, Urdu and many other languages itself, the way fans write them. Only when that can't be done do you see the lyrics in their own script.
+
+They work without Premium. Your own lyrics stay in the Lyrics tab when Verglas finds none, and it only shows words it can match to the song's length and its artists or album, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without the glow or the swell.
+
+Point at the lyrics for three more tools:
+
+- **Aa** switches between English letters and the song's own script, on songs that have both. Verglas can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
+- **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it. Brave leaves that translator out, so there's no Translate there.
+- **− and +** move the lyrics earlier or later when they don't line up. Verglas remembers it for that song.
+
+### Visualizer
+
+![The six looks of the visualizer in the Listening Room, each made from the cover of the song playing: Ink, Pool, Dust, Silk, Reeded and Drift](docs/screenshots/visualizer.jpg)
+
+Turn on **Visualizer** in the settings and the cover itself moves with the music: as **Ink**, **Pool**, **Dust**, **Silk**, **Reeded** glass or a slow **Drift** of its colours. Pick one look for the Listening Room and another for behind the app, or turn either off, and set how strongly it reacts.
+
+![An album page in YouTube Music with the Ink look behind it: the album's own cover, turned to liquid](docs/screenshots/visualizer-app.jpg)
+
+It calms down in quiet passages, settles when you pause, and stays off if your system asks for reduced motion. It routes YouTube Music's audio through the browser's Web Audio, so it stays off until you choose it.
 
 ### A dock, not a bar
 
@@ -106,64 +191,11 @@ Every theme comes in dark and light, or **Auto** to follow your computer's appea
 
 Album and playlist cards tilt toward your pointer with a light glare. Choose Flat to keep them still, or Vinyl to have a record slide out of the sleeve in the Listening Room.
 
-### The Listening Room
-
-A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song and the line being sung under it. Covers glide along as songs change, and the controls fade away when you stop moving the mouse. Open and close it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac). The keys work from any Chrome tab, and bring YouTube Music forward with the Room open.
-
-![The Listening Room's controls: a solid white play button, the time and the lyric at a point on the seek bar, repeat a section, speed, lyrics, Up next and full screen](docs/screenshots/room-controls.jpg)
-
-The buttons are flat black and white in every theme, white on dark and black on light, and they answer every press with movement: play melts into pause, the skip arrows run along, a like throws sparks, the speed rolls to its new value, and a tool fills in solid while it's on. Hold the pointer over the seek bar to see the time and the words at that point before you go there.
-
-Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Verglas has.
-
-![The shortcut list](docs/screenshots/shortcuts.jpg)
-
-| Key | Action |
-| --- | --- |
-| <kbd>Space</kbd> | Play or pause |
-| <kbd>←</kbd> / <kbd>→</kbd> | Previous or next track |
-| <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Back or forward 5 seconds |
-| <kbd>L</kbd> | Lyrics mode: the cover beside the whole song's words |
-| <kbd>Q</kbd> | Up next: the queue with its length, click a song to play it |
-| <kbd>F</kbd> | Full screen. The display stays awake while music plays |
-| <kbd>I</kbd> | Every shortcut |
-| <kbd>Esc</kbd> | Close |
-
-### Visualizer
-
-![The six looks of the visualizer in the Listening Room, each made from the cover of the song playing: Ink, Pool, Dust, Silk, Reeded and Drift](docs/screenshots/visualizer.jpg)
-
-Turn on **Visualizer** in the settings and the cover itself moves with the music: as **Ink**, **Pool**, **Dust**, **Silk**, **Reeded** glass or a slow **Drift** of its colours. Pick one look for the Listening Room and another for behind the app, or turn either off, and set how strongly it reacts.
-
-![An album page in YouTube Music with the Ink look behind it: the album's own cover, turned to liquid](docs/screenshots/visualizer-app.jpg)
-
-It calms down in quiet passages, settles when you pause, and stays off if your system asks for reduced motion. It routes YouTube Music's audio through the browser's Web Audio, so it stays off until you choose it.
-
 ### Command bar
 
-![The command bar over the Explore page: play, next song, like, the Listening Room, lyrics, the mini player, Replay and the songs up next](docs/screenshots/command-bar.jpg)
+![The command bar over the Listening Room: pause, next song, like, lyrics, the mini player, Replay and the songs up next](docs/screenshots/command-bar.jpg)
 
 Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd>) and type a few letters to do anything: jump to a song in the queue, go to one of your playlists, switch theme, change the speed, set the sleep timer, or hand the words to YouTube Music's own search.
-
-### Lyrics that move with the voice
-
-![Lyrics mode in the Listening Room with a Hindi song in English letters: the line is lit up to the letter being sung, and the word just sung is glowing](docs/screenshots/room-lyrics.jpg)
-
-Light runs through each line letter by letter as it's sung, slowly through a held word and fast through a quick one. The letters it passes glow softly and fade again, and the word swells very slightly where it stands. Nothing jumps. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
-
-Many songs in [LRCLIB](https://lrclib.net), the free, open library Verglas reads, now have a time for every word, and Verglas follows those. For songs that only have a time for each line, it works out the words from their length and the time the song gives each line, so a short line that's drawn out lights up slowly. That's close rather than exact: most words land within half a second of the voice.
-
-You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Verglas's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
-
-**English letters, for every song that has them.** Hindi songs show in Hinglish, the sung words the way people type them, and English songs in English. LRCLIB often has a song several times over, in different scripts and timed in different ways. Verglas gathers those versions, keeps the best timing, and puts it to the words someone typed in English letters. When nobody has, it spells Hindi, Marathi, Punjabi, Urdu and many other languages itself, the way fans write them. Only when that can't be done do you see the lyrics in their own script.
-
-They work without Premium. Your own lyrics stay in the Lyrics tab when Verglas finds none, and it only shows words it can match to the song's length and its artists or album, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without the glow or the swell.
-
-Point at the lyrics for three more tools:
-
-- **Aa** switches between English letters and the song's own script, on songs that have both. Verglas can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
-- **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it. Brave leaves that translator out, so there's no Translate there.
-- **− and +** move the lyrics earlier or later when they don't line up. Verglas remembers it for that song.
 
 ### Learn a part
 
@@ -222,10 +254,12 @@ Everything is set from the Verglas button in Chrome's toolbar, in three tabs: Lo
 - **Lyrics:** on or off, and in three sizes. **English letters** is on to begin with; turn it off to see songs in their own script, where LRCLIB has them that way. A translation and the sung line above the dock have switches of their own.
 - **Visualizer:** on or off, a look for the Listening Room and one for behind the app, and how strongly it reacts.
 - **Song notifications, Listening history:** each on or off.
-- **New tabs:** the Verglas home page, or the browser's own.
+- **New tabs:** the Verglas home page, or the browser's own. Its clocks, glass and wallpaper are set on the page itself, under Customise.
 - **Turn Verglas off** at any time without removing it. That hands new tabs back and stops counting screen time as well.
 
 Verglas also follows your system's Reduce motion, Reduce transparency and Increase contrast settings, and everything in it works from the keyboard.
+
+<img src="docs/screenshots/plate-setup.webp" width="100%" alt="Getting it">
 
 ## Install
 
@@ -236,6 +270,7 @@ Verglas isn't on the Chrome Web Store yet, so you load it yourself. It takes abo
 3. Click **Load unpacked** and choose the unzipped folder (the one with `manifest.json` in it).
 4. Reload any open YouTube Music tab.
 5. Open a new tab. The first time, the browser may ask whether you want to keep the change. Choose to keep it.
+6. If Chrome shows a bar along the bottom of new tabs, right-click it and choose **Hide footer on New Tab page**.
 
 To update, unzip the new version over the old one, in the same folder, then press the reload arrow on Verglas's card in `chrome://extensions` and reload YouTube Music. Don't remove Verglas first: Chrome deletes an extension's data with it, and that includes your settings and Replay history. If you've moved the folder, use **Back up** on the Replay page before you switch.
 
@@ -254,12 +289,14 @@ Verglas is tested in Brave as well as Chrome, and it's one download for both. Th
 - **Turning the home page off** shows Chromium's plain new tab page, not Brave's own with its pictures and stats, because an extension can't open that one. To get Brave's page back, you have to remove Verglas or turn it off in `brave://extensions`.
 - **Private windows** keep Brave's own page. No extension can change those.
 
+<img src="docs/screenshots/plate-privacy.webp" width="100%" alt="What it knows">
+
 ## Privacy
 
 Verglas runs only on music.youtube.com and on its own new tab page, and collects nothing about you. What it keeps, like your settings and Replay history, stays in your own browser. The one thing it sends to anyone is the title, artists and album of the song playing and the title and artists of the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
 
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
-- **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours and to give the visualizer its picture. That's why Verglas asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
+- **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours and to give the visualizer its picture. The home page gets its wallpaper the same way, and shows the small covers as ordinary images from the same servers, as YouTube Music does. That's why Verglas asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
 - **Lyrics** are looked up on `lrclib.net` with the song's title, artists and album. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent. The last 200 songs' lyrics are kept on this computer, so a song you play again isn't looked up again.
 - **English letters and translation** are worked out on this computer. No lyrics are sent anywhere for them.
 - **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings. Verglas asks for `unlimitedStorage` so a year of history doesn't hit Chrome's 10 MB limit; it shows no extra warning when you install.
@@ -287,16 +324,18 @@ The build writes the unpacked extension to `dist/frost` and a zip to `dist/vergl
 | Folder | What's in it |
 | --- | --- |
 | `src/content` | The page styling, the Listening Room, the visualizer, synced lyrics, the command bar, the mini player, repeat a section and speed, the sleep timer and the 3D tilt |
-| `src/tab` | The home page: the ice, the clocks, the wallpaper and the widgets |
+| `src/tab` | The home page: the glass, the clocks (`faces`), the wallpaper and the widgets |
 | `src/popup` | The settings popup and its player controls |
 | `src/replay` | The Replay page, its charts, backups and share image |
 | `src/background` | Reads album art colours, looks up lyrics, handles keyboard shortcuts, counts screen time, ends focus timers and reads the mail feed |
 | `src/shared` | Themes, colour maths, settings, choosing, spelling and timing lyrics, springs and the messages between the parts |
-| `public` | The manifest, the icons, the visualizer's small pictures and the Urdu word list |
+| `public` | The manifest, the icons, small pictures of the visualizer's looks and the glass, and the Urdu word list |
 | `test` | Unit tests, run with Node's own test runner |
 
 ## Credits
 
 Verglas is made by [Apurva Mukherjee](https://github.com/apurvamukherjee).
 
-Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. The Urdu word list in `words/urdu.txt` is made from Google Research's [Dakshina dataset](https://github.com/google-research-datasets/dakshina) and shared under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The small pictures of the visualizer's looks are made from Hokusai's [*Under the Wave off Kanagawa*](https://www.metmuseum.org/art/collection/search/45434), in the public domain, from The Met's Open Access collection. Verglas isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners. The lyrics in them are placeholder lines written for the pictures, and the songs and covers in the Listening Room, mini player, popup, Replay and home page pictures are made up, like the mail and to-dos. Some pictures were taken when Verglas was still called Frost.
+Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. The Urdu word list in `words/urdu.txt` is made from Google Research's [Dakshina dataset](https://github.com/google-research-datasets/dakshina) and shared under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The small pictures of the visualizer's looks are made from Hokusai's [*Under the Wave off Kanagawa*](https://www.metmuseum.org/art/collection/search/45434), in the public domain, from The Met's Open Access collection. Verglas isn't affiliated with or endorsed by YouTube or Google. Album artwork in the pictures of YouTube Music's own pages belongs to its owners. The songs, covers, lyrics, mail and to-dos everywhere else are made up.
+
+The titles in this README are Verglas at work: Fraunces, melted through its own five kinds of glass.

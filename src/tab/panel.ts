@@ -1,10 +1,13 @@
 import { arrowKeys, cssUrl, h, ICONS } from '../content/dom.ts';
-import { FACES, MAX_ZONES, PHOTO_KEY, SOURCES, WIDGETS, type Home, type Scene } from '../shared/home.ts';
+import { FACES, GLASSES, MAX_ZONES, PHOTO_KEY, SOURCES, WIDGETS, type Home, type Scene } from '../shared/home.ts';
 import { LOOKS } from '../shared/visuals.ts';
 import { button, iconButton, warn } from './kit.ts';
 import { savePhoto } from './picture.ts';
 
 const SCENES: readonly { id: Scene; name: string }[] = [{ id: 'still', name: 'Still' }, ...LOOKS.map(({ id, name }) => ({ id, name }))];
+
+/** Most looks melt a picture down to its colours. Someone who picks a photo or a wall of covers wants to see it, and can pick a look after. */
+const AS_IT_IS: Partial<Home> = { scene: 'still' };
 
 /** Everything about the page that can be changed, in one list down the side. */
 export class Panel {
@@ -32,19 +35,21 @@ export class Panel {
     for (const box of this.el.querySelectorAll<HTMLInputElement>('[data-widget]')) box.checked = !home.hidden.some((id) => id === box.dataset.widget);
     this.el.querySelector<HTMLInputElement>('#ice')!.value = String(home.ice);
     this.el.querySelector('#face-blurb')!.textContent = FACES.find((f) => f.id === home.face)!.blurb;
+    this.el.querySelector('#glass-blurb')!.textContent = GLASSES.find((g) => g.id === home.glass)!.blurb;
     this.zones(home);
   }
 
-  private choice(key: 'face' | 'source' | 'scene' | 'hours', label: string, options: readonly { id: string; name: string }[], cls: string): HTMLElement {
+  private choice(key: 'face' | 'source' | 'scene' | 'glass' | 'hours', label: string, options: readonly { id: string; name: string }[], cls: string): HTMLElement {
     const group = h(
       'div',
       { class: cls, role: 'radiogroup', 'aria-label': label, 'data-choice': key },
       ...options.map((o) => {
         const b = h('button', { type: 'button', role: 'radio', 'data-value': o.id }, h('span', {}, o.name));
         if (key === 'scene' && o.id !== 'still') b.style.backgroundImage = cssUrl(`looks/${o.id}.jpg`);
+        if (key === 'glass') b.style.backgroundImage = cssUrl(`glass/${o.id}.jpg`);
         b.addEventListener('click', () => {
           // The options come from the lists the types are made of.
-          this.change({ [key]: o.id } as Partial<Home>);
+          this.change({ [key]: o.id, ...(o.id === 'photo' || o.id === 'albums' ? AS_IT_IS : {}) } as Partial<Home>);
           if (o.id === 'photo') void chrome.storage.local.get(PHOTO_KEY).then((got) => !got[PHOTO_KEY] && this.el.querySelector<HTMLInputElement>('#photo')!.click());
         });
         return b;
@@ -55,7 +60,7 @@ export class Panel {
   }
 
   private build(): void {
-    const ice = h('input', { id: 'ice', type: 'range', min: 0, max: 100, 'aria-label': 'Ice' });
+    const ice = h('input', { id: 'ice', type: 'range', min: 0, max: 100, 'aria-label': 'How much glass' });
     ice.addEventListener('input', () => this.change({ ice: Number(ice.value) }));
     const note = h('p', { class: 'hint', role: 'status' });
     const photo = h('input', { id: 'photo', type: 'file', accept: 'image/*', hidden: true });
@@ -67,7 +72,7 @@ export class Panel {
       savePhoto(file).then(
         () => {
           note.textContent = '';
-          this.change({ source: 'photo' });
+          this.change({ source: 'photo', ...AS_IT_IS });
         },
         (err: unknown) => {
           warn('use that photo')(err);
@@ -96,7 +101,10 @@ export class Panel {
       photo,
       note,
       this.choice('scene', 'Movement', SCENES, 'scenes'),
-      h('label', { class: 'slider' }, h('span', {}, 'Ice'), ice),
+      h('h3', {}, 'Glass'),
+      this.choice('glass', 'Glass', GLASSES, 'scenes'),
+      h('p', { id: 'glass-blurb', class: 'hint' }),
+      h('label', { class: 'slider' }, h('span', {}, 'Amount'), ice),
       h('h3', {}, 'Widgets'),
       h('p', { class: 'hint' }, 'Drag a widget to move it, or use the buttons on it.'),
       h(
@@ -114,6 +122,7 @@ export class Panel {
       h('h3', {}, 'New tabs'),
       h('p', { class: 'hint' }, 'You can bring this page back from the Verglas button in the toolbar.'),
       off,
+      h('p', { class: 'hint' }, 'Is there a bar along the bottom with Verglas’s name on it? Chrome adds that. Right-click it and choose “Hide footer on New Tab page”.'),
     );
   }
 

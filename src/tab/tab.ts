@@ -6,10 +6,11 @@ import { HOME_KEY, loadHome, moveTo, nudge, PHOTO_KEY, sanitizeHome, saveHome, W
 import { DEFAULTS, loadSettings, NOW_KEY, SETTINGS_KEY, wornPalette, type NowPlaying, type Settings } from '../shared/settings.ts';
 import { paletteToCss } from '../shared/themes.ts';
 import { Clock } from './clocks.ts';
-import { iconButton, onStored, warn } from './kit.ts';
+import { COVER_PX, iconButton, onStored, warn } from './kit.ts';
 import { Pane } from './pane.ts';
 import { Panel } from './panel.ts';
-import { lastCover, loadPicture } from './picture.ts';
+import { lastCover, loadPicture, sky, wallCovers } from './picture.ts';
+import type { Picture } from './pane.ts';
 import { focus } from './widgets/focus.ts';
 import { links } from './widgets/links.ts';
 import { listening } from './widgets/listening.ts';
@@ -63,21 +64,45 @@ async function dress(): Promise<void> {
 }
 
 function glaze(): void {
-  // Motion off holds the wallpaper still too; the ice only ever moves for the pointer.
-  pane?.configure({ scene: settings.motion ? home.scene : 'still', ice: home.ice, light: root.classList.contains('is-light'), glow: accent });
+  // Motion off holds the wallpaper still too.
+  pane?.configure({ scene: settings.motion ? home.scene : 'still', glass: home.glass, ice: home.ice, light: root.classList.contains('is-light'), glow: accent });
 }
 
+/** How long the page may stand empty before the sky fills in for a picture that's slow to come. */
+const PATIENCE_MS = 250;
 let shownPicture = '';
-async function hang(): Promise<void> {
-  const cover = home.source === 'song' ? await lastCover() : null;
-  // The sky has moved on by the next hour.
-  const key = `${home.source}\u0000${cover ?? new Date().getHours()}`;
-  if (key === shownPicture) return;
-  shownPicture = key;
-  const picture = await loadPicture(home.source);
-  if (key !== shownPicture) return;
+let bare = true;
+
+function put(picture: Picture): void {
+  bare = false;
   if (pane) pane.setPicture(picture);
   else $('still').replaceChildren(picture.full);
+}
+
+async function hang(): Promise<void> {
+  const cover = await lastCover();
+  clock?.wear(cover);
+  const which = home.source === 'song' ? cover : home.source === 'albums' ? (await wallCovers()).join() : null;
+  // The sky has moved on by the next hour.
+  const key = `${home.source}\u0000${which || new Date().getHours()}`;
+  if (key === shownPicture) return;
+  shownPicture = key;
+  const coming = loadPicture(home.source);
+  // The same small cover the widget shows, a quarter of the size to download. Behind glass it's hard to tell from the real one.
+  const small = home.source === 'song' && cover ? loadPicture('song', COVER_PX) : null;
+  const soon = await Promise.race([coming, new Promise<null>((r) => window.setTimeout(r, PATIENCE_MS, null))]);
+  let landed = !!soon;
+  if (!soon && bare && key === shownPicture) put(sky());
+  const meanwhile = small?.then((p) => {
+    if (p && !landed && key === shownPicture) put(p);
+  });
+  const picture = await coming;
+  landed = !!picture;
+  if (!picture) await meanwhile;
+  if (key !== shownPicture) return;
+  if (picture) put(picture);
+  // Asked for again within the minute, or as soon as the connection is back.
+  else shownPicture = '';
 }
 
 /* ---- Widgets ---- */
@@ -171,7 +196,7 @@ function apply(patch: Partial<Home>): void {
     shownPicture = '';
     void hang().catch(warn('change the wallpaper'));
   }
-  if ('scene' in patch || 'ice' in patch) glaze();
+  if ('scene' in patch || 'glass' in patch || 'ice' in patch) glaze();
   if (!$('panel').hidden) panel.show(home);
 }
 
@@ -198,13 +223,13 @@ async function main(): Promise<void> {
   [home, settings] = await Promise.all([loadHome(), loadSettings()]);
   // Turning Verglas off hands new tabs back as well.
   if (!home.on || !settings.enabled) return handOver();
-  // The clock's letters are drawn into the ice, which can't wait for a typeface the way the page can.
+  // The clock's letters are drawn into the glass, which can't wait for a typeface the way the page can.
   const font = document.fonts.load('800 100px "Verglas Figtree"');
   try {
     pane = new Pane($<HTMLCanvasElement>('pane'));
   } catch (err: unknown) {
     if (!(err instanceof VisualError)) throw err;
-    console.warn('Verglas: no ice here, so the wallpaper stands alone', err);
+    console.warn('Verglas: no glass here, so the wallpaper stands alone', err);
     root.classList.add('no-pane');
   }
   await dress();
@@ -233,6 +258,7 @@ async function main(): Promise<void> {
       })
       .catch(warn('follow a change from another tab'));
   });
+  window.addEventListener('online', () => void hang().catch(warn('change the wallpaper')));
   window.setInterval(() => void (document.hidden || hang().catch(warn('change the wallpaper'))), 60_000);
 
   // Last, because the cover may be slow to arrive and everything above has to answer meanwhile.
