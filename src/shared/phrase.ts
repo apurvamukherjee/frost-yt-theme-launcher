@@ -4,7 +4,7 @@ import { lineEnd, withBreaks, type LyricLine } from './lyrics.ts';
  * What each line of a song does and when, worked out before anything is drawn.
  *
  * Every line is sung word by word. Where the lyrics time each word, those are the times. Where they only say when a line
- * starts, its words share out the time it probably takes. Against 29 songs that do time their words, half of the
+ * starts, its words share out the time it probably takes. Against 51 songs that do time their words, half of the
  * words come out within about a third of a second, and as often early as late.
  */
 
@@ -99,30 +99,54 @@ const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 /** Written in both directions, where a row of separate boxes would end up in the wrong order. */
 const mixed = (text: string): boolean => /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u.test(text) && /\p{Script=Latin}/u.test(text);
 
-/** Nobody sings more slowly than this for a whole song, in seconds a letter: past it, the rest is a wait between the lines. */
-const SLOWEST = 0.13;
+/** Lines are seldom sung more slowly than this, in seconds a letter: past it, the rest is a wait before the next. */
+const SLOWEST = 0.2;
 /** A character that's a whole syllable takes as long as this many letters. */
 const SYLLABLE = 2.5;
 const SYLLABLES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
 
-/** How long each word takes next to the others, in letters. One more for the start of it, and the last one rings on. */
+/** How long each word takes next to the others, in letters, vowel signs among them. One more for the start of it, and the last one rings on. */
 function weights(words: readonly string[]): number[] {
   const count = (w: string, what: RegExp) => w.match(what)?.length ?? 0;
-  return words.map((w, i) => (Math.max(1, count(w, /[\p{L}\p{N}]/gu) + (SYLLABLE - 1) * count(w, SYLLABLES)) + 1) * (i < words.length - 1 ? 1 : 1.5));
+  return words.map((w, i) => (Math.max(1, count(w, /[\p{L}\p{N}\p{M}]/gu) + (SYLLABLE - 1) * count(w, SYLLABLES)) + 1) * (i < words.length - 1 ? 1 : 1.5));
 }
 const sum = (n: readonly number[]): number => n.reduce((a, b) => a + b, 0);
 
-/** Seconds a letter takes in this song, going by its quickest lines: the others have a wait after them, and nobody says how long. */
-function paceOf(lines: readonly LyricLine[]): number {
-  const each = lines.slice(0, -1).flatMap((l, i) => (l.text && lines[i + 1].time > l.time ? [(lines[i + 1].time - l.time) / sum(weights(split(l.text)))] : []));
-  return Math.min(SLOWEST, each.sort((a, b) => a - b)[Math.floor(each.length * 0.15)] ?? SLOWEST);
+/** A gap between two lines this long says more about the wait in it than about the singing, in seconds. */
+const WAIT = 20;
+/** Of the time a song gives lines like this one, the share below which nearly all of it is singing. */
+const USUAL = 0.25;
+/** What to expect of a song before its own lines are heard, and how far they have to disagree to change it. */
+const EVEN = 0.7;
+const DOUBT = 0.05;
+
+/**
+ * Seconds a line takes to sing, by its letters, going by the room this song gives its lines. In some songs a longer line gets
+ * more, and the voice keeps one speed. In others every line gets the same, and a short one is drawn out to fill it. So the room is
+ * taken to grow with the letters to some power, from 0 to 1, and the power that fits the song best is used.
+ */
+function paceOf(lines: readonly LyricLine[]): (letters: number) => number {
+  const rooms = lines.slice(0, -1).flatMap((l, i) => {
+    const room = lines[i + 1].time - l.time;
+    return l.text && room > 0 && room < WAIT ? [{ room: Math.log(room), letters: Math.log(sum(weights(split(l.text)))) }] : [];
+  });
+  if (!rooms.length) return (letters) => letters * SLOWEST;
+  const fits = [0, 0.2, 0.4, 0.6, 0.8, 1].map((power) => {
+    const rest = rooms.map((r) => r.room - power * r.letters).sort((a, b) => a - b);
+    const usual = rest[Math.floor((rest.length - 1) * USUAL)];
+    const miss = sum(rest.map((r) => (r > usual ? USUAL * (r - usual) : (1 - USUAL) * (usual - r)))) / rest.length;
+    return { power, usual, miss: miss + DOUBT * (power - EVEN) ** 2 };
+  });
+  const { power, usual } = fits.reduce((a, b) => (b.miss < a.miss ? b : a));
+  return (letters) => Math.min(letters * SLOWEST, 0.95 * Math.exp(usual) * letters ** power);
 }
 
 /** The words of a line that only has a start, `from` seconds in: light runs through them at the song's pace, and is done before the next line. */
-function sharedUnits(text: string, from: number, length: number, pace: number): Unit[] {
+function sharedUnits(text: string, from: number, length: number, pace: (letters: number) => number): Unit[] {
   const words = split(text);
   const each = weights(words);
-  const one = Math.min(pace, Math.max(0.05, (length - from) * 0.95) / sum(each));
+  const letters = sum(each);
+  const one = Math.min(pace(letters), Math.max(0.05, (length - from) * 0.9)) / letters;
   let at = from;
   return asides(words).map(({ text: w, aside }, i) => {
     const unit = { text: w, at, len: each[i] * one, hold: 0, aside };
