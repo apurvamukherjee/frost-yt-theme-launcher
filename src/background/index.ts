@@ -4,15 +4,21 @@ import { findLyrics } from '../shared/lookup.ts';
 import { cleanTitle, parseQuery, parseRecords, type LrclibRecord, type Lyrics, type LyricsQuery } from '../shared/lyrics.ts';
 import type { GlobalShortcut } from '../shared/shortcuts.ts';
 import { fromCache, LYRICS_KEY, OLD_LYRICS_KEYS, parseCache, withLyrics, type LyricsCache } from '../shared/lyrics-cache.ts';
+import { MAIL_FEED, parseFeed, type MailAnswer } from '../shared/mail.ts';
 import { COMMANDS, findPlayerTab, MSG, parseNotice, type Notice } from '../shared/player.ts';
 import { parseUrduWords, URDU_FILE, type UrduWords } from '../shared/urdu.ts';
+import { watchFocus } from './focus.ts';
+import { watchScreenTime } from './screen-time.ts';
 
 /**
  * The service worker reads album art pixels for the Cover theme. Content scripts
  * can't: the art is cross-origin and would taint a canvas. The extension's host
  * permissions let this worker fetch it directly, for the visualizer too. It also
- * looks up lyrics and passes keyboard shortcuts on to the YouTube Music tab.
+ * looks up lyrics and passes keyboard shortcuts on to the YouTube Music tab. For the
+ * home page it keeps time: on each site, and for the focus timer.
  */
+watchScreenTime();
+watchFocus();
 
 const cache = new Map<string, Seeds>();
 
@@ -41,7 +47,7 @@ async function seedsFor(url: string): Promise<Seeds> {
 
 const LRCLIB = 'https://lrclib.net/api/search';
 // LRCLIB asks apps to name themselves; browsers won't let an extension set User-Agent.
-const CLIENT = `Frost for YouTube Music v${chrome.runtime.getManifest().version}`;
+const CLIENT = `Verglas for YouTube Music v${chrome.runtime.getManifest().version}`;
 
 /** Read from disk once per worker, then kept in step with it. */
 let onDisk: Promise<LyricsCache> | null = null;
@@ -76,7 +82,7 @@ async function search(params: Record<string, string>, patience: number): Promise
 }
 
 let urdu: Promise<UrduWords> | null = null;
-/** The Urdu word list that comes with Frost, read the first time a song needs it. */
+/** The Urdu word list that comes with Verglas, read the first time a song needs it. */
 const urduWords = (): Promise<UrduWords> =>
   (urdu ??= fetch(chrome.runtime.getURL(URDU_FILE))
     .then((r) => r.text())
@@ -87,13 +93,13 @@ async function lyricsFor(q: LyricsQuery): Promise<Lyrics> {
   const hit = fromCache(await lyricsCache(), key, Date.now());
   if (hit) return hit;
   const { lyrics, keep } = await findLyrics(q, { search, urdu: urduWords });
-  if (keep) void keepLyrics(key, lyrics).catch((err: unknown) => console.warn('Frost: could not keep these lyrics', err));
+  if (keep) void keepLyrics(key, lyrics).catch((err: unknown) => console.warn('Verglas: could not keep these lyrics', err));
   return lyrics;
 }
 
 /* ---- Song notifications ---- */
 
-const NOTE_ID = 'frost-now';
+const NOTE_ID = 'verglas-now';
 
 /** Artwork as a data: URL, for places that can't load or read it from Google's servers. */
 async function inlineArt(url: string): Promise<string> {
@@ -114,7 +120,7 @@ async function noteIcon(art: string | null): Promise<string> {
 
 async function notify(n: Notice): Promise<void> {
   const iconUrl = await noteIcon(n.art).catch((err: unknown) => {
-    console.warn('Frost: notification cover unavailable', err);
+    console.warn('Verglas: notification cover unavailable', err);
     return chrome.runtime.getURL('icons/icon-128.png');
   });
   // Reusing one id replaces the last song's card instead of stacking them.
@@ -141,7 +147,7 @@ chrome.notifications.onClicked.addListener((id) => {
     await chrome.notifications.clear(NOTE_ID);
     const tab = await findPlayerTab();
     if (tab) await bringForward(tab);
-  })().catch((err: unknown) => console.warn('Frost: could not bring YouTube Music forward', err));
+  })().catch((err: unknown) => console.warn('Verglas: could not bring YouTube Music forward', err));
 });
 
 chrome.notifications.onButtonClicked.addListener((id) => {
@@ -149,17 +155,31 @@ chrome.notifications.onButtonClicked.addListener((id) => {
   void (async () => {
     const tab = await findPlayerTab();
     if (tab?.id !== undefined) await chrome.tabs.sendMessage(tab.id, { type: MSG.control, control: { do: 'next' } });
-  })().catch((err: unknown) => console.warn('Frost: could not skip from the notification', err));
+  })().catch((err: unknown) => console.warn('Verglas: could not skip from the notification', err));
 });
 
-/* ---- Messages from the content script ---- */
+/* ---- Unread mail, for the home page ---- */
+
+/** Asked for from here rather than the page, where a signed-out Gmail would bring up the browser's own password box. */
+async function readMail(): Promise<MailAnswer> {
+  const res = await fetch(MAIL_FEED, { credentials: 'include', cache: 'no-store' });
+  if (res.status === 401 || res.status === 403) return { is: 'signed-out' };
+  if (!res.ok) throw new Error(`Gmail answered ${res.status}`);
+  const inbox = parseFeed(await res.text());
+  // Google sends its sign-in page in place of the feed when a session has run out.
+  return inbox ? { is: 'inbox', inbox } : { is: 'signed-out' };
+}
+
+/* ---- Messages from the content script and the home page ---- */
+
+const fromHome = (sender: chrome.runtime.MessageSender) => sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL('tab.html'));
 
 const fromOurPage = (sender: chrome.runtime.MessageSender) => sender.id === chrome.runtime.id && !!sender.tab?.url?.startsWith('https://music.youtube.com/');
 
 chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query?: unknown; notice?: unknown }, sender, reply) => {
   if (msg?.type === MSG.notify) {
     const n = parseNotice(msg.notice);
-    if (fromOurPage(sender) && n) notify(n).catch((err: unknown) => console.warn('Frost: notification failed', err));
+    if (fromOurPage(sender) && n) notify(n).catch((err: unknown) => console.warn('Verglas: notification failed', err));
     return;
   }
   if (msg?.type === MSG.replay) {
@@ -169,6 +189,17 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
   if (msg?.type === MSG.editKeys) {
     if (fromOurPage(sender)) void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
     return;
+  }
+  if (msg?.type === MSG.mail) {
+    // Never to a content script: that one lives inside a web page.
+    if (!fromHome(sender)) return;
+    readMail()
+      .then(reply)
+      .catch((err: unknown) => {
+        console.warn('Verglas: could not read the mail feed', err);
+        reply({ is: 'error' } satisfies MailAnswer);
+      });
+    return true;
   }
   if (msg?.type === MSG.keys) {
     globalShortcuts()
@@ -185,7 +216,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
     seedsFor(msg.url)
       .then((seeds) => reply({ seeds }))
       .catch((err: unknown) => {
-        console.warn('Frost: could not read artwork colours', err);
+        console.warn('Verglas: could not read artwork colours', err);
         reply({ seeds: null });
       });
     return true;
@@ -198,7 +229,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
     inlineArt(msg.url)
       .then((art) => reply({ art }))
       .catch((err: unknown) => {
-        console.warn('Frost: could not read the artwork', err);
+        console.warn('Verglas: could not read the artwork', err);
         reply({ art: null });
       });
     return true;
@@ -212,14 +243,14 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: unknown; query
     lyricsFor(q)
       .then((lyrics) => reply({ lyrics }))
       .catch((err: unknown) => {
-        console.warn('Frost: lyrics lookup failed', err);
+        console.warn('Verglas: lyrics lookup failed', err);
         reply({ lyrics: { kind: 'error' } });
       });
     return true;
   }
 });
 
-/** The shortcuts Chrome holds for Frost, as they're set now. */
+/** The shortcuts Chrome holds for Verglas, as they're set now. */
 async function globalShortcuts(): Promise<GlobalShortcut[]> {
   const order = Object.keys(COMMANDS);
   const all = await chrome.commands.getAll();
@@ -238,7 +269,7 @@ chrome.commands.onCommand.addListener((name) => {
     const tab = await findPlayerTab();
     if (tab?.id === undefined) return;
     const res = (await chrome.tabs.sendMessage(tab.id, { type: MSG.control, control })) as { open?: boolean } | undefined;
-    // Only the Listening Room answers with this. Closing it, or asking while Frost is off, leaves you where you are.
+    // Only the Listening Room answers with this. Closing it, or asking while Verglas is off, leaves you where you are.
     if (res?.open) await bringForward(tab);
-  })().catch((err: unknown) => console.warn(`Frost: shortcut "${name}" had no player to reach`, err));
+  })().catch((err: unknown) => console.warn(`Verglas: shortcut "${name}" had no player to reach`, err));
 });

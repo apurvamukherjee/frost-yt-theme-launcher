@@ -1,15 +1,17 @@
 <div align="center">
 
-<img src="public/icons/icon-128.png" width="96" height="96" alt="Frost icon">
+<img src="public/icons/icon-128.png" width="96" height="96" alt="Verglas icon">
 
-# Frost for YouTube Music
+# Verglas for YouTube Music and new tabs
 
 **Frosted glass, album-art colour, lyrics that light up letter by letter, a visualizer made from the cover, and a Listening Room for music.youtube.com.**
-A Chrome extension that makes YouTube Music feel like a native macOS music app.
+An extension for Chrome and Brave that makes YouTube Music feel like a native macOS music app, and turns every new tab into a home page made of ice.
+
+*Verglas (say “vair-GLAH”) is the thin, clear ice that glazes rock and glass. Up to version 2.2 it was called Frost.*
 
 by [Apurva](https://github.com/apurvamukherjee)
 
-[Download the latest release](https://github.com/apurvamukherjee/frost-yt-theme-launcher/releases/latest) · [Install](#install) · [Features](#features) · [Privacy](#privacy)
+[Download the latest release](https://github.com/apurvamukherjee/verglas/releases/latest) · [Install](#install) · [Home page](#the-home-page) · [Features](#features) · [Brave](#in-brave) · [Privacy](#privacy)
 
 </div>
 
@@ -17,11 +19,53 @@ by [Apurva](https://github.com/apurvamukherjee)
 
 ![The Listening Room: a cover flow of the queue, the line being sung under it lit up to the letter being sung, and a glass control panel](docs/screenshots/listening-room.jpg)
 
-## Why Frost
+## Why Verglas
 
-YouTube Music is a great library wrapped in a flat, black web page. Frost keeps every control YouTube Music already has and changes how it looks: the page takes its colours from the song that's playing, panels turn to frosted glass, the blurred cover drifts slowly behind everything, and the player bar becomes a dock that floats above the page.
+YouTube Music is a great library wrapped in a flat, black web page. Verglas keeps every control YouTube Music already has and changes how it looks: the page takes its colours from the song that's playing, panels turn to frosted glass, the blurred cover drifts slowly behind everything, and the player bar becomes a dock that floats above the page.
 
-Nothing is replaced. Play, pause, skip, seek, like and volume are YouTube Music's own buttons with Frost's styling on top, so they behave exactly as they always have.
+Nothing is replaced. Play, pause, skip, seek, like and volume are YouTube Music's own buttons with Verglas's styling on top, so they behave exactly as they always have.
+
+## The home page
+
+![A new tab: the time melted through a sheet of ice over the cover of the song playing, with widgets for the song, the day, focus, music, screen time and mail](docs/screenshots/home.jpg)
+
+Open a new tab and you're looking through a frozen window. Behind it is the cover of the song playing, moving slowly. Move your pointer and the ice melts where you touch it, then freezes over again. The time is melted through too, and every minute the old digits freeze while the new ones thaw.
+
+### Five clocks
+
+![Four of the clocks: Flip, Orbit, Groove and Words](docs/screenshots/home-clocks.jpg)
+
+| Clock | What it does |
+| --- | --- |
+| **Thaw** (default) | Digits melted through the ice |
+| **Flip** | A station board that turns its leaves |
+| **Orbit** | Hours, minutes and seconds, each on its own ring |
+| **Groove** | A record with your last cover on it. The arm crosses it once an hour |
+| **Words** | "It's five past three", lit letter by letter as the five minutes go by |
+
+Add up to three more cities beside the date.
+
+### Nine widgets
+
+| Widget | What it does |
+| --- | --- |
+| **Now playing** | The song, the line being sung, a seek bar and the controls, without leaving the page. With nothing playing, the last song you heard is one click away |
+| **Today** | One goal for the day and a to-do list. Unfinished to-dos move to tomorrow, and the rest clears itself |
+| **Focus** | 15, 30, 45 or 60 minutes. With a song open in YouTube Music, it starts the music and fades it out at the end. Then it times a five-minute break |
+| **Play something** | Your liked songs, what you've played most this month, and your playlists |
+| **Screen time** | Minutes on each site today, and the last seven days |
+| **Mail** | Unread Gmail grouped by sender. Click a sender to open all of their unread mail in Gmail and deal with it at once |
+| **Open tabs** | Every open tab by site. Pick a few sites, then close, group, sleep or put them away as a set to open later. Closes duplicates too |
+| **Listening** | Minutes of music today and this week, from Verglas Replay |
+| **Links** | Up to twelve sites of your choice |
+
+Press **Customise** to drag widgets around, widen or hide them, and choose the clock and the wallpaper: the song's cover, a sky that follows the time of day, or a photo of your own. Six kinds of movement and the thickness of the ice are up to you. The page wears the same theme as YouTube Music, dark or light.
+
+Your layout, to-dos and links are kept in browser sync, so they follow you to other computers where you're signed in and sync is on. Screen time, tab sets and your photo stay on the computer they came from.
+
+Closing tabs in batches never touches a pinned tab, one that's playing sound, or the one in front of you.
+
+**Don't want it?** Turn off **Verglas home page** in the popup, under Look, and new tabs go back to the browser's own page. Everything else keeps working.
 
 ## Features
 
@@ -33,7 +77,7 @@ The player bar lifts off the bottom edge into a rounded glass dock. It has a sol
 
 ### A full-screen player that matches the song
 
-![Frost's full-screen player: the cover sits on a blurred copy of itself, with lyrics in a glass panel and the floating dock below](docs/screenshots/player.jpg)
+![Verglas's full-screen player: the cover sits on a blurred copy of itself, with lyrics in a glass panel and the floating dock below](docs/screenshots/player.jpg)
 
 The now-playing page sits on a blurred copy of the album art. The cover gets soft corners and a glow in its own colour, the Song and Video switch becomes a segmented control, and Up next, Lyrics and Related share one glass card with large, easy-to-read lyrics.
 
@@ -70,7 +114,7 @@ A distraction-free view of what's playing, with the queue laid out as a cover fl
 
 The buttons are flat black and white in every theme, white on dark and black on light, and they answer every press with movement: play melts into pause, the skip arrows run along, a like throws sparks, the speed rolls to its new value, and a tool fills in solid while it's on. Hold the pointer over the seek bar to see the time and the words at that point before you go there.
 
-Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Frost has.
+Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Verglas has.
 
 ![The shortcut list](docs/screenshots/shortcuts.jpg)
 
@@ -107,19 +151,19 @@ Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd>) and type a fe
 
 Light runs through each line letter by letter as it's sung, slowly through a held word and fast through a quick one. The letters it passes glow softly and fade again, and the word swells very slightly where it stands. Nothing jumps. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
 
-Many songs in [LRCLIB](https://lrclib.net), the free, open library Frost reads, now have a time for every word, and Frost follows those. For songs that only have a time for each line, it works out the words from their length and the time the song gives each line, so a short line that's drawn out lights up slowly. That's close rather than exact: most words land within half a second of the voice.
+Many songs in [LRCLIB](https://lrclib.net), the free, open library Verglas reads, now have a time for every word, and Verglas follows those. For songs that only have a time for each line, it works out the words from their length and the time the song gives each line, so a short line that's drawn out lights up slowly. That's close rather than exact: most words land within half a second of the voice.
 
-You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Frost's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
+You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Verglas's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
 
-**English letters, for every song that has them.** Hindi songs show in Hinglish, the sung words the way people type them, and English songs in English. LRCLIB often has a song several times over, in different scripts and timed in different ways. Frost gathers those versions, keeps the best timing, and puts it to the words someone typed in English letters. When nobody has, it spells Hindi, Marathi, Punjabi, Urdu and many other languages itself, the way fans write them. Only when that can't be done do you see the lyrics in their own script.
+**English letters, for every song that has them.** Hindi songs show in Hinglish, the sung words the way people type them, and English songs in English. LRCLIB often has a song several times over, in different scripts and timed in different ways. Verglas gathers those versions, keeps the best timing, and puts it to the words someone typed in English letters. When nobody has, it spells Hindi, Marathi, Punjabi, Urdu and many other languages itself, the way fans write them. Only when that can't be done do you see the lyrics in their own script.
 
-They work without Premium. Your own lyrics stay in the Lyrics tab when Frost finds none, and it only shows words it can match to the song's length and its artists or album, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without the glow or the swell.
+They work without Premium. Your own lyrics stay in the Lyrics tab when Verglas finds none, and it only shows words it can match to the song's length and its artists or album, so a near-miss shows nothing rather than another song's words. With Reduce motion on, or Motion off in the settings, the words light up without the glow or the swell.
 
 Point at the lyrics for three more tools:
 
-- **Aa** switches between English letters and the song's own script, on songs that have both. Frost can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
-- **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it.
-- **− and +** move the lyrics earlier or later when they don't line up. Frost remembers it for that song.
+- **Aa** switches between English letters and the song's own script, on songs that have both. Verglas can spell Hindi, Marathi, Bengali, Punjabi, Urdu, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Korean, kana, Cyrillic and Greek itself, by sound, so an unusual word can come out slightly off. Songs in Chinese characters, Arabic, Persian, Hebrew or Thai show in English letters only when someone has typed them that way.
+- **Translate** puts each line in your browser's language, with the translator built into Chrome 138 and later. Chrome downloads a language the first time you use it. Brave leaves that translator out, so there's no Translate there.
+- **− and +** move the lyrics earlier or later when they don't line up. Verglas remembers it for that song.
 
 ### Learn a part
 
@@ -133,7 +177,7 @@ A small window that stays on top of everything else, with the cover, the current
 
 ### Control it from anywhere
 
-![Frost's popup in three colours: themes, your own colours, and the visualizer's six looks](docs/screenshots/popup.jpg)
+![Verglas's popup in three colours: themes, your own colours, and the visualizer's six looks](docs/screenshots/popup.jpg)
 
 - **The toolbar popup** has play, pause, skip, like, speed, a sleep timer and a seek bar for the song playing, without switching tabs.
 - **Keyboard shortcuts.** The first three work even while Chrome is in the background, the last one from any Chrome tab:
@@ -151,13 +195,13 @@ Like and repeat a section have no key here until you give them one. Change any o
 
 Turn them on and each new song shows as a system notification with its cover, but only while YouTube Music is in the background. Click it to bring YouTube Music forward, or press Next to skip.
 
-### Frost Replay
+### Verglas Replay
 
-![Frost Replay: minutes, plays and day streak, with charts of minutes a day and when you listen](docs/screenshots/replay.jpg)
+![Verglas Replay: minutes, plays and day streak, with charts of minutes a day and when you listen](docs/screenshots/replay.jpg)
 
 Your own listening stats for the last 7 days, 30 days or all time: minutes, how that compares with the week or month before, plays, your day streak, the hours you listen, top songs and top artists. Open it from the popup or the command bar. **Download share image** makes a card in your theme's colours with your top artist and songs, ready to post. A song counts once you've heard half of it or four minutes of it (the rule Last.fm uses), and history older than about 13 months is dropped.
 
-**Back up** saves your history, settings and lyric timings to one file, and **Restore a backup** brings them back, on this computer or another.
+**Back up** saves your history, settings, lyric timings and home page (all but its photo) to one file, and **Restore a backup** brings them back, on this computer or another.
 
 ### Sleep timer
 
@@ -165,7 +209,7 @@ From the popup, pause the music in 15, 30, 45 or 60 minutes, or when the song pl
 
 ### Settings
 
-Everything is set from the Frost button in Chrome's toolbar, in three tabs: Look, Listening and Shortcuts.
+Everything is set from the Verglas button in Chrome's toolbar, in three tabs: Look, Listening and Shortcuts.
 
 - **Theme and accent:** any of the eight themes, with its own accent or a macOS one.
 - **Appearance:** Dark, Light or Auto.
@@ -178,36 +222,56 @@ Everything is set from the Frost button in Chrome's toolbar, in three tabs: Look
 - **Lyrics:** on or off, and in three sizes. **English letters** is on to begin with; turn it off to see songs in their own script, where LRCLIB has them that way. A translation and the sung line above the dock have switches of their own.
 - **Visualizer:** on or off, a look for the Listening Room and one for behind the app, and how strongly it reacts.
 - **Song notifications, Listening history:** each on or off.
-- **Turn Frost off** at any time without removing it.
+- **New tabs:** the Verglas home page, or the browser's own.
+- **Turn Verglas off** at any time without removing it. That hands new tabs back and stops counting screen time as well.
 
-Frost also follows your system's Reduce motion, Reduce transparency and Increase contrast settings, and everything in it works from the keyboard.
+Verglas also follows your system's Reduce motion, Reduce transparency and Increase contrast settings, and everything in it works from the keyboard.
 
 ## Install
 
-Frost isn't on the Chrome Web Store yet, so you load it yourself. It takes about a minute.
+Verglas isn't on the Chrome Web Store yet, so you load it yourself. It takes about a minute, and it's the same in Chrome and Brave.
 
-1. Download the `frost-*.zip` file from the [latest release](https://github.com/apurvamukherjee/frost-yt-theme-launcher/releases/latest) and unzip it.
-2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+1. Download the zip file from the [latest release](https://github.com/apurvamukherjee/verglas/releases/latest) and unzip it.
+2. Open `chrome://extensions` (`brave://extensions` in Brave) and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the unzipped folder (the one with `manifest.json` in it).
 4. Reload any open YouTube Music tab.
+5. Open a new tab. The first time, the browser may ask whether you want to keep the change. Choose to keep it.
 
-To update, unzip the new version over the old one, in the same folder, then press the reload arrow on Frost's card in `chrome://extensions` and reload YouTube Music. Don't remove Frost first: Chrome deletes an extension's data with it, and that includes your settings and Replay history. If you've moved the folder, use **Back up** on the Replay page before you switch.
+To update, unzip the new version over the old one, in the same folder, then press the reload arrow on Verglas's card in `chrome://extensions` and reload YouTube Music. Don't remove Verglas first: Chrome deletes an extension's data with it, and that includes your settings and Replay history. If you've moved the folder, use **Back up** on the Replay page before you switch.
 
-Frost needs Chrome 116 or later.
+**Coming from Frost?** Unzip Verglas over the old Frost folder and keep the folder's name. Chrome tells unpacked extensions apart by where their folder is, so your settings and Replay history carry over. Old `frost-backup` files still open.
+
+Verglas needs Chrome 116 or later, or a current Brave.
+
+## In Brave
+
+Verglas is tested in Brave as well as Chrome, and it's one download for both. The themes, the dock, lyrics, the visualizer, the mini player, Replay and the home page all work there.
+
+- **Translate isn't there.** Brave removes the translator that Chrome has built in, so Verglas hides the switch rather than showing one that does nothing. English letters are worked out by Verglas itself and work as usual.
+- **The visualizer hears the music properly.** Brave blurs audio readings slightly to stop sites fingerprinting you. The change is about a tenth of a percent, far too small to see.
+- **If songs stop loading,** the usual cause is an out-of-date filter list. Update the lists under Settings → Shields → Content filtering. You don't need to turn Shields off.
+- **If the music stops in the background,** Brave's Memory Saver may have put the tab to sleep. Add `music.youtube.com` to its exceptions under Settings → System.
+- **Turning the home page off** shows Chromium's plain new tab page, not Brave's own with its pictures and stats, because an extension can't open that one. To get Brave's page back, you have to remove Verglas or turn it off in `brave://extensions`.
+- **Private windows** keep Brave's own page. No extension can change those.
 
 ## Privacy
 
-Frost runs only on music.youtube.com and collects nothing about you. What it keeps, like your settings and Replay history, stays in your own Chrome. The one thing it sends anywhere is the title, artists and album of the song playing and the title and artists of the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
+Verglas runs only on music.youtube.com and on its own new tab page, and collects nothing about you. What it keeps, like your settings and Replay history, stays in your own browser. The one thing it sends to anyone is the title, artists and album of the song playing and the title and artists of the one after it, to LRCLIB to find their lyrics, and only while Synced lyrics is on.
 
 - **Settings** are kept in Chrome sync storage, inside your own Chrome profile.
-- **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours and to give the visualizer its picture. That's why Frost asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
+- **Album art** is read by the extension's background worker, without cookies, to pick the Cover theme's colours and to give the visualizer its picture. That's why Verglas asks for access to Google's image servers (`googleusercontent.com`, `ggpht.com`, `ytimg.com`).
 - **Lyrics** are looked up on `lrclib.net` with the song's title, artists and album. No cookies or account go with the request. Turn Synced lyrics off and nothing is sent. The last 200 songs' lyrics are kept on this computer, so a song you play again isn't looked up again.
 - **English letters and translation** are worked out on this computer. No lyrics are sent anywhere for them.
-- **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings. Frost asks for `unlimitedStorage` so a year of history doesn't hit Chrome's 10 MB limit; it shows no extra warning when you install.
+- **Listening history** for Replay (song, artist, cover link, seconds listened, time) is kept in Chrome's local storage on this computer. It isn't synced or sent anywhere. Clear it from the Replay page, or turn it off in the settings. Verglas asks for `unlimitedStorage` so a year of history doesn't hit Chrome's 10 MB limit; it shows no extra warning when you install.
 - **Notifications** permission is for the optional song notifications; they stay off until you turn them on.
 - **The sound** is only measured, as it plays, and only while the visualizer is on. Nothing is recorded or sent.
 - **On the page,** one tiny script runs beside YouTube Music's own code. It reads the cover addresses of the songs in your queue, so covers show before you scroll to them, and asks YouTube's player for the song's time, or to go to another. Nothing else.
-- **No analytics, no tracking, no remote code.** The only other permission is `storage`, for settings and history.
+- **Screen time** is off until you press **Start counting**, which is also when the browser asks to let Verglas see your tabs. Chrome words that as "Read your browsing history". Verglas keeps the site's name and the seconds, never the page, its title or what you searched for. It's kept for 60 days on this computer, isn't synced or sent anywhere, and stops when you leave the keyboard, unless the tab is playing something. Private windows aren't counted.
+- **Open tabs** asks for the same permission, plus tab groups, when you press **Show my tabs**. A set you put away keeps its tabs' addresses and titles on this computer until you open or delete it.
+- **Mail** is off until you press **Show my mail** and allow `mail.google.com`. It reads the list of unread mail from Gmail itself, using the account you're signed in to. Senders and subjects are held in memory until you close the browser, and never written to disk. Chrome words this as "Read and change your data on mail.google.com", but Verglas only reads that one list. It never sends, deletes or changes mail.
+- **To-dos, links and layout** are kept in browser sync storage, like the settings.
+- **Alarms and idle** let the focus timer end on time and screen time stop when you walk away. Neither shows a warning.
+- **No analytics, no tracking, no remote code.** The only other permission is `storage`, for everything above.
 
 ## Build it yourself
 
@@ -218,20 +282,21 @@ npm install
 npm run check   # typecheck, unit tests and build
 ```
 
-The build writes the unpacked extension to `dist/frost` and a zip to `dist/frost-<version>.zip`.
+The build writes the unpacked extension to `dist/frost` and a zip to `dist/verglas-<version>.zip`. The folder keeps its old name because the browser knows an unpacked extension by where it is, and a new one would start with no settings or history.
 
 | Folder | What's in it |
 | --- | --- |
 | `src/content` | The page styling, the Listening Room, the visualizer, synced lyrics, the command bar, the mini player, repeat a section and speed, the sleep timer and the 3D tilt |
+| `src/tab` | The home page: the ice, the clocks, the wallpaper and the widgets |
 | `src/popup` | The settings popup and its player controls |
 | `src/replay` | The Replay page, its charts, backups and share image |
-| `src/background` | Reads album art colours, looks up lyrics and handles keyboard shortcuts |
+| `src/background` | Reads album art colours, looks up lyrics, handles keyboard shortcuts, counts screen time, ends focus timers and reads the mail feed |
 | `src/shared` | Themes, colour maths, settings, choosing, spelling and timing lyrics, springs and the messages between the parts |
 | `public` | The manifest, the icons, the visualizer's small pictures and the Urdu word list |
 | `test` | Unit tests, run with Node's own test runner |
 
 ## Credits
 
-Frost is made by [Apurva Mukherjee](https://github.com/apurvamukherjee).
+Verglas is made by [Apurva Mukherjee](https://github.com/apurvamukherjee).
 
-Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. The Urdu word list in `words/urdu.txt` is made from Google Research's [Dakshina dataset](https://github.com/google-research-datasets/dakshina) and shared under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The small pictures of the visualizer's looks are made from Hokusai's [*Under the Wave off Kanagawa*](https://www.metmuseum.org/art/collection/search/45434), in the public domain, from The Met's Open Access collection. Frost isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners. The lyrics in them are placeholder lines written for the pictures, and the songs and covers in the Listening Room, mini player, popup and Replay pictures are made up.
+Fraunces and Figtree are bundled under the SIL Open Font License, and their licence files ship in `fonts/`. The Urdu word list in `words/urdu.txt` is made from Google Research's [Dakshina dataset](https://github.com/google-research-datasets/dakshina) and shared under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The small pictures of the visualizer's looks are made from Hokusai's [*Under the Wave off Kanagawa*](https://www.metmuseum.org/art/collection/search/45434), in the public domain, from The Met's Open Access collection. Verglas isn't affiliated with or endorsed by YouTube or Google. Album artwork in the screenshots belongs to its owners. The lyrics in them are placeholder lines written for the pictures, and the songs and covers in the Listening Room, mini player, popup, Replay and home page pictures are made up, like the mail and to-dos. Some pictures were taken when Verglas was still called Frost.

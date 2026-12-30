@@ -1,7 +1,9 @@
 import { arrowKeys, cssUrl, h, icon, ICONS } from '../content/dom.ts';
+import { canTranslate } from '../content/translate.ts';
 import { artAtSize, formatTime } from '../shared/art.ts';
 import { COMMANDS, findPlayerTab, MSG, YTM, type Control, type PlayerState } from '../shared/player.ts';
 import { formatSpeed, parseSpeed } from '../shared/practice.ts';
+import { loadHome, saveHome } from '../shared/home.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, saveSettings, type NowPlaying, type Settings } from '../shared/settings.ts';
 import { pageShortcuts } from '../shared/shortcuts.ts';
 import { formatLeft, SLEEP_CHOICES, type SleepChoice, type SleepState } from '../shared/sleep.ts';
@@ -39,7 +41,7 @@ function save(): void {
   window.clearTimeout(saving);
   saving = 0;
   savedAt = performance.now();
-  saveSettings(settings).catch((err: unknown) => console.warn('Frost: could not save the settings', err));
+  saveSettings(settings).catch((err: unknown) => console.warn('Verglas: could not save the settings', err));
 }
 
 function update(patch: Partial<Settings>): void {
@@ -138,6 +140,12 @@ function build(): void {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[data-custom]')) {
     input.addEventListener('input', () => update({ custom: { ...settings.custom, [input.dataset.custom!]: Number(input.value) } }));
   }
+  const homeOn = $<HTMLInputElement>('home-on');
+  const warnHome = (err: unknown) => console.warn('Verglas: could not read or save the new tab switch', err);
+  loadHome().then((home) => (homeOn.checked = home.on), warnHome);
+  homeOn.addEventListener('change', () => void loadHome().then((home) => saveHome({ ...home, on: homeOn.checked })).catch(warnHome));
+  // Brave and older Chromes have no translator, so the switch would do nothing there.
+  $('translate-row').hidden = !canTranslate();
   buildVisualizer();
   buildTabs();
   for (const [id, face] of [
@@ -276,7 +284,7 @@ function renderNow(): void {
   }
 }
 
-/** Bring YouTube Music forward with something of Frost's open in it. */
+/** Bring YouTube Music forward with something of Verglas's open in it. */
 async function openInTab(message: Record<string, unknown>): Promise<void> {
   const note = $('room-note');
   const tab = await findPlayerTab();
@@ -291,8 +299,8 @@ async function openInTab(message: Record<string, unknown>): Promise<void> {
     await chrome.tabs.sendMessage(tab.id, message);
     window.close();
   } catch (err: unknown) {
-    console.warn('Frost: the YouTube Music tab did not answer', err);
-    note.textContent = 'Reload the YouTube Music tab once so Frost can start there.';
+    console.warn('Verglas: the YouTube Music tab did not answer', err);
+    note.textContent = 'Reload the YouTube Music tab once so Verglas can start there.';
   }
 }
 
@@ -348,7 +356,7 @@ async function send(control: Control): Promise<void> {
     const state = res && typeof res === 'object' ? (res as { state?: PlayerState }).state : undefined;
     if (state) renderPlayer(state);
   } catch (err: unknown) {
-    console.warn('Frost: the YouTube Music tab did not answer', err);
+    console.warn('Verglas: the YouTube Music tab did not answer', err);
     noPlayer('reload');
   }
 }
@@ -363,7 +371,7 @@ async function poll(): Promise<void> {
     if (state && typeof state === 'object' && typeof state.title === 'string') renderPlayer(state);
     else noPlayer('reload');
   } catch {
-    // The tab was opened before Frost was installed or updated, so no content script is listening.
+    // The tab was opened before Verglas was installed or updated, so no content script is listening.
     noPlayer('reload');
   }
 }
@@ -372,7 +380,7 @@ function noPlayer(why: 'open' | 'reload'): void {
   $('player').hidden = true;
   $('like').hidden = true;
   $('no-player').hidden = false;
-  $('no-player-text').textContent = why === 'open' ? 'YouTube Music isn’t open.' : 'Reload YouTube Music once so Frost can control it.';
+  $('no-player-text').textContent = why === 'open' ? 'YouTube Music isn’t open.' : 'Reload YouTube Music once so Verglas can control it.';
   const btn = $<HTMLButtonElement>('no-player-btn');
   btn.textContent = why === 'open' ? 'Open YouTube Music' : 'Reload tab';
   btn.onclick = () => {
@@ -478,7 +486,7 @@ async function main(): Promise<void> {
   renderNow();
   render();
   requestAnimationFrame(() => document.body.classList.add('ready'));
-  void renderShortcuts().catch((err: unknown) => console.warn('Frost: could not list shortcuts', err));
+  void renderShortcuts().catch((err: unknown) => console.warn('Verglas: could not list shortcuts', err));
   await poll();
   window.setInterval(() => void poll(), 500);
 }

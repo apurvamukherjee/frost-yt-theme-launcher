@@ -34,7 +34,7 @@ class El {
     add: (c: string) => void this.names.add(c),
     remove: (c: string) => void this.names.delete(c),
     toggle: (c: string, on: boolean) => void (on ? this.names.add(c) : this.names.delete(c)),
-    contains: (c: string) => (c === 'frost-motion' ? motion : this.names.has(c)),
+    contains: (c: string) => (c === 'verglas-motion' ? motion : this.names.has(c)),
   };
   setAttribute(k: string, v: string): void {
     if (k === 'class') this.names = new Set(v.split(' '));
@@ -88,7 +88,7 @@ const glow = (el: El, t: number) => read(el, 'opacity', t, '0', '::after')[0];
 const css = readFileSync(new URL('../src/content/motion.css', import.meta.url), 'utf8');
 const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0];
 const em = (selector: string, prop: string) => Number(new RegExp(`${prop}: ([\\d.]+)em`).exec(rule(selector))![1]);
-const WORD = '.frost-sung.is-singing .frost-w';
+const WORD = '.verglas-sung.is-singing .verglas-w';
 const ROOM = em(WORD, 'padding');
 
 /**

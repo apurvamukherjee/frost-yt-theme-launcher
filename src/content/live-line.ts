@@ -12,7 +12,7 @@ const OVER = 1.2;
 
 /** One sung line at a time, for small places: above the dock, under the covers, in the mini player. */
 export class LiveLine {
-  readonly el = h('div', { class: 'frost-live' });
+  readonly el = h('div', { class: 'verglas-live' });
   private on = true;
   private line: SungLine | null = null;
   private source: Phrase | null = null;

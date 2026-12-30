@@ -34,7 +34,7 @@ Object.assign(globalThis, { document: new Page(), window: globalThis });
 
 const src = (file: string) => JSON.stringify(fileURLToPath(new URL(`../src/content/${file}`, import.meta.url)));
 const { outputFiles } = await build({
-  // page.ts runs in the page's own world, and answers what the rest of Frost asks.
+  // page.ts runs in the page's own world, and answers what the rest of Verglas asks.
   stdin: { contents: `import ${src('page.ts')}; export { seek, songTime } from ${src('track.ts')}; export { readSong } from ${src('clock.ts')}; export { SleepTimer } from ${src('sleep.ts')};`, resolveDir: '.' },
   bundle: true,
   format: 'esm',
@@ -112,7 +112,7 @@ test('stopping at the end of a song waits for the end of that song', (t) => {
   assert.equal(timer.left(), null);
 });
 
-test('nothing else in Frost reads the video element’s clock', () => {
+test('nothing else in Verglas reads the video element’s clock', () => {
   const dir = new URL('../src/content/', import.meta.url);
   const strays = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.ts') && f !== 'track.ts')

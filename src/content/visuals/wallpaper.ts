@@ -17,7 +17,7 @@ export interface VisualSettings {
 
 type Place = 'room' | 'app';
 
-/** Behind the app every frame also makes Frost's glass blur again, so it draws half as often and smaller. */
+/** Behind the app every frame also makes Verglas's glass blur again, so it draws half as often and smaller. */
 const COST: Readonly<Record<Place, { fps: number; density: number; pixels: number; reaction: number }>> = {
   room: { fps: 60, density: 1.5, pixels: 2.4e6, reaction: 1 },
   app: { fps: 30, density: 1, pixels: 1.2e6, reaction: 0.6 },
@@ -31,13 +31,13 @@ const ART_TRIES = 3;
 /**
  * The visualizer: one canvas that fills the Listening Room while it's open and
  * sits behind YouTube Music otherwise. Until it has a picture to show, or if this
- * browser can't draw it, its place stays empty and Frost's still backdrop shows.
+ * browser can't draw it, its place stays empty and Verglas's still backdrop shows.
  */
 export class Wallpaper {
   /** Goes behind the app. */
-  readonly appHost = h('div', { class: 'frost-viz' });
+  readonly appHost = h('div', { class: 'verglas-viz' });
   /** Goes behind the Listening Room. */
-  readonly roomHost = h('div', { class: 'frost-viz' });
+  readonly roomHost = h('div', { class: 'verglas-viz' });
 
   private want: VisualSettings = { on: false, room: 'off', app: 'off', reaction: 60 };
   private roomOpen = false;
@@ -192,7 +192,7 @@ export class Wallpaper {
       this.sinceTap = 0;
       openTap()
         .then((t) => (this.tap = t))
-        .catch((err: unknown) => console.warn('Frost: the visualizer cannot hear the music, so it will only drift', err));
+        .catch((err: unknown) => console.warn('Verglas: the visualizer cannot hear the music, so it will only drift', err));
     }
     if (this.tap?.el !== el || el.muted || el.volume === 0) return this.ear.rest(dt);
     this.tap.analyser.getFloatFrequencyData(this.spectrum);
@@ -221,7 +221,7 @@ export class Wallpaper {
         this.wake();
       })
       .catch((err: unknown) => {
-        console.warn('Frost: the visualizer could not load the cover', err);
+        console.warn('Verglas: the visualizer could not load the cover', err);
         if (this.shownArt !== art) return;
         // Left as shown after the last try, so a cover that never loads isn't asked for on every wake.
         if (++this.artTries >= ART_TRIES) return;
@@ -261,7 +261,7 @@ export class Wallpaper {
     this.broken = true;
     this.canvas?.remove();
     this.wake();
-    console.warn('Frost: the visualizer cannot run here, so the still backdrop stays', err);
+    console.warn('Verglas: the visualizer cannot run here, so the still backdrop stays', err);
   }
 }
 

@@ -29,7 +29,16 @@ test('the Listening Room has a key of its own, the same one the page answers to'
 test('the build makes every script the extension loads', () => {
   const build = read('scripts/build.mjs');
   const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap((c: { js: string[] }) => c.js)];
+  const pages = [manifest.action.default_popup, manifest.chrome_url_overrides.newtab];
+  for (const page of pages) assert.match(build, new RegExp(page.replace('.', '\\.')), `${page} isn’t copied`);
+  scripts.push(...pages.map((p: string) => p.replace('.html', '.js')));
   for (const file of scripts) assert.match(build, new RegExp(`\\b${file.replace('.js', '')}: join\\(`), `${file} isn’t built`);
+});
+
+test('what the home page needs is asked for when it’s turned on, not when Verglas is installed', () => {
+  assert.deepEqual(manifest.optional_permissions, ['tabs', 'tabGroups']);
+  assert.deepEqual(manifest.optional_host_permissions, ['https://mail.google.com/*']);
+  for (const p of [...manifest.permissions, ...manifest.host_permissions]) assert.ok(!/^tabs$|^tabGroups$|mail\.google|<all_urls>/.test(p), `${p} is asked for up front`);
 });
 
 test('the version is the same everywhere', () => {

@@ -239,7 +239,7 @@ function openRoom(covers: Covers = 'tilt'): Tag {
   room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, wallpaper(), () => {});
   room.setCovers(covers);
   room.open();
-  return doc.querySelector('#frost-room')!;
+  return doc.querySelector('#verglas-room')!;
 }
 
 test('in the Listening Room, one press of Space plays or pauses once', () => {
@@ -253,7 +253,7 @@ test('in the Listening Room, one press of Space plays or pauses once', () => {
 
 test('Space plays and pauses from anywhere in the Room, a focused button included', () => {
   const room = openRoom();
-  for (const at of [doc.body, ...room.querySelectorAll('.is-tool'), room.querySelector('.is-play')!, room.querySelector('.frost-seek-input')!]) {
+  for (const at of [doc.body, ...room.querySelectorAll('.is-tool'), room.querySelector('.is-play')!, room.querySelector('.verglas-seek-input')!]) {
     player.pressed = 0;
     at.focus();
     press('Space');
@@ -277,11 +277,11 @@ test('with the Room closed, Space is left to YouTube Music', () => {
   assert.deepEqual(player, { paused: true, pressed: 1 });
 });
 
-test('the Room’s key opens and closes it while Frost is on, and does nothing while it’s off', () => {
+test('the Room’s key opens and closes it while Verglas is on, and does nothing while it’s off', () => {
   const room = new Room(noLyrics, () => {}, { loop: { a: null, b: null }, speed: 1 } as never, wallpaper(), () => {});
   const key = () => doc.activeElement.send('keydown', { code: 'KeyL', altKey: true, shiftKey: true }).defaultPrevented;
   assert.deepEqual([key(), room.isOpen], [false, false]);
-  doc.documentElement.classList.add('frost-on');
+  doc.documentElement.classList.add('verglas-on');
   assert.deepEqual([key(), room.isOpen], [true, true]);
   assert.deepEqual([key(), room.isOpen], [true, false]);
 });
@@ -362,7 +362,7 @@ function songs() {
 
 /** The songs on the covers by their first letters, from left to right, with the current one in brackets. */
 function row(): string {
-  const covers = doc.querySelectorAll('.frost-cover').filter((c) => !c.classList.contains('is-away'));
+  const covers = doc.querySelectorAll('.verglas-cover').filter((c) => !c.classList.contains('is-away'));
   const x = (c: Tag) => Number(/translateX\((-?[\d.]+)%/.exec((c.style as unknown as { transform: string }).transform)?.[1] ?? 0);
   return covers
     .sort((a, b) => x(a) - x(b))

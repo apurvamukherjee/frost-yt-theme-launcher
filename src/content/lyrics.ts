@@ -62,7 +62,7 @@ export class LyricsStore {
         this.nudge = this.nudgeFor(this.track);
         this.tell();
       })
-      .catch((err: unknown) => console.warn('Frost: could not read lyric timings', err));
+      .catch((err: unknown) => console.warn('Verglas: could not read lyric timings', err));
   }
 
   /** Where the song is, on the lyrics' own clock. */
@@ -126,7 +126,7 @@ export class LyricsStore {
     if (!this.track) return;
     this.nudge = dir === 'reset' ? 0 : nudged(this.nudge, dir);
     this.nudges = withNudge(this.nudges, songKey(this.track.title, this.track.artist), this.nudge);
-    chrome.storage.local.set({ [NUDGES_KEY]: this.nudges }).catch((err: unknown) => console.warn('Frost: could not save the lyric timing', err));
+    chrome.storage.local.set({ [NUDGES_KEY]: this.nudges }).catch((err: unknown) => console.warn('Verglas: could not save the lyric timing', err));
     this.tell();
   }
 
@@ -164,7 +164,7 @@ export class LyricsStore {
       const res: unknown = await chrome.runtime.sendMessage({ type: MSG.lyrics, query });
       return parseLyrics(res && typeof res === 'object' ? (res as { lyrics?: unknown }).lyrics : undefined);
     } catch (err: unknown) {
-      console.warn('Frost: lyrics request failed', err);
+      console.warn('Verglas: lyrics request failed', err);
       return { kind: 'error' };
     }
   }
@@ -225,7 +225,7 @@ export class LyricsStore {
         },
       )
       .catch((err: unknown) => {
-        console.warn('Frost: could not translate the lyrics', err);
+        console.warn('Verglas: could not translate the lyrics', err);
         this.translation = { is: 'unavailable' };
         this.tell();
       });
@@ -284,9 +284,9 @@ const FAR = 4;
  */
 export class LyricsView {
   readonly el: HTMLElement;
-  private readonly scroller = h('div', { class: 'frost-ly-scroll' });
-  private readonly tools = h('div', { class: 'frost-ly-tools', role: 'toolbar', 'aria-label': 'Lyrics options' });
-  private readonly credit = h('p', { class: 'frost-ly-credit' }, 'Lyrics from LRCLIB');
+  private readonly scroller = h('div', { class: 'verglas-ly-scroll' });
+  private readonly tools = h('div', { class: 'verglas-ly-tools', role: 'toolbar', 'aria-label': 'Lyrics options' });
+  private readonly credit = h('p', { class: 'verglas-ly-credit' }, 'Lyrics from LRCLIB');
   private phrases: Phrase[] = [];
   private rows: Row[] = [];
   private shown: LyricsState | null = null;
@@ -301,7 +301,7 @@ export class LyricsView {
     private readonly store: LyricsStore,
     private readonly save: SaveReadings,
   ) {
-    this.el = h('div', { class: 'frost-lyrics', role: 'region', 'aria-label': 'Lyrics' }, this.scroller, this.tools);
+    this.el = h('div', { class: 'verglas-lyrics', role: 'region', 'aria-label': 'Lyrics' }, this.scroller, this.tools);
     const browse = () => {
       this.browsingUntil = performance.now() + 3500;
       this.el.classList.add('is-browsing');
@@ -347,38 +347,38 @@ export class LyricsView {
     this.current = -2;
     this.el.dataset.kind = s.kind;
     this.scroller.scrollTop = 0;
-    const note = (text: string, ...extra: Node[]) => this.scroller.replaceChildren(h('div', { class: 'frost-ly-note' }, h('p', {}, text), ...extra));
+    const note = (text: string, ...extra: Node[]) => this.scroller.replaceChildren(h('div', { class: 'verglas-ly-note' }, h('p', {}, text), ...extra));
     switch (s.kind) {
       case 'off':
         return note('No lyrics to show right now.');
       case 'loading':
-        return this.scroller.replaceChildren(...[64, 82, 48, 74].map((w) => h('div', { class: 'frost-ly-skeleton', style: `width:${w}%` })));
+        return this.scroller.replaceChildren(...[64, 82, 48, 74].map((w) => h('div', { class: 'verglas-ly-skeleton', style: `width:${w}%` })));
       case 'none':
         return note('No lyrics found for this song.');
       case 'instrumental':
         return note('Instrumental. Enjoy the music.');
       case 'error': {
-        const retry = h('button', { type: 'button', class: 'frost-ly-retry' }, 'Try again');
+        const retry = h('button', { type: 'button', class: 'verglas-ly-retry' }, 'Try again');
         retry.addEventListener('click', () => this.store.retry());
         return note('Couldn’t reach LRCLIB for lyrics.', retry);
       }
       case 'plain':
-        this.rows = this.store.lines().map((ln) => ({ el: h('p', { class: `frost-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, h('span', {}, ln)), sung: null, d: null }));
+        this.rows = this.store.lines().map((ln) => ({ el: h('p', { class: `verglas-ly-line is-plain${ln.trim() ? '' : ' is-gap'}` }, h('span', {}, ln)), sung: null, d: null }));
         return this.scroller.replaceChildren(...this.rows.map((r) => r.el), this.credit);
       case 'synced':
         this.phrases = s.phrases;
         this.rows = s.phrases.map((p) => {
           const sung = new SungLine(p);
-          const el = h('button', { type: 'button', class: `frost-ly-line${p.text ? '' : ' is-gap'}`, 'aria-label': p.text || 'Instrumental break' }, sung.el);
+          const el = h('button', { type: 'button', class: `verglas-ly-line${p.text ? '' : ' is-gap'}`, 'aria-label': p.text || 'Instrumental break' }, sung.el);
           el.addEventListener('click', () => {
             this.store.jump(p);
             this.browsingUntil = 0;
             this.el.classList.remove('is-browsing');
-            if (!isPlaying()) media()?.play().catch((err: unknown) => console.warn('Frost: could not resume playback', err));
+            if (!isPlaying()) media()?.play().catch((err: unknown) => console.warn('Verglas: could not resume playback', err));
           });
           return { el, sung, d: null };
         });
-        this.scroller.replaceChildren(h('div', { class: 'frost-ly-pad' }), ...this.rows.map((r) => r.el), this.credit, h('div', { class: 'frost-ly-pad' }));
+        this.scroller.replaceChildren(h('div', { class: 'verglas-ly-pad' }), ...this.rows.map((r) => r.el), this.credit, h('div', { class: 'verglas-ly-pad' }));
     }
   }
 
@@ -388,13 +388,13 @@ export class LyricsView {
     let moved = false;
     this.rows.forEach(({ el }, i) => {
       const text = (readings.translate && translated[i]) || '';
-      const had = el.querySelector<HTMLElement>('.frost-ly-sub');
+      const had = el.querySelector<HTMLElement>('.verglas-ly-sub');
       if ((had?.textContent ?? '') === text) return;
       moved = true;
       if (!text) had?.remove();
       else if (had) had.textContent = text;
       else {
-        const sub = h('span', { class: 'frost-ly-sub' }, text);
+        const sub = h('span', { class: 'verglas-ly-sub' }, text);
         sub.lang = navigator.language;
         el.append(sub);
       }
@@ -411,7 +411,7 @@ export class LyricsView {
     this.toolsShown = now;
     const words = state.kind === 'synced' || state.kind === 'plain';
     const toggle = (label: string, title: string, on: boolean, face: Node | string, change: Partial<Readings>) => {
-      const b = h('button', { type: 'button', class: 'frost-ly-tool', 'aria-pressed': String(on), 'aria-label': label, title }, face);
+      const b = h('button', { type: 'button', class: 'verglas-ly-tool', 'aria-pressed': String(on), 'aria-label': label, title }, face);
       b.addEventListener('click', () => {
         const next = { ...readings, ...change };
         this.store.setReadings(next, true);
@@ -436,13 +436,13 @@ export class LyricsView {
     }
     if (state.kind === 'synced') {
       const move = (dir: -1 | 1, sign: string, label: string) => {
-        const b = h('button', { type: 'button', class: 'frost-ly-tool', 'aria-label': label, title: label }, sign);
+        const b = h('button', { type: 'button', class: 'verglas-ly-tool', 'aria-label': label, title: label }, sign);
         b.addEventListener('click', () => this.store.setNudge(dir));
         return b;
       };
-      const reset = h('button', { type: 'button', class: 'frost-ly-tool is-value', title: 'Lyric timing. Click to reset', disabled: !nudge }, nudge ? `${nudge > 0 ? '+' : '−'}${Math.abs(nudge)} s` : 'In time');
+      const reset = h('button', { type: 'button', class: 'verglas-ly-tool is-value', title: 'Lyric timing. Click to reset', disabled: !nudge }, nudge ? `${nudge > 0 ? '+' : '−'}${Math.abs(nudge)} s` : 'In time');
       reset.addEventListener('click', () => this.store.setNudge('reset'));
-      tools.push(h('span', { class: 'frost-ly-nudge', role: 'group', 'aria-label': 'Lyric timing' }, move(-1, '−', 'Show the lyrics earlier'), reset, move(1, '+', 'Show the lyrics later')));
+      tools.push(h('span', { class: 'verglas-ly-nudge', role: 'group', 'aria-label': 'Lyric timing' }, move(-1, '−', 'Show the lyrics earlier'), reset, move(1, '+', 'Show the lyrics later')));
     }
     // Rebuilding the buttons would drop the keyboard's place among them.
     const focused = [...this.tools.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
@@ -484,7 +484,7 @@ export class LyricsView {
       if (d === 0) row.el.setAttribute('aria-current', 'true');
       else row.el.removeAttribute('aria-current');
       // Lines further from the sung one blur more, like a shallow depth of field.
-      row.el.style.setProperty('--frost-ly-d', String(Math.abs(d)));
+      row.el.style.setProperty('--verglas-ly-d', String(Math.abs(d)));
     });
     this.rows[i]?.sung?.perform();
   }

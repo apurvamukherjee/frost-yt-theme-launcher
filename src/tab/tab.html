@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>New tab</title>
+    <link rel="stylesheet" href="tab.css" />
+  </head>
+  <body>
+    <div id="still" aria-hidden="true"></div>
+    <canvas id="pane" aria-hidden="true"></canvas>
+    <main>
+      <section id="clock" class="clock" aria-label="Clock"></section>
+      <div id="grid" class="grid"></div>
+    </main>
+    <button id="customise" class="customise" type="button" aria-expanded="false" aria-controls="panel">Customise</button>
+    <aside id="panel" class="panel" aria-label="Customise" hidden></aside>
+    <script src="tab.js"></script>
+  </body>
+</html>

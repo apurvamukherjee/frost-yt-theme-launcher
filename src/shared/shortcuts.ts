@@ -1,4 +1,4 @@
-/** Every key Frost answers to, for the places that list them. */
+/** Every key Verglas answers to, for the places that list them. */
 export interface Shortcut {
   does: string;
   /** The keys to press together, one cap each. Several choices are several lists. */

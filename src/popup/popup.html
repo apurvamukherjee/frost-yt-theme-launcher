@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Frost by Apurva</title>
+    <title>Verglas by Apurva</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header class="hero">
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="hero-top">
-        <span class="brand"><span class="wordmark">Frost</span> by Apurva</span>
-        <label class="switch" title="Turn Frost on or off">
-          <span class="sr">Frost on</span>
+        <span class="brand"><span class="wordmark">Verglas</span> by Apurva</span>
+        <label class="switch" title="Turn Verglas on or off">
+          <span class="sr">Verglas on</span>
           <input id="enabled" type="checkbox" role="switch" />
           <span class="knob" aria-hidden="true"></span>
         </label>
@@ -21,7 +21,7 @@
         <div class="np-art" aria-hidden="true"><img id="np-img" alt="" /></div>
         <div class="np-text">
           <p id="np-title" class="np-title">Nothing playing</p>
-          <p id="np-artist" class="np-artist">Play a song on YouTube Music and Frost picks up its colours.</p>
+          <p id="np-artist" class="np-artist">Play a song on YouTube Music and Verglas picks up its colours.</p>
         </div>
         <button id="like" class="icon-btn like" type="button" aria-pressed="false" aria-label="Like" title="Like" hidden></button>
       </div>
@@ -105,6 +105,16 @@
             </label>
           </div>
         </section>
+
+        <section aria-labelledby="h-home">
+          <h2 id="h-home">New tabs</h2>
+          <div class="group">
+            <label class="row">
+              <span class="row-label">Verglas home page<small>A clock, your music and your day on every new tab</small></span>
+              <span class="switch"><input id="home-on" type="checkbox" role="switch" /><span class="knob" aria-hidden="true"></span></span>
+            </label>
+          </div>
+        </section>
       </div>
 
       <div id="panel-listen" class="panel" role="tabpanel" aria-labelledby="tab-listen" hidden>
@@ -131,7 +141,7 @@
               <span class="row-label">English letters<small>So Hindi songs show in Hinglish</small></span>
               <span class="switch"><input type="checkbox" role="switch" data-key="englishLetters" /><span class="knob" aria-hidden="true"></span></span>
             </label>
-            <label class="row">
+            <label class="row" id="translate-row">
               <span class="row-label">Translation<small>By Chrome, on this computer</small></span>
               <span class="switch"><input type="checkbox" role="switch" data-key="translate" /><span class="knob" aria-hidden="true"></span></span>
             </label>
@@ -142,7 +152,7 @@
           <h2 id="h-visual">Visualizer</h2>
           <div class="group">
             <label class="row">
-              <span class="row-label">Move with the music<small>Routes the audio through Frost to hear the beat</small></span>
+              <span class="row-label">Move with the music<small>Routes the audio through Verglas to hear the beat</small></span>
               <span class="switch"><input type="checkbox" role="switch" data-key="visualizer" /><span class="knob" aria-hidden="true"></span></span>
             </label>
             <div id="visual-options" hidden>

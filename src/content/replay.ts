@@ -1,7 +1,7 @@
 import { countsAsPlay, listenStep, parsePlays, PLAYS_KEY, prune, type Play } from '../shared/replay.ts';
-import { isPlaying, songLength, songTime, type Track } from './track.ts';
+import { isPlaying, readLibrary, songLength, songTime, type Track } from './track.ts';
 
-/** Records what you listen to, for Frost Replay. Everything stays in chrome.storage.local. */
+/** Records what you listen to, for Verglas Replay. Everything stays in chrome.storage.local. */
 export class Recorder {
   private enabled = false;
   private track: Track | null = null;
@@ -42,6 +42,8 @@ export class Recorder {
     this.lastT = now;
     if (!this.play && countsAsPlay(this.listened, songLength())) {
       this.play = { t: Date.now(), title: this.track.title, artist: this.track.artist, art: this.track.art, s: Math.round(this.listened) };
+      const { song } = readLibrary();
+      if (song) this.play.v = song;
       const p = this.play;
       this.write((plays) => [...plays, p]);
     }
@@ -66,6 +68,6 @@ export class Recorder {
         const got = await chrome.storage.local.get(PLAYS_KEY);
         await chrome.storage.local.set({ [PLAYS_KEY]: prune(change(parsePlays(got[PLAYS_KEY])), Date.now()) });
       })
-      .catch((err: unknown) => console.warn('Frost: could not save to your Replay history', err));
+      .catch((err: unknown) => console.warn('Verglas: could not save to your Replay history', err));
   }
 }

@@ -12,7 +12,7 @@ export function resolveMode(appearance: Appearance, systemDark: boolean): Mode {
 
 export type AccentId = 'theme' | 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'graphite';
 
-/** The CSS custom properties every theme resolves to. Written to <html> as --frost-*. */
+/** The CSS custom properties every theme resolves to. Written to <html> as --verglas-*. */
 export interface Palette {
   bg: string;
   surface: string;
@@ -107,7 +107,7 @@ export const THEMES: readonly ThemeDef[] = [
   },
 ];
 
-/** The colours behind the "Yours" theme. Hues and strength only: lightness is Frost's, so text always reads. */
+/** The colours behind the "Yours" theme. Hues and strength only: lightness is Verglas's, so text always reads. */
 export interface CustomColors {
   /** Background hue, 0-359. */
   hue: number;
@@ -212,6 +212,6 @@ export const isLightPalette = (p: Palette): boolean => parseInt(p.bg.slice(1, 3)
 
 export function paletteToCss(p: Palette): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of PALETTE_KEYS) out[`--frost-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}`] = p[k];
+  for (const k of PALETTE_KEYS) out[`--verglas-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}`] = p[k];
   return out;
 }

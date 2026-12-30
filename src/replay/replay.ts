@@ -2,8 +2,8 @@ import { arrowKeys, h } from '../content/dom.ts';
 import { ART_HOSTS, artAtSize } from '../shared/art.ts';
 import { collectBackup, readBackup, restoreBackup, writeBackup } from '../shared/backup.ts';
 import { byHour, change, KEEP_DAYS, overTime, parsePlays, PLAYS_KEY, summarize, type Play, type Summary } from '../shared/replay.ts';
-import { loadSettings, NOW_KEY, SETTINGS_KEY, type NowPlaying } from '../shared/settings.ts';
-import { chosenTheme, isLightPalette, paletteToCss, resolveMode, staticPalette, type Palette } from '../shared/themes.ts';
+import { loadSettings, NOW_KEY, SETTINGS_KEY, wornPalette, type NowPlaying } from '../shared/settings.ts';
+import { paletteToCss, type Palette } from '../shared/themes.ts';
 import { columns } from './chart.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -115,7 +115,7 @@ async function shareImage(s: Summary): Promise<Blob> {
   g.fillStyle = palette.bg;
   g.fillRect(0, 0, W, H);
   const art = await cover(s.topSongs[0]?.art ?? null).catch((err: unknown) => {
-    console.warn('Frost: share image without a cover', err);
+    console.warn('Verglas: share image without a cover', err);
     return null;
   });
   if (art) {
@@ -192,7 +192,7 @@ async function shareImage(s: Summary): Promise<Blob> {
   g.fillText(`${fmt(s.minutes)} min · ${fmt(s.plays)} plays`, pad, H - 120);
   g.fillStyle = palette.text2;
   g.font = font(600, 26);
-  g.fillText('Frost Replay by Apurva', pad, H - 72);
+  g.fillText('Verglas Replay by Apurva', pad, H - 72);
 
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the image'))), 'image/png'));
 }
@@ -201,7 +201,7 @@ async function download(): Promise<void> {
   if (!summary) return;
   const note = $('note');
   note.textContent = 'Making your image…';
-  saveFile(await shareImage(summary), `frost-replay-${days >= KEEP_DAYS ? 'all' : periodName()}.png`);
+  saveFile(await shareImage(summary), `verglas-replay-${days >= KEEP_DAYS ? 'all' : periodName()}.png`);
   note.textContent = 'Saved to your downloads.';
 }
 
@@ -216,16 +216,16 @@ function saveFile(blob: Blob, name: string): void {
 /* ---- Backup ---- */
 
 async function backUp(): Promise<void> {
-  const b = await collectBackup();
-  saveFile(new Blob([writeBackup(b)], { type: 'application/json' }), `frost-backup-${new Date().toISOString().slice(0, 10)}.json`);
-  $('note').textContent = `Saved ${fmt(b.plays.length)} plays, your settings and lyric timings to your downloads.`;
+  const b = await collectBackup(Date.now());
+  saveFile(new Blob([writeBackup(b)], { type: 'application/json' }), `verglas-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  $('note').textContent = `Saved ${fmt(b.plays.length)} plays, your settings, lyric timings and home page to your downloads.`;
 }
 
 async function restore(file: File): Promise<void> {
   const note = $('note');
-  const b = readBackup(await file.text());
+  const b = readBackup(await file.text(), Date.now());
   if (!b) {
-    note.textContent = 'That file isn’t a Frost backup. Choose the frost-backup file you saved.';
+    note.textContent = 'That file isn’t a Verglas backup. Choose the verglas-backup file you saved.';
     return;
   }
   const added = await restoreBackup(b, Date.now());
@@ -240,13 +240,10 @@ async function restore(file: File): Promise<void> {
 async function dress(): Promise<void> {
   const [settings, got] = await Promise.all([loadSettings(), chrome.storage.local.get(NOW_KEY)]);
   const now = got[NOW_KEY] as NowPlaying | undefined;
-  const mode = resolveMode(settings.appearance, window.matchMedia('(prefers-color-scheme: dark)').matches);
-  palette =
-    settings.theme === 'cover' && now?.palette && isLightPalette(now.palette) === (mode === 'light')
-      ? now.palette
-      : staticPalette(chosenTheme(settings.theme, settings.custom), settings.accent, mode);
+  const worn = wornPalette(settings, now, window.matchMedia('(prefers-color-scheme: dark)').matches);
+  palette = worn.palette;
   for (const [k, v] of Object.entries(paletteToCss(palette))) document.documentElement.style.setProperty(k, v);
-  document.documentElement.style.colorScheme = mode;
+  document.documentElement.style.colorScheme = worn.mode;
 }
 
 async function main(): Promise<void> {
@@ -267,13 +264,13 @@ async function main(): Promise<void> {
 
   $('share').addEventListener('click', () =>
     download().catch((err: unknown) => {
-      console.warn('Frost: share image failed', err);
+      console.warn('Verglas: share image failed', err);
       $('note').textContent = 'Couldn’t make the image. Try again.';
     }),
   );
   const say = (doing: Promise<void>, sorry: string) =>
     void doing.catch((err: unknown) => {
-      console.warn(`Frost: ${sorry}`, err);
+      console.warn(`Verglas: ${sorry}`, err);
       $('note').textContent = sorry;
     });
   $('backup').addEventListener('click', () => say(backUp(), 'Couldn’t save the backup. Try again.'));
@@ -291,7 +288,7 @@ async function main(): Promise<void> {
       .remove(PLAYS_KEY)
       .then(load)
       .then(() => ($('note').textContent = 'History cleared.'))
-      .catch((err: unknown) => console.warn('Frost: could not clear history', err));
+      .catch((err: unknown) => console.warn('Verglas: could not clear history', err));
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[PLAYS_KEY]) void load();

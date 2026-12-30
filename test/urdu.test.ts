@@ -11,7 +11,7 @@ test('the word list loads, without its heading', () => {
   assert.equal([...words.keys()].some((w) => /[#a-z]/.test(w)), false);
 });
 
-test('Urdu reads the way Frost spells Hindi', () => {
+test('Urdu reads the way Verglas spells Hindi', () => {
   assert.equal(readUrdu('یہ کتاب اچھی نہیں تھی', words), 'yeh kitaab achhi nahi thi');
   assert.equal(readUrdu('گلیوں میں بارش', words), 'galiyon mein baarish');
 });

@@ -1,4 +1,4 @@
-// YouTube Music enforces Trusted Types, so Frost never assigns innerHTML.
+// YouTube Music enforces Trusted Types, so Verglas never assigns innerHTML.
 // Every node is built with these helpers instead.
 
 type Attrs = Record<string, string | number | boolean | undefined>;
@@ -71,7 +71,7 @@ export const ICONS = {
  */
 export function holdFocus(root: HTMLElement): () => void {
   const held = [...document.body.children].filter(
-    (el): el is HTMLElement => el instanceof HTMLElement && el !== root && !el.inert && !el.hasAttribute('data-frost-over') && !/^(SCRIPT|STYLE)$/.test(el.tagName),
+    (el): el is HTMLElement => el instanceof HTMLElement && el !== root && !el.inert && !el.hasAttribute('data-verglas-over') && !/^(SCRIPT|STYLE)$/.test(el.tagName),
   );
   for (const el of held) el.inert = true;
   return () => {

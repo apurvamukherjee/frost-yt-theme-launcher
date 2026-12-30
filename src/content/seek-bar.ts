@@ -17,13 +17,13 @@ const JUMP = 1.5;
  */
 export class SeekBar {
   readonly el: HTMLElement;
-  private readonly now = h('span', { class: 'frost-time' }, '0:00');
-  private readonly total = h('span', { class: 'frost-time' }, '0:00');
-  private readonly input = h('input', { class: 'frost-seek-input', type: 'range', min: 0, max: 1, step: 'any', value: 0, 'aria-label': 'Seek' });
-  private readonly fill = h('i', { class: 'frost-seek-fill' });
-  private readonly run = h('span', { class: 'frost-seek-run' }, this.fill);
-  private readonly section = h('span', { class: 'frost-seek-section', 'aria-hidden': 'true', hidden: true }, h('b', {}, 'A'), h('b', {}, 'B'));
-  private readonly tip = h('span', { class: 'frost-seek-tip', 'aria-hidden': 'true', hidden: true }, h('b'), h('span'));
+  private readonly now = h('span', { class: 'verglas-time' }, '0:00');
+  private readonly total = h('span', { class: 'verglas-time' }, '0:00');
+  private readonly input = h('input', { class: 'verglas-seek-input', type: 'range', min: 0, max: 1, step: 'any', value: 0, 'aria-label': 'Seek' });
+  private readonly fill = h('i', { class: 'verglas-seek-fill' });
+  private readonly run = h('span', { class: 'verglas-seek-run' }, this.fill);
+  private readonly section = h('span', { class: 'verglas-seek-section', 'aria-hidden': 'true', hidden: true }, h('b', {}, 'A'), h('b', {}, 'B'));
+  private readonly tip = h('span', { class: 'verglas-seek-tip', 'aria-hidden': 'true', hidden: true }, h('b'), h('span'));
   private readonly time = new Timeline();
   private length = 0;
   private at = 0;
@@ -32,8 +32,8 @@ export class SeekBar {
 
   /** `wordsAt` gives the lyric at a number of seconds, or ''. */
   constructor(private readonly wordsAt: (seconds: number) => string) {
-    const bar = h('span', { class: 'frost-seek-bar' }, h('span', { class: 'frost-seek-rail' }, this.run), this.section, this.input, this.tip);
-    this.el = h('div', { class: 'frost-seek' }, this.now, bar, this.total);
+    const bar = h('span', { class: 'verglas-seek-bar' }, h('span', { class: 'verglas-seek-rail' }, this.run), this.section, this.input, this.tip);
+    this.el = h('div', { class: 'verglas-seek' }, this.now, bar, this.total);
     this.input.addEventListener('input', () => {
       const from = this.at;
       const first = !this.holding;

@@ -30,7 +30,7 @@ test('English letters win over the same words in Hindi script', () => {
   assert.deepEqual(got.lyrics.native?.map((l) => l.time), got.lyrics.lines.map((l) => l.time));
 });
 
-test('with only Hindi script, Frost spells it itself and keeps looking', () => {
+test('with only Hindi script, Verglas spells it itself and keeps looking', () => {
   const got = choose([rec({ syncedLyrics: lrc(HINDI) })]);
   assert.deepEqual(texts(got.lyrics), ['Meri chai thandi hai', 'Khidki par billi soti hai', 'Aaj bazaar band rahega', 'Kal hum pahaad dekhenge', 'Joote ghar par bhool gaye']);
   assert.equal(got.settled, false);
@@ -132,7 +132,7 @@ test('lines that differ keep their own words', () => {
   assert.deepEqual(texts(got.lyrics), HINGLISH.map((l, i) => (i === 2 ? 'Aaj bazaar band rahega' : l)));
 });
 
-test('lines already in English stay as they are, and so do scripts Frost cannot read', () => {
+test('lines already in English stay as they are, and so do scripts Verglas cannot read', () => {
   assert.deepEqual(texts(choose([rec({ syncedLyrics: lrc(['तुम ही हो', 'Dance all night', 'मेरे दिल में']) })]).lyrics), ['Tum hi ho', 'Dance all night', 'Mere dil mein']);
   const kanji = ['朝の電車', '夜の公園', '白い猫'];
   assert.deepEqual(texts(choose([rec({ syncedLyrics: lrc(kanji) })]).lyrics), kanji);

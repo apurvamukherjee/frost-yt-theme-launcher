@@ -105,7 +105,7 @@ export function buildCommands(r: Reach): Command[] {
   out.push({ title: 'Listening Room', also: 'full screen cover flow', section: 'Open', icon: ICONS.room, keys: altShift('L'), upfront: true, run: () => r.openRoom() });
   if (s.lyrics) out.push({ title: 'Lyrics', also: 'words karaoke sing', section: 'Open', icon: ICONS.lyrics, upfront: true, run: () => r.openRoom('lyrics') });
   if (r.toggleMini) out.push({ title: 'Mini player', also: 'picture in picture pip floating window', section: 'Open', icon: ICONS.mini, keys: altShift('M'), upfront: true, run: r.toggleMini });
-  out.push({ title: 'Frost Replay', also: 'stats history top songs minutes', section: 'Open', icon: ICONS.replay, upfront: true, run: () => r.openReplay() });
+  out.push({ title: 'Verglas Replay', also: 'stats history top songs minutes', section: 'Open', icon: ICONS.replay, upfront: true, run: () => r.openReplay() });
   out.push({ title: 'Keyboard shortcuts', also: 'keys help hotkeys', section: 'Open', icon: ICONS.info, run: () => r.openShortcuts() });
 
   items.forEach((q, i) => {

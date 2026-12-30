@@ -22,7 +22,7 @@ export class Stage {
   readonly pointer: [number, number, number, number] = [0.5, 0.5, 0, 0];
   palette: (readonly number[])[] = Array.from({ length: PALETTE_SIZE }, () => [0.1, 0.1, 0.12]);
 
-  private readonly g: Gfx;
+  readonly g: Gfx;
   private readonly looks = new Map<LookId, Look>();
   private readonly cover: Target;
   private readonly soft: Pair;
@@ -98,7 +98,8 @@ export class Stage {
     this.lookFade = 1;
   }
 
-  frame(dt: number, ear: Ear): void {
+  /** Draws to the canvas, or into `out` for something else to draw on top of. */
+  frame(dt: number, ear: Ear, out: Target | null = null): void {
     const { g, from, to, now } = this;
     if (!from || !to || !now || !this.art) return;
     this.time += dt;
@@ -133,7 +134,7 @@ export class Stage {
       }
     }
     this.look(now).draw(dt, ear, shared, to);
-    g.draw(g.program(STAGE.grade), { ...shared, uA: from.tex, uB: to.tex, uT: this.lookFade, uPx: [to.w, to.h] }, null);
+    g.draw(g.program(STAGE.grade), { ...shared, uA: from.tex, uB: to.tex, uT: this.lookFade, uPx: [to.w, to.h] }, out);
     const settle = Math.exp(-dt * 9);
     this.pointer[2] *= settle;
     this.pointer[3] *= settle;

@@ -42,22 +42,22 @@ export class Tilt {
     const py = (e.clientY - r.top) / r.height;
     const max = target.id === 'player' ? 5 : 12;
     const lift = target.id === 'player' ? 1.01 : 1.04;
-    target.classList.remove('frost-untilt');
-    target.classList.add('frost-tilt');
+    target.classList.remove('verglas-untilt');
+    target.classList.add('verglas-tilt');
     target.style.transform = `perspective(800px) rotateX(${((0.5 - py) * max).toFixed(2)}deg) rotateY(${((px - 0.5) * max).toFixed(2)}deg) scale(${lift})`;
-    target.style.setProperty('--frost-gx', `${(px * 100).toFixed(1)}%`);
-    target.style.setProperty('--frost-gy', `${(py * 100).toFixed(1)}%`);
+    target.style.setProperty('--verglas-gx', `${(px * 100).toFixed(1)}%`);
+    target.style.setProperty('--verglas-gy', `${(py * 100).toFixed(1)}%`);
   }
 
   private release(): void {
     const el = this.current;
     this.current = null;
     if (!el) return;
-    el.classList.remove('frost-tilt');
-    el.classList.add('frost-untilt');
+    el.classList.remove('verglas-tilt');
+    el.classList.add('verglas-untilt');
     el.style.removeProperty('transform');
-    el.style.removeProperty('--frost-gx');
-    el.style.removeProperty('--frost-gy');
-    window.setTimeout(() => el.classList.remove('frost-untilt'), 560);
+    el.style.removeProperty('--verglas-gx');
+    el.style.removeProperty('--verglas-gy');
+    window.setTimeout(() => el.classList.remove('verglas-untilt'), 560);
   }
 }

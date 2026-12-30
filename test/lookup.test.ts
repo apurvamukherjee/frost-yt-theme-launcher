@@ -37,7 +37,7 @@ test('Hindi script and instrumentals do not end the search', async () => {
   assert.deepEqual([first(got), got.keep], ['Meri chai thandi hai', true]);
 });
 
-test('with nothing better to be found, the Hindi is spelled by Frost and kept', async () => {
+test('with nothing better to be found, the Hindi is spelled by Verglas and kept', async () => {
   const s = sources([[], [rec(2, HINDI)]]);
   const got = await findLyrics(song, s);
   assert.deepEqual([first(got), got.keep], ['Meri chai thandi hai', true]);

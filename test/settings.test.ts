@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artAtSize, formatSpan, formatTime, parseTime, splitByline } from '../src/shared/art.ts';
-import { DEFAULTS, sanitize } from '../src/shared/settings.ts';
+import { NUDGES_KEY } from '../src/shared/lyrics.ts';
+import { PLAYS_KEY } from '../src/shared/replay.ts';
+import { DEFAULTS, sanitize, SETTINGS_KEY } from '../src/shared/settings.ts';
+
+test('what is already saved is still found under its old name', () => {
+  assert.deepEqual([SETTINGS_KEY, PLAYS_KEY, NUDGES_KEY], ['frost:settings', 'frost:plays', 'frost:nudges']);
+});
 
 test('sanitize fills defaults and rejects bad values', () => {
   assert.deepEqual(sanitize(undefined), DEFAULTS);
@@ -23,7 +29,7 @@ test('visualizer choices are kept, and bad ones repaired', () => {
 });
 
 test('people who had the old bars on get nothing new behind the app', () => {
-  // Frost saves every setting at once, so settings from before the looks have none of them.
+  // Verglas saves every setting at once, so settings from before the looks have none of them.
   const { visualRoom, visualApp, visualReaction, ...before } = DEFAULTS;
   const upgraded = sanitize({ ...before, visualizer: true });
   assert.deepEqual([upgraded.visualizer, upgraded.visualRoom, upgraded.visualApp], [true, visualRoom, 'off']);

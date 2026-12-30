@@ -2,6 +2,7 @@ import { artAtSize } from '../shared/art.ts';
 import type { Seeds } from '../shared/color.ts';
 import { MSG, parseControl, type Control, type PlayerState } from '../shared/player.ts';
 import { formatSpeed, stepSpeed } from '../shared/practice.ts';
+import { LIBRARY_KEY } from '../shared/library.ts';
 import { DEFAULTS, loadSettings, NOW_KEY, sanitize, saveSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { parseGlobals } from '../shared/shortcuts.ts';
 import { formatLeft } from '../shared/sleep.ts';
@@ -20,13 +21,13 @@ import { Room } from './room.ts';
 import { ShortcutSheet } from './shortcut-sheet.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
-import { isPlaying, like, likeState, media, press, readQueue, readTrack, seek, songLength, songTime, watchBar, type Track } from './track.ts';
+import { isPlaying, like, likeState, media, press, readLibrary, readQueue, readTrack, seek, songLength, songTime, watchBar, type Track } from './track.ts';
 import { Wallpaper } from './visuals/wallpaper.ts';
 
 const root = document.documentElement;
 const tilt = new Tilt();
 const hud = new Hud();
-const backdrop = new Backdrop({ id: 'frost-backdrop' });
+const backdrop = new Backdrop({ id: 'verglas-backdrop' });
 const wallpaper = new Wallpaper();
 backdrop.el.append(wallpaper.appHost);
 const lyrics = new LyricsStore();
@@ -71,14 +72,14 @@ let track: Track | null = null;
 let seeds: Seeds | null = null;
 let palette: Palette = staticPalette(themeById('nocturne'), 'theme');
 
-const CLASS_PREFIXES = ['frost-glass-', 'frost-covers-', 'frost-type-', 'frost-theme-', 'frost-ly-size-'];
+const CLASS_PREFIXES = ['verglas-glass-', 'verglas-covers-', 'verglas-type-', 'verglas-theme-', 'verglas-ly-size-'];
 
 /** Change settings from the page. The popup and other tabs hear about it through storage, as this one does. */
 function change(patch: Partial<Settings>): void {
   settings = sanitize({ ...settings, ...patch });
   applySettings();
   saveSettings(settings).catch((err: unknown) => {
-    if (!retired()) console.warn('Frost: could not save the setting', err);
+    if (!retired()) console.warn('Verglas: could not save the setting', err);
   });
 }
 
@@ -86,14 +87,14 @@ function change(patch: Partial<Settings>): void {
 
 let warnedRetired = false;
 /**
- * True once Chrome has updated or reloaded Frost under this page. The page keeps the old script, which
+ * True once Chrome has updated or reloaded Verglas under this page. The page keeps the old script, which
  * can still style things but can't save, fetch lyrics or read colours, so ask for a reload, once.
  */
 function retired(): boolean {
   if (chrome.runtime?.id) return false;
   if (!warnedRetired) {
     warnedRetired = true;
-    hud.show('Frost was updated. Reload to use the new version.', { icon: ICONS.reload, action: { label: 'Reload', run: () => location.reload() } });
+    hud.show('Verglas was updated. Reload to use the new version.', { icon: ICONS.reload, action: { label: 'Reload', run: () => location.reload() } });
   }
   return true;
 }
@@ -104,7 +105,7 @@ async function tell(message: Record<string, unknown>, doing: string): Promise<un
   try {
     return (await chrome.runtime.sendMessage(message)) as unknown;
   } catch (err: unknown) {
-    if (!retired()) console.warn(`Frost: could not ${doing}`, err);
+    if (!retired()) console.warn(`Verglas: could not ${doing}`, err);
     return undefined;
   }
 }
@@ -113,20 +114,20 @@ function applyClasses(): void {
   const s = settings;
   const keep = [...root.classList].filter((c) => !CLASS_PREFIXES.some((p) => c.startsWith(p)));
   root.className = keep.join(' ');
-  root.classList.toggle('frost-on', s.enabled);
-  root.classList.toggle('frost-backdrop', s.enabled && s.backdrop);
-  root.classList.toggle('frost-motion', s.enabled && s.motion);
-  root.classList.toggle('frost-hide-upsell', s.enabled && s.hideUpsell);
+  root.classList.toggle('verglas-on', s.enabled);
+  root.classList.toggle('verglas-backdrop', s.enabled && s.backdrop);
+  root.classList.toggle('verglas-motion', s.enabled && s.motion);
+  root.classList.toggle('verglas-hide-upsell', s.enabled && s.hideUpsell);
   if (s.enabled) {
-    root.classList.add(`frost-glass-${s.glass}`, `frost-covers-${s.covers}`, `frost-type-${s.type}`, `frost-theme-${s.theme}`, `frost-ly-size-${s.lyricsSize}`);
+    root.classList.add(`verglas-glass-${s.glass}`, `verglas-covers-${s.covers}`, `verglas-type-${s.type}`, `verglas-theme-${s.theme}`, `verglas-ly-size-${s.lyricsSize}`);
   }
-  root.style.setProperty('--frost-bd-strength', (0.15 + (s.backdropStrength / 100) * 0.7).toFixed(2));
-  root.classList.toggle('frost-lyrics-on', s.enabled && s.lyrics);
+  root.style.setProperty('--verglas-bd-strength', (0.15 + (s.backdropStrength / 100) * 0.7).toFixed(2));
+  root.classList.toggle('verglas-lyrics-on', s.enabled && s.lyrics);
   tilt.setEnabled(s.enabled && s.covers !== 'flat');
   room.setCovers(s.covers);
   room.setLyricsEnabled(s.enabled && s.lyrics);
   const visuals = s.enabled && s.visualizer;
-  root.classList.toggle('frost-viz-app', visuals && s.visualApp !== 'off');
+  root.classList.toggle('verglas-viz-app', visuals && s.visualApp !== 'off');
   wallpaper.configure({ on: visuals, room: s.visualRoom, app: s.visualApp, reaction: s.visualReaction });
   caption.setEnabled(s.enabled && s.lyrics && s.caption);
   recorder.setEnabled(s.enabled && s.replay);
@@ -154,11 +155,11 @@ systemDark.addEventListener('change', () => settings.appearance === 'auto' && ap
 function applyPalette(): void {
   const theme = chosenTheme(settings.theme, settings.custom);
   const mode = resolveMode(settings.appearance, systemDark.matches);
-  root.classList.toggle('frost-light', settings.enabled && mode === 'light');
+  root.classList.toggle('verglas-light', settings.enabled && mode === 'light');
   palette = theme.id === 'cover' && seeds ? coverPalette(seeds, settings.accent, mode) : staticPalette(theme, settings.accent, mode);
   // The Listening Room's and mini player's buttons are black and white in every theme.
   const [key, face] = mode === 'light' ? ['#000', '#fff'] : ['#fff', '#000'];
-  const vars = { ...paletteToCss(palette), '--frost-key': key, '--frost-key-face': face };
+  const vars = { ...paletteToCss(palette), '--verglas-key': key, '--verglas-key-face': face };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   mini.paint(vars);
   publishNow();
@@ -168,7 +169,7 @@ function publishNow(): void {
   if (retired()) return;
   void chrome.storage.local
     .set({ [NOW_KEY]: { title: track?.title ?? '', artist: track?.artist ?? '', art: track?.art ?? null, palette } })
-    .catch((err: unknown) => console.warn('Frost: could not share what is playing with the popup', err));
+    .catch((err: unknown) => console.warn('Verglas: could not share what is playing with the popup', err));
 }
 
 /* ---- Cover colours, worked out by the service worker (it can read cross-origin pixels) ---- */
@@ -189,9 +190,9 @@ async function loadSeeds(art: string | null): Promise<void> {
   applyPalette();
 }
 
-/* ---- Frost's buttons in the player bar ---- */
+/* ---- Verglas's buttons in the player bar ---- */
 
-const sleepChip = h('button', { class: 'frost-chip', type: 'button', hidden: true }, icon(ICONS.moon), h('span'));
+const sleepChip = h('button', { class: 'verglas-chip', type: 'button', hidden: true }, icon(ICONS.moon), h('span'));
 sleepChip.addEventListener('click', (e) => {
   e.stopPropagation();
   sleep.set('off');
@@ -211,7 +212,7 @@ function renderSleepChip(): void {
 window.setInterval(() => sleep.state.mode === 'timer' && renderSleepChip(), 15_000);
 
 function dockButton(cls: string, label: string, path: string, run: () => void): HTMLButtonElement {
-  const b = h('button', { class: `frost-dock-btn ${cls}`, type: 'button', title: label, 'aria-label': label }, icon(path));
+  const b = h('button', { class: `verglas-dock-btn ${cls}`, type: 'button', title: label, 'aria-label': label }, icon(path));
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     run();
@@ -221,14 +222,14 @@ function dockButton(cls: string, label: string, path: string, run: () => void): 
 
 function ensureDockButtons(): void {
   const host = document.querySelector('ytmusic-player-bar .right-controls-buttons');
-  if (!host || host.querySelector('.frost-room-btn')) return;
+  if (!host || host.querySelector('.verglas-room-btn')) return;
   host.append(
     practice.loopChip,
     practice.speedChip,
     sleepChip,
-    dockButton('frost-lyrics-btn', 'Lyrics', ICONS.lyrics, () => openRoom('lyrics')),
-    ...(MiniPlayer.supported ? [dockButton('frost-mini-btn', `Mini player (${altShift('M')})`, ICONS.mini, () => toggleMini())] : []),
-    dockButton('frost-room-btn', `Listening Room (${altShift('L')})`, ICONS.room, () => room.toggle()),
+    dockButton('verglas-lyrics-btn', 'Lyrics', ICONS.lyrics, () => openRoom('lyrics')),
+    ...(MiniPlayer.supported ? [dockButton('verglas-mini-btn', `Mini player (${altShift('M')})`, ICONS.mini, () => toggleMini())] : []),
+    dockButton('verglas-room-btn', `Listening Room (${altShift('L')})`, ICONS.room, () => room.toggle()),
   );
   document.querySelector('ytmusic-player-bar')?.append(practice.marks);
 }
@@ -247,7 +248,7 @@ function markLoop(): void {
 
 function toggleMini(): void {
   if (!settings.enabled) return;
-  mini.toggle().catch((err: unknown) => console.warn('Frost: the mini player could not open', err));
+  mini.toggle().catch((err: unknown) => console.warn('Verglas: the mini player could not open', err));
 }
 
 /* ---- Synced lyrics inside YouTube Music's own Lyrics tab ---- */
@@ -255,20 +256,20 @@ function toggleMini(): void {
 let tabView: LyricsView | null = null;
 
 /**
- * Frost's lyrics take over the Lyrics tab only once it has words to show; while
+ * Verglas's lyrics take over the Lyrics tab only once it has words to show; while
  * loading, or when LRCLIB has nothing, YouTube Music's own (Premium) lyrics stay.
  */
 function syncLyricsTab(): void {
   const tab = document.querySelector<HTMLElement>('ytmusic-player-page #tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]');
   const kind = lyrics.state.kind;
   const want = !!tab && settings.enabled && settings.lyrics && (kind === 'synced' || kind === 'plain');
-  for (const el of document.querySelectorAll('.frost-lyrics-host')) if (el !== tab || !want) el.classList.remove('frost-lyrics-host');
+  for (const el of document.querySelectorAll('.verglas-lyrics-host')) if (el !== tab || !want) el.classList.remove('verglas-lyrics-host');
   if (!want) {
     tabView?.el.remove();
     return;
   }
   tabView ??= new LyricsView(lyrics, saveReadings);
-  tab.classList.add('frost-lyrics-host');
+  tab.classList.add('verglas-lyrics-host');
   if (tabView.el.parentElement !== tab) tab.prepend(tabView.el);
 }
 lyrics.subscribe(() => syncLyricsTab());
@@ -326,6 +327,7 @@ function playerState(): PlayerState {
     speed: practice.speed,
     sleep: sleep.state,
     sleepLeft: sleep.left(),
+    line: settings.enabled && settings.lyrics ? lyrics.wordsAt(songTime()) : '',
   };
 }
 
@@ -334,7 +336,7 @@ function playerState(): PlayerState {
 function watchPage(): void {
   const sync = () => {
     const layout = document.querySelector('ytmusic-app-layout');
-    root.classList.toggle('frost-page-open', !!layout?.hasAttribute('player-page-open'));
+    root.classList.toggle('verglas-page-open', !!layout?.hasAttribute('player-page-open'));
   };
   const layout = document.querySelector('ytmusic-app-layout');
   if (!layout) return void window.setTimeout(watchPage, 500);
@@ -372,7 +374,18 @@ function onBar(): void {
   recorder.setTrack(t);
   void loadSeeds(t?.art ?? null);
   publishNow();
+  sharePlaylists();
   warmNextCover();
+}
+
+/** Keep the sidebar's playlists where the home page can offer them. The sidebar fills in a moment after the page. */
+let sharedPlaylists = '';
+function sharePlaylists(): void {
+  const { playlists } = readLibrary();
+  const text = JSON.stringify(playlists);
+  if (!playlists.length || text === sharedPlaylists || retired()) return;
+  sharedPlaylists = text;
+  chrome.storage.local.set({ [LIBRARY_KEY]: playlists }).catch((err: unknown) => console.warn('Verglas: could not share your playlists with the home page', err));
 }
 
 /** Fetch the next song's cover ahead of time, so its picture and colours are ready when it starts. */
@@ -432,7 +445,7 @@ function watchVolume(): void {
 
 async function boot(): Promise<void> {
   settings = await loadSettings().catch((err: unknown) => {
-    console.warn('Frost: could not load settings, using defaults', err);
+    console.warn('Verglas: could not load settings, using defaults', err);
     return { ...DEFAULTS };
   });
   applySettings();
@@ -456,7 +469,7 @@ async function boot(): Promise<void> {
     } else if (msg?.type === MSG.control) {
       const c = parseControl(msg.control);
       if (c) run(c);
-      // The room is Frost's own, so it's ready now; a hidden tab would run the timer below up to a second late.
+      // The room is Verglas's own, so it's ready now; a hidden tab would run the timer below up to a second late.
       if (c?.do === 'room') return reply({ open: room.isOpen });
       // YouTube Music updates its buttons a beat after the click.
       window.setTimeout(() => reply({ ok: !!c, state: playerState() }), 150);
@@ -473,9 +486,10 @@ async function boot(): Promise<void> {
     watchPeek(() => settings.enabled);
     watchPage();
     watchBar(onBar);
-    for (const e of ['play', 'pause', 'emptied']) document.addEventListener(e, () => root.classList.toggle('frost-playing', isPlaying()), true);
-    root.classList.toggle('frost-playing', isPlaying());
+    for (const e of ['play', 'pause', 'emptied']) document.addEventListener(e, () => root.classList.toggle('verglas-playing', isPlaying()), true);
+    root.classList.toggle('verglas-playing', isPlaying());
     watchLyricsTab();
+    window.setTimeout(sharePlaylists, 6000);
   };
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start, { once: true });
