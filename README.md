@@ -107,7 +107,7 @@ Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd>) and type a fe
 
 Light runs through each line letter by letter as it's sung, slowly through a held word and fast through a quick one. The letters it passes glow softly and fade again, and the word swells very slightly where it stands. Nothing jumps. Lines glide up on a spring, three dots count down an instrumental break, and lines further away soften and blur.
 
-Many songs in [LRCLIB](https://lrclib.net), the free, open library Frost reads, now have a time for every word, and Frost follows those. For songs that only have a time for each line, it works out the words from their length and the pace of the song. That's close rather than exact: most words land within half a second of the voice.
+Many songs in [LRCLIB](https://lrclib.net), the free, open library Frost reads, now have a time for every word, and Frost follows those. For songs that only have a time for each line, it works out the words from their length and the time the song gives each line, so a short line that's drawn out lights up slowly. That's close rather than exact: most words land within half a second of the voice.
 
 You see them in four places: under the covers and in lyrics mode in the Listening Room (press <kbd>L</kbd>), in YouTube Music's own Lyrics tab, on the line above the dock, and in the mini player. All four are drawn from the player's own position, never from a clock of Frost's, so they stay with the song when you jump, pause, change speed, repeat a section or come back to the tab. Click a line to go to it.
 

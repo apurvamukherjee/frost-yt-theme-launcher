@@ -39,7 +39,7 @@ test('a line with only a start is sung word by word too, one after another, and 
     const over = endOf(p.units.at(-1)!);
     assert.ok(over < p.length, `${words} words in ${seconds} s take ${over} of ${p.length} s`);
     // And nobody takes that long over a few words, however long the wait after them.
-    assert.ok(over <= 0.15 + words * 3 * 0.13 * 1.5, `${words} words take ${over} s`);
+    assert.ok(over <= 0.15 + words * 3 * 0.2 * 1.5, `${words} words take ${over} s`);
   }
 });
 
@@ -59,6 +59,31 @@ test('light runs as fast as the song does', () => {
   // A long wait after a line, or nothing at all, doesn't slow it down.
   const all = score([0, 2, 4, 6, 8, 10, 30, 32].map((t) => line(1 + t, 'paper boats on the water'))).map((p) => endOf(p.units.at(-1)!));
   assert.ok(Math.max(...all) - Math.min(...all) < 0.3, `${all}`);
+});
+
+test('when every line has the same room, a short one is stretched to fill it', () => {
+  // Two songs with the same two lines. Here both get five seconds, so the singer draws the short one out.
+  const long = 'over the hills and far away we sailed until the morning';
+  const short = 'far away we sailed';
+  const lit = (room: readonly [number, number]) => {
+    let t = 1;
+    const lines = Array.from({ length: 12 }, (_, i) => {
+      const l = line(t, i % 2 ? short : long);
+      t += room[i % 2];
+      return l;
+    });
+    return endOf(score(lines)[1].units.at(-1)!);
+  };
+  const same = lit([5, 5]);
+  assert.ok(same > 3.3 && same < 5, `takes ${same} s of 5`);
+  // And here a short line gets less time than a long one, so both are sung as fast.
+  const less = lit([5, 1.9]);
+  assert.ok(less < 1.9, `takes ${less} s of 1.9`);
+});
+
+test('a slow song in Hindi script is lit as slowly as in English letters', () => {
+  const took = (text: string) => endOf(song(5, text)[0].units.at(-1)!);
+  near(took('तेरे बिना'), took('tere bina'));
 });
 
 test('a letter that is a whole syllable takes as long as one', () => {
