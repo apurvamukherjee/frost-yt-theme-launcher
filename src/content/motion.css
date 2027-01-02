@@ -283,6 +283,42 @@
   rotate: 180deg;
 }
 
+/* Each wave opens from its middle as the volume passes its third of the way. */
+.verglas-glyph .is-wave {
+  --w: clamp(0, calc(var(--at, 0) * 3 - var(--n)), 1);
+  --n: 0;
+  fill: none;
+  stroke-dasharray: var(--w) 1;
+  stroke-dashoffset: calc((var(--w) - 1) / 2);
+  opacity: min(1, calc(var(--w) * 8));
+  transition: stroke-dasharray 320ms var(--verglas-ease, ease), stroke-dashoffset 320ms var(--verglas-ease, ease), opacity 160ms ease;
+}
+.verglas-glyph .is-wave + .is-wave {
+  --n: 1;
+}
+.verglas-glyph .is-wave + .is-wave + .is-wave {
+  --n: 2;
+}
+.verglas-glyph .is-strike {
+  fill: none;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: stroke-dashoffset 320ms var(--verglas-ease, ease), opacity 120ms ease;
+}
+[aria-pressed='true'] > .verglas-glyph .is-strike {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+.verglas-glyph mask .is-strike {
+  stroke: #000;
+  stroke-width: 6.7;
+}
+.verglas-glyph .is-keep {
+  fill: #fff;
+  stroke: none;
+}
+
 /* ---------- The song as a line ---------- */
 
 .verglas-seek {
@@ -429,6 +465,178 @@
 }
 .verglas-seek-tip span:empty {
   display: none;
+}
+
+/* ---------- The volume ---------- */
+
+.verglas-volume {
+  position: relative;
+  flex: none;
+}
+/* Clear of the fader's shadow. */
+.verglas-volume > .verglas-key {
+  z-index: 1;
+}
+.verglas-fader {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 108px;
+  padding: 13px 0 17px;
+  border-radius: 28px;
+  color: var(--verglas-text, #fff);
+  background: color-mix(in srgb, var(--verglas-raised, #262a36) 96%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--verglas-text, #fff) 14%, transparent), 0 24px 54px -18px rgba(0, 0, 0, 0.75);
+  /* It rises out of the speaker. */
+  transform-origin: 50% calc(100% + 32px);
+  scale: 0.88;
+  opacity: 0;
+  visibility: hidden;
+  /* Slow to leave, so a pointer that strays off it can come back. */
+  transition: opacity 160ms ease 160ms, scale 260ms ease 160ms, visibility 0s 320ms;
+}
+.verglas-volume:is(:hover, .is-shown, .is-held, :has(:focus-visible)) .verglas-fader {
+  scale: 1;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms ease, scale 460ms var(--verglas-pop), visibility 0s;
+}
+/* Passing over the speaker on the way to another button doesn't call it up. */
+.verglas-volume:hover:not(.is-shown, .is-held) .verglas-fader {
+  transition-delay: 90ms;
+}
+/* The way from the speaker to the fader. */
+.verglas-fader::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+}
+.verglas-fader-say {
+  height: 28px;
+  font-family: var(--verglas-voice, inherit);
+  font-size: 23px;
+  font-weight: 780;
+  letter-spacing: -0.028em;
+  line-height: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.is-muted .verglas-fader-say {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--verglas-text2, rgba(255, 255, 255, 0.62));
+}
+.verglas-fader-run {
+  display: flex;
+  gap: 9px;
+  /* The fader itself stands in the middle, with its scale to one side. */
+  margin-left: 19px;
+}
+.verglas-fader-body {
+  --stretch: max(var(--pull, 0), var(--pull, 0) * -1);
+  position: relative;
+  width: 44px;
+  height: 200px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--verglas-text, #fff) 15%, transparent);
+  cursor: pointer;
+  touch-action: none;
+  transform-origin: 50% var(--from, 100%);
+  scale: calc(1 - var(--stretch) * 0.8) calc(1 + var(--stretch));
+  transition: scale 520ms var(--verglas-pop), background-color 260ms ease, box-shadow 260ms ease;
+}
+.is-held .verglas-fader-body {
+  transition-duration: 80ms, 260ms, 260ms;
+  transition-timing-function: ease-out, ease, ease;
+}
+.is-muted .verglas-fader-body {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--verglas-text, #fff) 34%, transparent);
+}
+.verglas-fader-body:has(:focus-visible) {
+  outline: 2px solid var(--verglas-key, #fff);
+  outline-offset: 3px;
+}
+.verglas-fader-body input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  /* For the keyboard and screen readers; the pointer holds the body itself. */
+  pointer-events: none;
+}
+.verglas-fader-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--verglas-key, #fff);
+  translate: 0 calc((1 - var(--at, 0)) * 100%);
+  transition: translate 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-held .verglas-fader-fill {
+  transition: translate 70ms ease-out;
+}
+/* The line across a fader's cap, where your finger would sit. */
+.verglas-fader-fill::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 16px;
+  height: 3px;
+  translate: -50% 0;
+  border-radius: 3px;
+  background: var(--verglas-key-face, #000);
+  opacity: 0.3;
+  transition: width 320ms var(--verglas-pop), opacity 160ms ease;
+}
+.is-held .verglas-fader-fill::before {
+  width: 22px;
+  opacity: 0.6;
+}
+/* Where the level was before it was muted. */
+.verglas-fader-mark {
+  position: absolute;
+  /* Kept clear of the rounded ends. */
+  inset: auto 7px clamp(7px, calc(var(--mark, 0) * 100% - 1px), calc(100% - 9px));
+  height: 2px;
+  border-radius: 2px;
+  background: var(--verglas-key, #fff);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.has-mark .verglas-fader-mark {
+  opacity: 0.75;
+}
+.verglas-fader-scale {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  width: 10px;
+  /* Half a tick over at each end: the ticks then stand a whole number of pixels apart, with their middles on their levels. */
+  margin-block: -1px;
+}
+.verglas-fader-scale i {
+  width: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--verglas-text, #fff);
+  opacity: 0.24;
+  transition: opacity 220ms ease;
+}
+.verglas-fader-scale i:nth-child(5n + 1) {
+  width: 10px;
+}
+.verglas-fader-scale .is-lit {
+  opacity: 0.95;
 }
 
 @media (prefers-reduced-motion: reduce) {

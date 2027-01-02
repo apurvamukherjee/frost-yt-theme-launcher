@@ -1,15 +1,17 @@
 import { formatSpeed, type Loop } from '../shared/practice.ts';
 import { altShift } from './commands.ts';
 import { h } from './dom.ts';
-import { followPointer, heartGlyph, playGlyph, queueGlyph, roll, runHeart, runPress, runSkip, screenGlyph, skipGlyph, wordsGlyph } from './glyphs.ts';
+import { followPointer, heartGlyph, playGlyph, queueGlyph, roll, runHeart, runPress, runSkip, screenGlyph, skipGlyph, volumeGlyph, wordsGlyph } from './glyphs.ts';
 import { SeekBar } from './seek-bar.ts';
+import { Fader } from './volume.ts';
 
-export type DeckKey = 'play' | 'prev' | 'next' | 'like' | 'section' | 'speed' | 'lyrics' | 'queue' | 'screen';
+export type DeckKey = 'play' | 'prev' | 'next' | 'like' | 'section' | 'speed' | 'mute' | 'lyrics' | 'queue' | 'screen';
 
 /** The Listening Room's controls: what's playing, the transport, the tools and the song itself as a line to hold. */
 export class Deck {
   readonly el: HTMLElement;
   readonly seek: SeekBar;
+  readonly volume: Fader;
   private readonly title = h('h2', { class: 'verglas-deck-title' });
   private readonly sub = h('p', { class: 'verglas-deck-sub' });
   private readonly speedFace = h('span', { class: 'verglas-roll' }, h('span', {}, '1×'));
@@ -32,6 +34,7 @@ export class Deck {
       next: key('next', 'Next (→)', 'is-skip', skipGlyph()),
       section: key('section', 'Repeat a section', 'is-tool is-section', h('b', {}, 'A'), h('span', { class: 'verglas-ab' }, h('i')), h('b', {}, 'B')),
       speed: key('speed', 'Speed', 'is-tool is-speed', this.speedFace),
+      mute: key('mute', 'Mute (M)', 'is-tool', volumeGlyph()),
       lyrics: key('lyrics', 'Lyrics (L)', 'is-tool', wordsGlyph()),
       queue: key('queue', 'Up next (Q)', 'is-tool', queueGlyph()),
       screen: key('screen', 'Full screen (F)', 'is-tool', screenGlyph()),
@@ -39,6 +42,7 @@ export class Deck {
     const k = this.keys;
     for (const name of ['like', 'section', 'lyrics', 'queue'] as const) k[name].setAttribute('aria-pressed', 'false');
     this.seek = new SeekBar(wordsAt);
+    this.volume = new Fader(k.mute);
     this.el = h(
       'footer',
       { class: 'verglas-room-dock' },
@@ -47,7 +51,7 @@ export class Deck {
         { class: 'verglas-deck' },
         h('div', { class: 'verglas-deck-now' }, h('div', { class: 'verglas-deck-words' }, this.title, this.sub), k.like),
         h('div', { class: 'verglas-deck-keys', role: 'group', 'aria-label': 'Playback' }, k.prev, k.play, k.next),
-        h('div', { class: 'verglas-deck-tools', role: 'group', 'aria-label': 'Tools' }, k.section, k.speed, k.lyrics, k.queue, k.screen),
+        h('div', { class: 'verglas-deck-tools', role: 'group', 'aria-label': 'Tools' }, k.section, k.speed, this.volume.el, k.lyrics, k.queue, k.screen),
         this.seek.el,
       ),
     );

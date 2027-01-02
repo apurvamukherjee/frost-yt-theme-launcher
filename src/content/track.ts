@@ -190,6 +190,31 @@ export function songLength(): number {
   return m && Number.isFinite(m.duration) ? m.duration : 0;
 }
 
+const volumeSlider = (): Element | null => document.querySelector('ytmusic-player-bar #volume-slider');
+
+/**
+ * The volume on YouTube Music's own slider, 0-100 and 0 while muted. Null until its bar is there. The video element's volume is
+ * another number: YouTube bends the slider's to suit the ear, and turns loud songs down.
+ */
+export function volume(): number | null {
+  const now = volumeSlider()?.getAttribute('aria-valuenow');
+  return now ? Number(now) : null;
+}
+
+/**
+ * Moves YouTube Music's own slider, so its keys carry on from here and the level is remembered. Telling its player instead
+ * would change the sound and leave the slider behind. Anything above 0 unmutes.
+ */
+export function setVolume(to: number): void {
+  const slider = volumeSlider();
+  slider?.setAttribute('value', String(to));
+  slider?.dispatchEvent(new Event('change'));
+}
+
+export function toggleMute(): void {
+  document.querySelector<HTMLElement>('ytmusic-player-bar .volume')?.click();
+}
+
 export function isPlaying(): boolean {
   const m = media();
   return !!m && !m.paused && !m.ended;

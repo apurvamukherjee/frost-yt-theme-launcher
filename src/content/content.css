@@ -1472,7 +1472,7 @@ html.verglas-type-editorial .verglas-room-line {
   min-height: var(--verglas-deck-h);
   padding: 18px 28px 14px;
   display: grid;
-  grid-template: 'seek seek seek' auto 'now keys tools' 1fr / minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template: 'seek seek seek' auto 'now keys tools' 1fr / minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 6px 30px;
   border-radius: 36px;
@@ -1538,6 +1538,9 @@ html.verglas-type-editorial .verglas-deck-title {
 }
 .verglas-deck-tools {
   grid-area: tools;
+  position: relative;
+  /* The fader rises over the seek bar. */
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;

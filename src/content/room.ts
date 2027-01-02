@@ -89,6 +89,7 @@ export class Room {
           const i = QUICK_SPEEDS.indexOf(this.practice.speed);
           this.practice.setSpeed(QUICK_SPEEDS[(i + 1) % QUICK_SPEEDS.length]);
         },
+        mute: () => this.deck.volume.mute(),
         lyrics: () => this.setLyricsMode(!this.lyricsMode),
         queue: () => this.setQueueShown(!this.queueShown),
         screen: () => this.toggleScreen(),
@@ -181,6 +182,7 @@ export class Room {
     this.shown = true;
     root.hidden = false;
     this.deck.seek.setOn(true);
+    this.deck.volume.follow();
     this.syncLine();
     this.update(readTrack());
     this.practiceState();
@@ -458,7 +460,7 @@ export class Room {
     window.clearTimeout(this.idleTimer);
     this.idleTimer = window.setTimeout(() => {
       const busy = this.root?.querySelector('.verglas-deck:hover, .verglas-room-top:hover, .verglas-room-queue:hover, :focus-visible');
-      if (this.isOpen && isPlaying() && !busy && !this.deck.seek.isHeld) this.root?.classList.add('is-idle');
+      if (this.isOpen && isPlaying() && !busy && !this.deck.seek.isHeld && !this.deck.volume.isHeld) this.root?.classList.add('is-idle');
     }, IDLE_MS);
   }
 
@@ -496,7 +498,8 @@ export class Room {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (isTypingTarget(e.target) && !this.deck.seek.owns(e.target)) return;
+    const { seek: bar, volume } = this.deck;
+    if (isTypingTarget(e.target) && !bar.owns(e.target) && !volume.owns(e.target)) return;
     if (e.altKey && e.shiftKey && e.code === 'KeyL' && document.documentElement.classList.contains('verglas-on')) {
       e.preventDefault();
       e.stopPropagation();
@@ -507,8 +510,10 @@ export class Room {
     this.stir();
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
-    // The seek bar owns the arrows. Space plays and pauses wherever the focus is; Enter presses a focused button.
-    if (e.code.startsWith('Arrow') && this.deck.seek.owns(target)) return void e.stopPropagation();
+    // The seek bar owns the arrows, and a list with the focus scrolls with them. Space plays and pauses wherever the focus is;
+    // Enter presses a focused button.
+    if (e.code.startsWith('Arrow') && bar.owns(target)) return void e.stopPropagation();
+    if (/^Arrow(Up|Down)$/.test(e.code) && target.closest('.verglas-room-rows, .verglas-lyrics')) return;
     const nudge = (s: number) => seek(songTime() + s);
     // A key does what the button does, and the button shows it.
     const tap = (k: DeckKey) => this.deck.press(k, true);
@@ -516,6 +521,9 @@ export class Room {
       Escape: () => (this.queueShown ? this.setQueueShown(false) : this.close()),
       // Held down, Space repeats; only the press itself counts.
       Space: () => e.repeat || tap('play'),
+      ArrowUp: () => volume.nudge(e.shiftKey ? 1 : 5),
+      ArrowDown: () => volume.nudge(e.shiftKey ? -1 : -5),
+      KeyM: () => e.repeat || tap('mute'),
       ArrowLeft: () => (e.shiftKey ? nudge(-5) : tap('prev')),
       ArrowRight: () => (e.shiftKey ? nudge(5) : tap('next')),
       KeyL: () => this.lyricsOn && tap('lyrics'),
@@ -523,7 +531,8 @@ export class Room {
       KeyF: () => tap('screen'),
       KeyI: () => this.showKeys(),
     };
-    const fn = keys[e.code];
+    // On the fader itself, left and right are volume too, as on any slider.
+    const fn = keys[volume.owns(target) ? e.code.replace('ArrowLeft', 'ArrowDown').replace('ArrowRight', 'ArrowUp') : e.code];
     if (fn) {
       // Keep YouTube Music's own shortcuts from also firing under the room.
       e.preventDefault();
