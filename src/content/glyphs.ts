@@ -44,6 +44,29 @@ export const queueGlyph = (): SVGSVGElement => draw('is-lines', ['', 'M4 6.5H20M
 export const screenGlyph = (): SVGSVGElement =>
   draw('is-screen', ['is-c', 'M4.5 9.5V6A1.5 1.5 0 0 1 6 4.5H9.5'], ['is-c', 'M14.5 4.5H18A1.5 1.5 0 0 1 19.5 6V9.5'], ['is-c', 'M19.5 14.5V18A1.5 1.5 0 0 1 18 19.5H14.5'], ['is-c', 'M9.5 19.5H6A1.5 1.5 0 0 1 4.5 18V14.5']);
 
+/** A speaker with three waves that draw themselves in one after another as `--at` goes from 0 to 1, and a stroke through it while muted. */
+export function volumeGlyph(): SVGSVGElement {
+  const svg = draw('is-volume', ['is-cone', 'M3.4 9.7H6.2L10.4 6.1V17.9L6.2 14.3H3.4Z'], ['is-wave', 'M13.6 9.3A4 4 0 0 1 13.6 14.7'], ['is-wave', 'M16 6.9A7.3 7.3 0 0 1 16 17.1'], ['is-wave', 'M18.4 4.5A10.6 10.6 0 0 1 18.4 19.5'], ['is-strike', 'M4.2 4.2L19.8 19.8']);
+  svg.querySelectorAll('.is-wave, .is-strike').forEach((p) => p.setAttribute('pathLength', '1'));
+  // The stroke is the colour of the speaker, so the speaker is cut clear of it. The cut is wider above, where only a sliver would be left.
+  const mask = document.createElementNS(NS, 'mask');
+  mask.id = 'verglas-strike';
+  mask.setAttribute('maskUnits', 'userSpaceOnUse');
+  for (const [cls, d] of [
+    ['is-keep', 'M-2 -2H26V26H-2Z'],
+    ['is-strike', 'M4.75 3.65L20.35 19.25'],
+  ]) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('class', cls);
+    p.setAttribute('d', d);
+    p.setAttribute('pathLength', '1');
+    mask.append(p);
+  }
+  svg.append(mask);
+  svg.querySelector('.is-cone')!.setAttribute('mask', 'url(#verglas-strike)');
+  return svg;
+}
+
 /** The arrowheads run along: the leading one leaves, the other takes its place, and a new one comes in behind. */
 export function runSkip(button: Element): void {
   if (calm()) return;

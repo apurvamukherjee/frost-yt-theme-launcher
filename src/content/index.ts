@@ -21,7 +21,7 @@ import { Room } from './room.ts';
 import { ShortcutSheet } from './shortcut-sheet.ts';
 import { SleepTimer } from './sleep.ts';
 import { Tilt } from './tilt.ts';
-import { isPlaying, like, likeState, media, press, readLibrary, readQueue, readTrack, seek, songLength, songTime, watchBar, type Track } from './track.ts';
+import { isPlaying, like, likeState, press, readLibrary, readQueue, readTrack, seek, songLength, songTime, volume, watchBar, type Track } from './track.ts';
 import { Wallpaper } from './visuals/wallpaper.ts';
 
 const root = document.documentElement;
@@ -426,16 +426,15 @@ function onKey(e: KeyboardEvent): void {
 }
 
 let lastKey = -Infinity;
-/** YouTube Music's - and = keys change the volume without showing it; say what it is now. */
+/** YouTube Music's - and = keys change the volume without showing it; say what it is now. The Listening Room has its own fader for that. */
 function watchVolume(): void {
   document.addEventListener(
     'volumechange',
     () => {
-      const m = media();
+      const level = volume();
       // Only when a key did it: the fade of the sleep timer and a song loading change the volume too.
-      if (!m || !settings.enabled || performance.now() - lastKey > 300) return;
-      const level = m.muted ? 0 : m.volume;
-      hud.show(m.muted ? 'Muted' : `Volume ${Math.round(level * 100)}%`, { icon: ICONS.volume, level });
+      if (level === null || !settings.enabled || room.isOpen || performance.now() - lastKey > 300) return;
+      hud.show(level ? `Volume ${level}%` : 'Muted', { icon: ICONS.volume, level: level / 100 });
     },
     true,
   );

@@ -7,6 +7,8 @@ export class SleepTimer {
   private timer = 0;
   /** The volume before the fade began, restored once paused so the next play isn't silent. */
   private fadeFrom: number | null = null;
+  /** What the fade last set. Any other volume was chosen since, by you or by the next song, and the fade carries on from it. */
+  private faded: number | null = null;
   private trackKey: string | null = null;
   private lastLeft: number | null = null;
 
@@ -46,8 +48,9 @@ export class SleepTimer {
     if (!m || !isPlaying()) return;
     const f = fadeFactor(left);
     if (f < 1) {
-      this.fadeFrom ??= m.volume;
+      if (this.fadeFrom === null || m.volume !== this.faded) this.fadeFrom = m.volume;
       m.volume = this.fadeFrom * f;
+      this.faded = m.volume;
     }
   }
 
@@ -63,7 +66,7 @@ export class SleepTimer {
 
   private restoreVolume(): void {
     const m = media();
-    if (m && this.fadeFrom !== null) m.volume = this.fadeFrom;
+    if (m && this.fadeFrom !== null && m.volume === this.faded) m.volume = this.fadeFrom;
     this.fadeFrom = null;
   }
 }

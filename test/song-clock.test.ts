@@ -112,6 +112,24 @@ test('stopping at the end of a song waits for the end of that song', (t) => {
   assert.equal(timer.left(), null);
 });
 
+test('a volume chosen while the sleep timer fades is the one it fades from, and the one it leaves', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  const timer = new SleepTimer(() => {});
+  t.after(() => Object.assign(video, { volume: 1, paused: false }));
+  timer.set(15);
+  // Six seconds before the end, halfway through the fade.
+  t.mock.timers.tick(15 * 60_000 - 6000);
+  const faded = video.volume;
+  assert.ok(faded > 0 && faded < 1, `${faded}`);
+  video.volume = 0.5;
+  t.mock.timers.tick(250);
+  assert.ok(video.volume > 0 && video.volume < 0.5, `${video.volume}`);
+  t.mock.timers.tick(6000);
+  // The volume comes back once the music has had a moment to stop.
+  t.mock.timers.tick(400);
+  assert.equal(video.volume, 0.5);
+});
+
 test('nothing else in Verglas reads the video element’s clock', () => {
   const dir = new URL('../src/content/', import.meta.url);
   const strays = readdirSync(dir, { recursive: true, encoding: 'utf8' })

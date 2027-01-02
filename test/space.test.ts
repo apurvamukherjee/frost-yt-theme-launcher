@@ -145,6 +145,9 @@ class Tag extends Spot {
   click(): void {
     this.send('click');
   }
+  dispatchEvent(e: Event): boolean {
+    return !this.send(e.type).defaultPrevented;
+  }
   getBoundingClientRect() {
     return { left: 0, top: 0, width: 0, height: 0 };
   }
@@ -324,6 +327,116 @@ test('in the mini player, Space plays or pauses even after a click on another bu
   press('Space', own, true);
   assert.equal(player.pressed, 2);
   assert.deepEqual(skips, ['next']);
+});
+
+/* ---- The volume ---- */
+
+/**
+ * YouTube Music's volume as it was seen to work: its slider says 0 while muted, its mute button brings the level back, or 20
+ * when there's none to bring back, and anything above 0 unmutes.
+ */
+function slider(start: number) {
+  let kept = start;
+  const el = new Tag('tp-yt-paper-slider');
+  el.setAttribute('id', 'volume-slider');
+  const level = () => Number(el.getAttribute('aria-valuenow'));
+  const show = (v: number) => {
+    el.setAttribute('aria-valuenow', String(v));
+    doc.send('volumechange');
+  };
+  el.addEventListener('change', () => show((kept = Number(el.getAttribute('value')))));
+  const mute = new Tag('yt-icon-button');
+  mute.setAttribute('class', 'volume');
+  mute.addEventListener('click', () => show(level() ? 0 : (kept ||= 20)));
+  doc.querySelector('ytmusic-player-bar')!.append(el, mute);
+  show(start);
+  return { level, show };
+}
+
+const fader = () => doc.querySelector('.verglas-volume')!;
+const key = (code: string, shiftKey = false) => void doc.activeElement.send('keydown', { code, shiftKey });
+
+test('up and down move YouTube Music’s own slider, a little at a time with Shift, and stop at its ends', () => {
+  const yt = slider(90);
+  openRoom();
+  key('ArrowUp', true);
+  assert.equal(yt.level(), 91);
+  for (let i = 0; i < 3; i++) key('ArrowUp');
+  assert.equal(yt.level(), 100);
+  key('ArrowDown');
+  assert.equal(yt.level(), 95);
+  key('ArrowDown', true);
+  assert.equal(yt.level(), 94);
+});
+
+test('muting keeps the level, and unmuting or turning it up goes back to it', () => {
+  const yt = slider(64);
+  openRoom();
+  const on = () => [yt.level(), fader().classList.contains('is-muted'), fader().classList.contains('has-mark')];
+  key('KeyM');
+  assert.deepEqual(on(), [0, true, true]);
+  key('KeyM');
+  assert.deepEqual(on(), [64, false, false]);
+  key('KeyM');
+  key('ArrowDown');
+  assert.deepEqual(on(), [0, true, true]);
+  key('ArrowUp');
+  assert.deepEqual(on(), [69, false, false]);
+});
+
+test('turned down to nothing, there’s no level to go back to, and unmuting is left to YouTube Music', () => {
+  const yt = slider(5);
+  openRoom();
+  key('ArrowDown');
+  assert.deepEqual([yt.level(), fader().classList.contains('has-mark')], [0, false]);
+  key('KeyM');
+  assert.equal(yt.level(), 20);
+});
+
+test('the fader follows YouTube Music’s own keys, and shows itself when they move it', () => {
+  const yt = slider(40);
+  openRoom();
+  assert.equal(fader().classList.contains('is-shown'), false);
+  yt.show(50);
+  assert.equal(fader().classList.contains('is-shown'), true);
+  key('ArrowUp');
+  assert.equal(yt.level(), 55);
+});
+
+test('before YouTube Music has a slider, the volume keys do nothing', () => {
+  openRoom();
+  key('ArrowUp');
+  const yt = slider(70);
+  assert.equal(yt.level(), 70);
+});
+
+test('with the fader focused, left and right are volume and don’t skip the song', () => {
+  const yt = slider(40);
+  let skips = 0;
+  const next = new Tag('button');
+  next.setAttribute('class', 'next-button');
+  next.addEventListener('click', () => skips++);
+  doc.querySelector('ytmusic-player-bar')!.append(next);
+  openRoom();
+  fader().querySelector('input')!.focus();
+  key('ArrowRight');
+  key('ArrowLeft', true);
+  assert.deepEqual([yt.level(), skips], [44, 0]);
+  room.close();
+  room.open();
+  doc.querySelector('#verglas-room')!.focus();
+  key('ArrowRight');
+  assert.deepEqual([yt.level(), skips], [44, 1]);
+});
+
+test('a list with the focus keeps up and down for scrolling', () => {
+  const yt = slider(40);
+  const rows = new Tag('div');
+  rows.setAttribute('class', 'verglas-room-rows');
+  openRoom().append(rows);
+  rows.focus();
+  key('ArrowUp');
+  assert.equal(yt.level(), 40);
 });
 
 /* ---- The Listening Room's covers ---- */
