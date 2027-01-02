@@ -105,9 +105,13 @@ Nothing is replaced. Play, pause, skip, seek, like and volume are YouTube Music'
 
 A distraction-free view of what's playing, with the queue laid out as a cover flow around the current song and the line being sung under it. Covers glide along as songs change, and the controls fade away when you stop moving the mouse. Open and close it with the button in the dock or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> (<kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>L</kbd> on a Mac). The keys work from any Chrome tab, and bring YouTube Music forward with the Room open.
 
-![The Listening Room's controls: a solid white play button, the time and the lyric at a point on the seek bar, repeat a section, speed, lyrics, Up next and full screen](docs/screenshots/room-controls.jpg)
+![The Listening Room's controls: a solid white play button, the time and the lyric at a point on the seek bar, repeat a section, speed, volume, lyrics, Up next and full screen](docs/screenshots/room-controls.jpg)
 
 The buttons are flat black and white in every theme, white on dark and black on light, and they answer every press with movement: play melts into pause, the skip arrows run along, a like throws sparks, the speed rolls to its new value, and a tool fills in solid while it's on. Hold the pointer over the seek bar to see the time and the words at that point before you go there.
+
+**The volume** is a fader that rises out of the speaker button when you point at it. Hold it anywhere and drag, or scroll over it. Ticks light up beside it as the level passes them, the speaker's waves draw themselves in one by one, and pulling past either end stretches it a little before it springs back. Click the speaker to mute: the fader empties to an outline with a line at the level you left, and a second click fills it back to there. It moves YouTube Music's own volume slider, so the two always agree and the level is remembered.
+
+![The volume fader four times: at 64, pulled past the top at 100, muted with a line where the level was, and in light mode at 28](docs/screenshots/volume.jpg)
 
 Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Verglas has.
 
@@ -118,6 +122,8 @@ Press <kbd>I</kbd>, or the **i** button at the top right, for every shortcut Ver
 | <kbd>Space</kbd> | Play or pause |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous or next track |
 | <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Back or forward 5 seconds |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Volume up or down 5%, or 1% with <kbd>Shift</kbd> |
+| <kbd>M</kbd> | Mute, or go back to the level before |
 | <kbd>L</kbd> | Lyrics mode: the cover beside the whole song's words |
 | <kbd>Q</kbd> | Up next: the queue with its length, click a song to play it |
 | <kbd>F</kbd> | Full screen. The display stays awake while music plays |
